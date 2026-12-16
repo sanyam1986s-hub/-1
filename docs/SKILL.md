@@ -6,7 +6,7 @@ description: Use when continuing Bobo Engineering Suite, the blue-pink hub page 
 # Bobo Engineering Suite (หน้ารวมโปรแกรม Bobo)
 
 Live: https://sanyam1986s-hub.github.io/-1/  ·  Repo: sanyam1986s-hub/-1 (branch main; Pages serves branch gh-pages, push both)
-Current version: 1.3.1 (16 Dec 2026)
+Current version: 1.3.2 (16 Dec 2026)
 
 ## What it is
 Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the hub can read each app's files to detect new versions, with no CORS problems.
@@ -63,7 +63,12 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 - v1.3.0 (Round 7) published: RC Slender Column v1.3 (apps/rcslender, engine+ui+tests js, self-test 84/84) and StructDetailing Web v1.15.1 (apps/sdweb, Blazor WASM ~7 MB from Drive zip StructDetailing_web_v1.15.1, wwwroot only). Sanya's Round-7 ask ("ขึ้นทุกตัวที่ยังไม่อยู่บนเว็บ") was the yes.
 - offline.files (v1.3.0): for an app that loads files after index.html (sdweb loads _framework/*.wasm from app.js), list them in apps.json offline.files (relative to the folder). sw.js hubExtraFiles() adds them to cacheApp; tests check every listed file exists. Never list paths with ".." or a scheme.
 - Version source for sdweb is fingerprint (index.html carries the version only in a CSS comment); knownVersion = what the UI header shows (1.15.1), not app.js's "Web v1.15.0".
-- Plugin source zips v1.16–v1.23.1 in Drive have NO web build; making one needs the .NET 10 SDK (build-web.bat on Sanya's PC). Installing the SDK here via dotnet-install script is not an official-registry install → needs Sanya's yes.
+- Round 8 (v1.3.2): sdweb now built from StructDetailing source v1.23.1 (Drive zip). knownVersion 1.23.1; offline.files regenerated from the new _framework hashes (always rebuild that list after a new build, and git rm the old hashed files).
+- How to build SD Web here: Sanya said yes (16 Dec) to install the .NET 10 SDK → `apt-get install dotnet-sdk-10.0` (Ubuntu archive; takes >10 min, run in background). Repo nuget.config clears sources → add `--source https://api.nuget.org/v3/index.json`. Publish: `dotnet publish src/StructDetailing.Web/StructDetailing.Web.csproj -c Release -o <out>` → copy `<out>/wwwroot/{index.html,app.js,_framework}` to apps/sdweb.
+- Tests: build tests project WITHOUT `-o` (Program.cs finds samples via AppContext.BaseDirectory + ../../../../../), run `DOTNET_ROLL_FORWARD=Major dotnet tests/StructDetailing.Tests/bin/Release/net8.0/StructDetailing.Tests.dll` (net8 target on net10 runtime). v1.23.1 = 457/457.
+- No headless browser here (playwright browser download is blocked) → web check = push, then open live apps/sdweb/ in the remote browser: header must read "v1.23.1 • อัปเดต …"; Workflow tab → ตัวอย่าง 3 ชั้น → 📚 ทำครบชุด gives เสา 24, คาน 162, พื้น 45, ฐานราก 24, โครงถัก 6, A 15 + S 14 sheets (Help example 5).
+- v1.23 app.js calls api.anthropic.com only with a key the USER types in the Bobo AI panel (localStorage). Scanner flags "x-api-key"/"anthropic-version" as kw hits: expected, not an embedded key. Recheck `sk-ant` = 0 every build.
+- Known quirk (plugin's own UI, not hub): right after "ตัวอย่าง 3 ชั้น" the steps checklist still shows "ยังไม่มีโมเดลสถาปัตย์" until ทำครบชุด runs.
 - Scan every .html/.js/.mjs under apps/<id>/ (tests do this now). For .wasm, scan `strings` output; long hex hashes false-match the Thai-ID pattern.
 
 ## Google Drive layout (Round 6) — one folder per program
