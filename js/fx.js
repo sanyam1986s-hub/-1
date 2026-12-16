@@ -91,11 +91,13 @@
       const a = +m[1], tot = m[3];
       if (a === 0) return;
       const t0 = performance.now(), dur = 700;
+      // rAF timestamps can be a little earlier than t0, so clamp k to 0..1 (v1.1.0 fix: "-1/4" seen live)
       (function step(t) {
-        const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
         b.textContent = Math.round(a * e) + (tot ? '/' + tot : '');
         if (k < 1) requestAnimationFrame(step); else b.textContent = key;
       })(t0);
+      setTimeout(() => { b.textContent = key; }, dur + 150);   // background tabs pause rAF: always land on the real value
     });
   }
 

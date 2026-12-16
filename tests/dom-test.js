@@ -27,6 +27,8 @@ setTimeout(() => {
     t('fx ready', d.documentElement.classList.contains('fx-ready'));
     t('cards visible without IntersectionObserver', [...cards].every(c => c.classList.contains('in')));
     t('sticky chip bar', !!$('.chipbar #chips'));
+    // count-up must never show a negative or wrong final value
+    setTimeout(() => t('hero stats never negative', [...d.querySelectorAll('.stat b')].every(b => !/^-/.test(b.textContent.trim())), [...d.querySelectorAll('.stat b')].map(b => b.textContent)), 50);
     t('progress bar + back-to-top', !!$('.progress span') && !!$('#toTop'));
     t('tip of the moment', /เคล็ดลับ/.test($('#tip').textContent));
     const live = $('.card:not(.soon)'); const id = live.dataset.id;
