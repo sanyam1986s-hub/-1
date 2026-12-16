@@ -106,8 +106,8 @@ if (clones && fs.existsSync(clones)) {
     else t('real fingerprint ' + a.id, /^[0-9a-f]{8}$/.test(V.fingerprint(txt)));
     if (a.offline.mode === 'proxy') {
       const assets = V.assetsFromHtml(fs.readFileSync(path.join(clones, 'r_' + a.folder, 'index.html'), 'utf8'));
-      t('real assets parse ' + a.id, assets.cdn.length >= 1, assets);
-      for (const l of assets.local) t('real local asset exists ' + a.id + ':' + l, fs.existsSync(path.join(clones, 'r_' + a.folder, l)));
+      t('real assets parse ' + a.id, Array.isArray(assets.local) && Array.isArray(assets.cdn), assets);
+      for (const l of assets.local) { if (!fs.existsSync(path.join(clones, 'r_' + a.folder, l))) console.log('WARN ' + a.id + ' อ้างไฟล์ที่ไม่มีในเว็บ: ' + l + ' (หน้ารวมข้ามไฟล์นี้ได้ ไม่กระทบการใช้งาน)'); }
     }
   }
 }

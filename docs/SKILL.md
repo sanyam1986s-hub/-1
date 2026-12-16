@@ -1,0 +1,52 @@
+---
+name: bobo-suite-hub
+description: Use when continuing Bobo Engineering Suite, the blue-pink hub page that links all of Sanya's structural web apps (GitHub Pages repo sanyam1986s-hub/-1): add or edit an app card, fix the hub, change offline or auto-update behaviour, release a new hub version, test and back up.
+---
+
+# Bobo Engineering Suite (หน้ารวมโปรแกรม Bobo)
+
+Live: https://sanyam1986s-hub.github.io/-1/  ·  Repo: sanyam1986s-hub/-1 (branch main; Pages serves branch gh-pages, push both)
+Current version: 1.0.1 (16 Dec 2026)
+
+## What it is
+Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the hub can read each app's files to detect new versions, with no CORS problems.
+- Click a card icon → opens the app. Tips (💡), offline save (⬇/✅), favourites (☆), recent row, search (/), dark mode, 🔔 update log.
+- Auto version check: on load, every 30 min, when back online, on tab return after 15 min, and the ⟳ button.
+- Offline: hub shell precached by sw.js. Apps with their own service worker (anchor-app) are warmed in a hidden iframe. Apps without one (BO2D/SA2D, ai-structure-3d-builder, plan2boq) are cached by the hub SW and opened offline at run/<folder>/ (network-first, so the offline copy refreshes itself whenever the app changes).
+- Hub self-update: version.json + SW updatefound → toast "มีเวอร์ชันใหม่" → skip-waiting → reload.
+
+## Files
+| File | Role |
+|---|---|
+| apps.json | Catalogue: categories + apps (id, name, short, category, status live/drive/repo, url ../<folder>/, folder, icon, accent[2], standards, desc, tips[4], goodFor, offline.mode own-sw/proxy, version {type manifest/regex/meta/fingerprint, url, field/pattern}, knownVersion) |
+| js/version-core.js | Pure functions (UMD, used by page, SW and tests): parseVersion, compareVersions, versionFromHtml, versionFromManifest, fingerprint (FNV-1a), diffState, thaiDate, assetsFromHtml (CDN allow-list) |
+| js/hub.js | UI + detect/checkAll + saveOffline + launch + SW registration. HUB_VERSION const |
+| sw.js | Shell cache bobo-hub-shell-v<ver>, apps cache bobo-hub-apps, CDN cache bobo-hub-cdn, run/ proxy (only folders with offline.mode proxy), message cache-app / skip-waiting |
+| index.html, css/hub.css | Page and blue-pink theme (vars at top, dark via html[data-theme=dark]) |
+| help.html | Full Thai manual with figures, worked site example, admin guide, changelog (#changelog) |
+| manifest.webmanifest, version.json, CHANGELOG.md | Version + release notes |
+| icons/ | logo.svg, mascot.svg, PNGs from tools/make_icons.py, icons/apps/<id>.svg (white line icons) |
+| tools/bump.sh X.Y.Z | Bumps version in hub.js, sw.js, index/help (?v=, meta, title, hubVer), manifest, version.json |
+| tools/build-single.py <repo> <hub-url> <out> | One-file backup build → versions/Bobo_Suite_vX.Y.Z.html |
+| tests/run-tests.js [clonesDir] | Unit + catalogue + version consistency + SW files + DOM ids + icons; with clones dir (r_<folder>) also checks real apps |
+
+## Add a new app
+1. Add an entry to apps.json (copy an existing live one). Pick version.type: manifest (app has manifest "version"), regex (title like "App v1.2"), meta (`<meta name="app-version" content="1.2.0">`, best), or fingerprint (no version number; shows last-modified date).
+2. offline.mode: own-sw only if the app's own folder really serves sw.js at its root; otherwise proxy.
+3. Draw icons/apps/<id>.svg (64×64, white strokes, stroke-width 3).
+4. Add the icon to SHELL_FILES in sw.js. Add a row to help.html section 8.
+5. Bump, test, build single file, push main + gh-pages, check live.
+
+## Release workflow (every fix)
+1. Targeted edits only. Never edit other app repos from here (anchor-app belongs to its own task; link only).
+2. `bash tools/bump.sh X.Y.Z`, then add notes to CHANGELOG.md, version.json changes, help.html #changelog.
+3. `git clone` apps read-only into /home/claude/src/r_<folder>; run `node tests/run-tests.js /home/claude/src` → must be 0 FAIL (WARN lines are info).
+4. `python3 tools/build-single.py . https://sanyam1986s-hub.github.io/-1/ versions/Bobo_Suite_vX.Y.Z.html`
+5. Commit, `git push origin main && git push origin main:gh-pages`. Pages API is blocked by the proxy; pushing gh-pages is what deploys. curl to github.io is blocked too: check the live page with the browser or WebFetch.
+6. Live test: title/version, versions detected, "เตรียมใช้ออฟไลน์ทั้งหมด" reaches 4/4, run/<folder>/ opens, update toast appears for returning visitors.
+7. Back up: Google Drive folder "Bobo Engineering Suite" (single-file HTML + SKILL.md), this SKILL.md in /mnt/project-files/skills/bobo-suite-hub/. D:\Claude_Project only when a computer is connected.
+
+## Lessons
+- `.ibtn .badge{display:flex}` beats the hidden attribute → keep `[hidden]{display:none!important}` at the top of hub.css.
+- BO2D root index registers sw.js but only SA2D_WebApp/ has one → SA2D must be proxy mode.
+- Drive-only apps (RCDC, Bobo Office, Warehouse, StructDetailing, AISC Bolt, แบบ น.๒/น.๔) and the Steel ASD repo show as "ยังไม่ขึ้นเว็บ" cards. Putting them online is a public post: ask Sanya first.
