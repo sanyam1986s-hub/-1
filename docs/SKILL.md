@@ -37,16 +37,32 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 4. Add the icon to SHELL_FILES in sw.js. Add a row to help.html section 8.
 5. Bump, test, build single file, push main + gh-pages, check live.
 
+## Design layer (v1.1.x) — js/fx.js, presentation only
+- Sticky `.top` compacts after y>24 (`.top.scrolled`); `--hh` = header height, re-measured by ResizeObserver + transitionend (v1.1.2) so `.chipbar{position:sticky;top:var(--hh)}` always hugs it.
+- `--p` scroll progress (CSS scroll-driven bar inside `@supports (animation-timeline: scroll(root))`), `#toTop` after y>600, scrollspy on chips, IntersectionObserver reveal with stagger, tilt only on `(hover:hover) and (pointer:fine)`, count-up on hero stats.
+- hub.js fires `bobo:rendered` after every render → `BoboFx.afterRender()`. Respect `prefers-reduced-motion` everywhere.
+- Trends used (sources: webflow.com/blog/web-design-trends-2026, netguru.com/blog/top-web-design-trends, InfoQ on scroll-driven animations being Baseline): scroll reveal, sticky glass header, bento panels, dot grid + aurora gradient, dark mode.
+
+## Per-device usage / stars / comments (v1.1.0+)
+- localStorage `bobo.hub.state`: `usage{id:{n,last,days{YYYY-MM-DD:n}}}` (60 days kept), `rating{id:1..5}`, `notes{id:[{t,text}]}` (MAX_NOTE 500 chars, always rendered with esc()).
+- 📊 สถิติ exports `{kind:'usage-ratings-notes', usage, rating, notes}`; import merges. No network calls.
+- Shared (all users) counts/ratings/comments need a backend (Cloudflare Worker + KV/D1, or Supabase/Firebase) → data becomes hosted, may cost money, needs moderation/spam limits. Sanya's choice; never set up without a yes.
+
 ## Release workflow (every fix)
 1. Targeted edits only. Never edit other app repos from here (anchor-app belongs to its own task; link only).
 2. `bash tools/bump.sh X.Y.Z`, then add notes to CHANGELOG.md, version.json changes, help.html #changelog.
-3. `git clone` apps read-only into /home/claude/src/r_<folder>; run `node tests/run-tests.js /home/claude/src` → must be 0 FAIL (WARN lines are info).
+3. Also bump `manifest.webmanifest` "version" (a test checks it). `git clone` apps read-only into /home/claude/src/r_<folder>; run `node tests/run-tests.js /home/claude/src` → must be 0 FAIL (WARN lines are info).
 4. `python3 tools/build-single.py . https://sanyam1986s-hub.github.io/-1/ versions/Bobo_Suite_vX.Y.Z.html`
 5. Commit, `git push origin main && git push origin main:gh-pages`. Pages API is blocked by the proxy; pushing gh-pages is what deploys. curl to github.io is blocked too: check the live page with the browser or WebFetch.
-6. Live test: title/version, versions detected, "เตรียมใช้ออฟไลน์ทั้งหมด" reaches 4/4, run/<folder>/ opens, update toast appears for returning visitors.
+5b. DOM tests: `node tests/dom-test.js /home/user/testenv/node_modules` (jsdom@24; `npm i jsdom@24` in /home/user/testenv if missing) → 0 FAIL.
+6. Live test (also scroll to the bottom and look at header + chip bar): title/version, versions detected, "เตรียมใช้ออฟไลน์ทั้งหมด" reaches 4/4, run/<folder>/ opens, update toast appears for returning visitors.
 7. Back up: Google Drive folder "Bobo Engineering Suite" (single-file HTML + SKILL.md), this SKILL.md in /mnt/project-files/skills/bobo-suite-hub/. D:\Claude_Project only when a computer is connected.
 
 ## Lessons
 - `.ibtn .badge{display:flex}` beats the hidden attribute → keep `[hidden]{display:none!important}` at the top of hub.css.
 - BO2D root index registers sw.js but only SA2D_WebApp/ has one → SA2D must be proxy mode.
 - Drive-only apps (RCDC, Bobo Office, Warehouse, StructDetailing, AISC Bolt, แบบ น.๒/น.๔) and the Steel ASD repo show as "ยังไม่ขึ้นเว็บ" cards. Putting them online is a public post: ask Sanya first.
+- countUp: a rAF timestamp can be earlier than t0 → clamp k with Math.max(0, …) and add a setTimeout fallback, else a stat flashes "-1/4".
+- Header compacts with a CSS transition; measuring on a fixed timeout caught it mid-transition and left a strip under the header → measure on ResizeObserver/transitionend.
+- After launch(), re-render (setTimeout renderAll 250 ms) so the card's open count updates.
+- Round 3 (5 programs into run/<folder>/, permit skipped for personal data, Office held) sits on local branch hosted-apps; rebase onto main as v1.2.0 only after Sanya picks 5 / 5+Office / none.

@@ -75,6 +75,9 @@ setTimeout(() => {
     setTimeout(() => {
       t('header compacts on scroll', $('.top').classList.contains('scrolled'));
       t('back-to-top shows', $('#toTop').classList.contains('show'));
+      d.documentElement.style.setProperty('--hh', '999px');
+      $('.top').dispatchEvent(new w.Event('transitionend'));
+      t('header transitionend re-measures --hh', d.documentElement.style.getPropertyValue('--hh') !== '999px');
       console.log(`\nBobo Hub DOM tests: ${pass} PASS, ${fail} FAIL`); process.exit(fail ? 1 : 0);
     }, 450);
   } catch (e) { console.log('ERROR', e.stack); process.exit(1); }

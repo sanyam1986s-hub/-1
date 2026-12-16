@@ -19,6 +19,13 @@
   /* ---------- header height -> CSS var (sticky chip bar sits right under it) ---------- */
   const top = $('.top');
   function measure() { if (top) root.style.setProperty('--hh', top.offsetHeight + 'px'); }
+  /* v1.1.2: re-measure whenever the header's real size changes (compact transition ends),
+     so the sticky chip bar never leaves a strip of page content between them */
+  function watchHeader() {
+    if (!top) return;
+    if ('ResizeObserver' in window) new ResizeObserver(measure).observe(top);
+    top.addEventListener('transitionend', measure);
+  }
 
   /* ---------- scroll: compact header, progress, back-to-top, chip bar shadow ---------- */
   let ticking = false;
@@ -131,7 +138,7 @@
   function afterRender() { reveal(); tilt(); countUp(); scrollspy(); measure(); onScroll(); }
 
   function init() {
-    measure(); onScroll();
+    measure(); watchHeader(); onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', () => { measure(); onScroll(); });
     document.addEventListener('click', onChip);
