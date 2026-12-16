@@ -3,10 +3,13 @@
  *  - Hub shell: precached; pages/JSON network-first, assets stale-while-revalidate
  *  - run/<folder>/... : the hub's own offline copy of an app that has no
  *    service worker of its own (network-first, saved copy when offline)
+ *  - apps/<id>/... : apps hosted inside the hub (v1.1.0+). Always fetched fresh
+ *    from the network (no timeout -> never an old page while online); the
+ *    copy saved on every open is used only when there is no internet.
  *  - CDN libraries/fonts used by the apps: stale-while-revalidate
  *  Bump HUB_VERSION with every release (also in js/hub.js, index.html, version.json, manifest).
  * ========================================================================== */
-const HUB_VERSION = '1.1.3';
+const HUB_VERSION = '1.2.0';
 const SHELL = 'bobo-hub-shell-v' + HUB_VERSION;
 const APPS_CACHE = 'bobo-hub-apps';   // kept across hub versions (offline copies)
 const CDN_CACHE = 'bobo-hub-cdn';
@@ -22,6 +25,7 @@ const SHELL_FILES = [
 ];
 const BASE = new URL('./', self.location).href;        // e.g. https://sanyam1986s-hub.github.io/-1/
 const RUN = BASE + 'run/';
+const HOSTED = BASE + 'apps/';   // apps hosted inside the hub (offline mode "hub")
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(SHELL_FILES.map(f =>
@@ -63,6 +67,13 @@ async function proxiedFolders() {
     return d.apps.filter(a => a.status === 'live' && a.offline && a.offline.mode === 'proxy').map(a => a.folder);
   } catch (e) { return []; }
 }
+async function hubApps() {
+  try {
+    const r = await caches.match(BASE + 'apps.json') || await fetch(BASE + 'apps.json');
+    const d = await r.clone().json();
+    return d.apps.filter(a => a.status === 'live' && a.offline && a.offline.mode === 'hub').map(a => a.folder);
+  } catch (e) { return []; }
+}
 function rebuild(res) {   // same bytes, fresh Response (avoids redirected/opaque issues on navigation)
   return res.blob().then(b => new Response(b, { status: res.status, statusText: res.statusText, headers: res.headers }));
 }
@@ -94,12 +105,36 @@ async function handleRun(req, url) {
   }
 }
 
+/* apps/<id>/<path> : hosted app. Network first with NO timeout while online, so
+   the newest version always opens first; the saved copy is only for offline. */
+function hostedKey(url) {   // ".../apps/rcdc/" and ".../apps/rcdc/index.html" share one cache entry
+  const u = new URL(url); u.search = ''; u.hash = '';
+  if (u.pathname.endsWith('/')) u.pathname += 'index.html';
+  return u.href;
+}
+async function handleHosted(req, url) {
+  const cache = await caches.open(APPS_CACHE);
+  const key = hostedKey(url.href);
+  try {
+    const res = await fetch(req, { cache: 'no-cache' });
+    if (res.ok) cache.put(key, res.clone());
+    return res;
+  } catch (e) {
+    const hit = await cache.match(key);
+    if (hit) return rebuild(hit);
+    return new Response('<!doctype html><meta charset=utf-8><body style="font-family:sans-serif;padding:30px">' +
+      '<h2>ยังไม่มีสำเนาออฟไลน์ของโปรแกรมนี้</h2><p>ต่อเน็ตแล้วเปิดโปรแกรมนี้หนึ่งครั้ง หรือกด ⬇ “บันทึกไว้ใช้ออฟไลน์” ที่การ์ดในหน้ารวม</p><a href="' + BASE + '">← กลับหน้ารวม</a>',
+      { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  }
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     if (url.href.startsWith(RUN)) { e.respondWith(handleRun(req, url)); return; }
+    if (url.href.startsWith(HOSTED)) { e.respondWith(handleHosted(req, url)); return; }
     if (url.href.startsWith(BASE)) {
       const isDoc = req.mode === 'navigate' || /\.(html|json|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith('/');
       e.respondWith(isDoc ? networkFirst(req, SHELL) : staleWhileRevalidate(req, SHELL));
@@ -114,14 +149,21 @@ self.addEventListener('fetch', e => {
 async function cacheApp(baseUrl) {
   const base = new URL(baseUrl);
   if (base.origin !== self.location.origin) throw new Error('ต่างโดเมน');
-  const folder = base.pathname.split('/').filter(Boolean)[0];
-  if (!(await proxiedFolders()).includes(folder)) throw new Error('โปรแกรมนี้ไม่ได้ตั้งค่าให้บันทึกผ่านหน้ารวม');
+  let allowed = false;
+  if (base.href.startsWith(HOSTED)) {
+    const folder = base.href.slice(BASE.length).replace(/\/$/, '');          // "apps/<id>"
+    allowed = (await hubApps()).includes(folder);
+  } else {
+    const folder = base.pathname.split('/').filter(Boolean)[0];
+    allowed = (await proxiedFolders()).includes(folder);
+  }
+  if (!allowed) throw new Error('โปรแกรมนี้ไม่ได้ตั้งค่าให้บันทึกผ่านหน้ารวม');
   const apps = await caches.open(APPS_CACHE), cdn = await caches.open(CDN_CACHE);
   const indexUrl = new URL('index.html', base).href;
   const res = await fetch(indexUrl, { cache: 'no-cache' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const html = await res.clone().text();
-  await apps.put(indexUrl, res);
+  await apps.put(indexUrl, res);   // hosted apps: same key hostedKey() uses
   let count = 1, bytes = html.length;
   const found = V.assetsFromHtml(html);
   for (const u of found.local) {

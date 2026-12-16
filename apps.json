@@ -12,7 +12,19 @@
       "id": "design",
       "name": "ออกแบบเหล็ก & จุดยึด",
       "icon": "🔩",
-      "desc": "Anchor to Concrete, Support เหล็ก และจุดต่อ ตามมาตรฐาน ACI / AISC"
+      "desc": "Anchor to Concrete, Support เหล็ก, ชิ้นส่วนเหล็กรูปพรรณ ASD ตามมาตรฐาน ACI / AISC"
+    },
+    {
+      "id": "rc",
+      "name": "ออกแบบคอนกรีตเสริมเหล็ก",
+      "icon": "🏗️",
+      "desc": "ออกแบบเสา คาน ฐานราก พื้น ถังน้ำ จากโมเดล STAAD.Pro / ETABS ตาม ACI 318"
+    },
+    {
+      "id": "drawing",
+      "name": "แบบรายละเอียด & จุดต่อ",
+      "icon": "🗂️",
+      "desc": "ดูตัวอย่างแบบรายละเอียดโครงสร้าง แบบโกดัง และจุดต่อสลักเกลียว AISC แบบซูม/เลื่อนได้"
     },
     {
       "id": "boq",
@@ -24,7 +36,7 @@
       "id": "soon",
       "name": "กำลังพัฒนา / ยังไม่ขึ้นเว็บ",
       "icon": "🛠️",
-      "desc": "โปรแกรมที่มีไฟล์อยู่ใน Google Drive แต่ยังไม่ได้นำขึ้นเว็บ"
+      "desc": "โปรแกรมที่ยังไม่ได้นำขึ้นเว็บ (มีเหตุผลแจ้งในการ์ด)"
     }
   ],
   "apps": [
@@ -63,6 +75,40 @@
         "field": "version"
       },
       "knownVersion": "2.14.8"
+    },
+    {
+      "id": "steel",
+      "name": "AISC 360-22 ASD Steel Member Design",
+      "short": "Steel ASD",
+      "category": "design",
+      "status": "live",
+      "icon": "icons/apps/steel.svg",
+      "accent": [
+        "#0284c7",
+        "#db2777"
+      ],
+      "standards": [
+        "AISC 360-22",
+        "ASD",
+        "AISI S100-16"
+      ],
+      "desc": "ออกแบบชิ้นส่วนเหล็กรูปพรรณแบบ ASD ครบทุกสภาวะ (แรงดึง แรงอัด แรงดัด แรงเฉือน แรงรวม H1.1 และ P-Delta) 6 ตระกูลหน้าตัด แสดงขั้นตอนคำนวณพร้อมรูปตัด หน่วย kgf-cm-ksc",
+      "tips": [
+        "เลือกตระกูลหน้าตัด (H, C, L, LC, ท่อ ฯลฯ) จากการ์ดหน้าแรก",
+        "ในหน้าต่างออกแบบ เลือกแท็บสภาวะ (แรงดึง/อัด/ดัด/เฉือน/รวม) กรอกแรงและความยาว แล้วกด คำนวณ",
+        "ดูผล ผ่าน/ไม่ผ่าน และค่า Ω ในแต่ละขั้น ถ้าไม่ผ่านให้เปลี่ยนหน้าตัดแล้วคำนวณใหม่",
+        "กด 🖨 พิมพ์ PDF หรือส่ง LINE เพื่อแนบรายการคำนวณ"
+      ],
+      "goodFor": "ตรวจหน้าตัดเหล็ก คาน เสา แป โครงถัก งานหลังคาและโรงงาน",
+      "version": {
+        "type": "fingerprint",
+        "url": "apps/steel/index.html"
+      },
+      "url": "apps/steel/",
+      "folder": "apps/steel",
+      "offline": {
+        "mode": "hub"
+      }
     },
     {
       "id": "sa2d",
@@ -134,6 +180,149 @@
       "knownVersion": "5.9"
     },
     {
+      "id": "rcdc",
+      "name": "Bobo RC Design Center (RCDC)",
+      "short": "RCDC",
+      "category": "rc",
+      "status": "live",
+      "icon": "icons/apps/rcdc.svg",
+      "accent": [
+        "#3b82f6",
+        "#f472b6"
+      ],
+      "standards": [
+        "ACI 318-19",
+        "STAAD / ETABS",
+        "kgf-cm-ksc"
+      ],
+      "desc": "ออกแบบชิ้นส่วน คสล. ครบชุด (เสา คาน ฐานราก ฐานเข็ม พื้น ถังน้ำ) จากโมเดล STAAD.Pro .std หรือ ETABS .e2k แสดงรายการคำนวณทีละขั้น พร้อมตารางเหล็กเสริมและพิมพ์รายงาน",
+      "knownVersion": "1.6",
+      "tips": [
+        "กด Sample Projects เพื่อลองกับโมเดลตัวอย่างก่อน หรือ Import STAAD .std / ETABS .e2k ของงานจริง",
+        "เลือกชิ้นส่วน (เสา คาน ฐานราก พื้น) จากแผงซ้าย ตรวจค่า fc', fy และระยะหุ้มในหน้า Design Input",
+        "ดูผลใน Design Output: แถวสีแดงคือไม่ผ่าน ปรับขนาดหน้าตัดหรือเหล็กเสริมแล้วคำนวณใหม่",
+        "ใช้ Use STAAD combinations ถ้าต้องการใช้ Load Combination จากโมเดล แล้วกด Print เพื่อออกรายงาน"
+      ],
+      "goodFor": "ออกแบบอาคาร คสล. ทั้งหลังต่อจากผลวิเคราะห์ STAAD/ETABS, ตรวจแบบเสา-คาน-ฐานราก",
+      "version": {
+        "type": "fingerprint",
+        "url": "apps/rcdc/index.html"
+      },
+      "url": "apps/rcdc/",
+      "folder": "apps/rcdc",
+      "offline": {
+        "mode": "hub"
+      }
+    },
+    {
+      "id": "warehouse",
+      "name": "Warehouse Preview (โกดัง 30x48 ม.)",
+      "short": "Warehouse",
+      "category": "drawing",
+      "status": "live",
+      "icon": "icons/apps/warehouse.svg",
+      "accent": [
+        "#2563eb",
+        "#fb7185"
+      ],
+      "standards": [
+        "StructDetailing",
+        "โครงถัก 30 ม.",
+        "แบบชุด"
+      ],
+      "desc": "ดูตัวอย่างแบบโครงสร้างโกดัง 30x48 ม. โครงถักช่วง 30 ม. ครบชุด (แปลนฐานราก คานคอดิน โครงหลังคา รูปตัด) จากปลั๊กอิน StructDetailing ซูมและเลื่อนดูได้ทุกแผ่น",
+      "knownVersion": "1.6.1",
+      "tips": [
+        "ลากเมาส์เพื่อเลื่อนแบบ หมุนล้อ (scroll) เพื่อซูม",
+        "ดับเบิลคลิกเพื่อให้แบบพอดีจอ (fit)",
+        "บนมือถือใช้สองนิ้วซูมและลากเลื่อน",
+        "ใช้ดูรูปแบบแบบชุดก่อนสั่งเขียนจริงใน AutoCAD ด้วยปลั๊กอิน StructDetailing"
+      ],
+      "goodFor": "นำเสนอแบบโกดัง/โรงงาน, ตรวจรูปแบบแบบชุดก่อนพิมพ์",
+      "version": {
+        "type": "regex",
+        "url": "apps/warehouse/index.html",
+        "pattern": "StructDetailing v(\\d+(?:\\.\\d+)+)"
+      },
+      "url": "apps/warehouse/",
+      "folder": "apps/warehouse",
+      "offline": {
+        "mode": "hub"
+      }
+    },
+    {
+      "id": "detailing",
+      "name": "StructDetailing Preview (แบบชุดตัวอย่าง)",
+      "short": "StructDetailing",
+      "category": "drawing",
+      "status": "live",
+      "icon": "icons/apps/detailing.svg",
+      "accent": [
+        "#38bdf8",
+        "#e879f9"
+      ],
+      "standards": [
+        "AutoCAD",
+        "Detailing",
+        "แปลน/รูปตัด"
+      ],
+      "desc": "ตัวอย่างแบบชุดโครงสร้างโรงงาน (แปลนฐานราก แปลนคาน ตารางเสา-คาน รายละเอียดเหล็กเสริม) ที่ปลั๊กอิน StructDetailing สำหรับ AutoCAD เขียนให้อัตโนมัติ (หน้าตัวอย่างนี้ v1.0.0 ส่วนตัวปลั๊กอินล่าสุดใน Drive คือ v1.23.0 วันที่ 16 ธ.ค. 2569)",
+      "knownVersion": "1.0.0",
+      "tips": [
+        "ลากเมาส์เพื่อเลื่อน หมุนล้อเพื่อซูม ดับเบิลคลิกเพื่อ fit",
+        "ไล่ดูทีละแผ่น: แปลนฐานราก → แปลนคานชั้น 2 → รายละเอียด",
+        "ใช้เทียบรูปแบบตัวอักษร เส้น และสเกล กับมาตรฐานแบบของบริษัท",
+        "ถ้าต้องการแบบจริงให้สั่งงานผ่านปลั๊กอินใน AutoCAD 2025"
+      ],
+      "goodFor": "ดูตัวอย่างงานเขียนแบบอัตโนมัติ, สอนน้องเขียนแบบโครงสร้าง",
+      "version": {
+        "type": "regex",
+        "url": "apps/detailing/index.html",
+        "pattern": "StructDetailing v(\\d+(?:\\.\\d+)+)"
+      },
+      "url": "apps/detailing/",
+      "folder": "apps/detailing",
+      "offline": {
+        "mode": "hub"
+      }
+    },
+    {
+      "id": "bolt",
+      "name": "AISC Bolt Preview (จุดต่อสลักเกลียว)",
+      "short": "AISC Bolt",
+      "category": "drawing",
+      "status": "live",
+      "icon": "icons/apps/bolt.svg",
+      "accent": [
+        "#1d4ed8",
+        "#f472b6"
+      ],
+      "standards": [
+        "AISC 360-22",
+        "J3",
+        "Fin plate / End plate"
+      ],
+      "desc": "แบบจุดต่อเหล็กด้วยสลักเกลียวที่จัดระยะอัตโนมัติตาม AISC 360-22 (Fin plate รับแรงเฉือน, Extended end plate รับโมเมนต์) พร้อมตารางตรวจระยะขอบ ระยะห่าง และกำลัง φRn อ้างอิงข้อ J3",
+      "knownVersion": "1.5.0",
+      "tips": [
+        "ซูมเข้าไปที่ตารางข้างแต่ละจุดต่อเพื่อดูการตรวจตามข้อ J3.3, J3.4M, J3.6",
+        "ตรวจว่าระยะขอบ ≥ ค่าต่ำสุด และระยะห่าง ≥ 2.67d ทุกบรรทัดเป็น OK",
+        "ใช้เป็นแบบมาตรฐานจุดต่อ J101 (Fin plate) และ J102 (End plate) ในแบบชุด",
+        "ลากเพื่อเลื่อน ดับเบิลคลิกเพื่อ fit"
+      ],
+      "goodFor": "ตรวจ/นำเสนอจุดต่อเหล็ก คาน-เสา, ทำแบบมาตรฐานจุดต่อ",
+      "version": {
+        "type": "regex",
+        "url": "apps/bolt/index.html",
+        "pattern": "StructDetailing v(\\d+(?:\\.\\d+)+)"
+      },
+      "url": "apps/bolt/",
+      "folder": "apps/bolt",
+      "offline": {
+        "mode": "hub"
+      }
+    },
+    {
       "id": "plan2boq",
       "name": "Bobo Plan2BOQ",
       "short": "Plan2BOQ",
@@ -168,28 +357,6 @@
       }
     },
     {
-      "id": "rcdc",
-      "name": "Bobo RC Design Center (RCDC)",
-      "short": "RCDC",
-      "category": "soon",
-      "status": "drive",
-      "icon": "icons/apps/rcdc.svg",
-      "accent": [
-        "#3b82f6",
-        "#f472b6"
-      ],
-      "standards": [
-        "ACI 318",
-        "STAAD / ETABS"
-      ],
-      "desc": "ออกแบบชิ้นส่วน คสล. ทั้งหมด (เสา คาน ฐานราก พื้น) จากโมเดล STAAD.Pro / ETABS แบบเดียวกับ RCDC",
-      "knownVersion": "1.6",
-      "driveLatest": {
-        "file": "RCDC_WebApp_v1.6.html",
-        "date": "2026-12-05T13:03:00+07:00"
-      }
-    },
-    {
       "id": "office",
       "name": "Bobo Office (ออฟไลน์)",
       "short": "Bobo Office",
@@ -204,95 +371,12 @@
         "งานเอกสาร",
         "LINE Bot"
       ],
-      "desc": "ผู้ช่วยงานสำนักงานของ Bobo แบบไฟล์เดียวใช้งานออฟไลน์",
+      "desc": "ผู้ช่วยงานสำนักงานของ Bobo แบบไฟล์เดียวใช้งานออฟไลน์ (ยังไม่ขึ้นเว็บ: ในไฟล์มีโค้ดระบบบอท LINE ภายใน)",
       "knownVersion": "1.54.0",
       "driveLatest": {
         "file": "Bobo_Office_Offline_v1.54.0.html",
         "date": "2026-11-25T18:31:00+07:00"
       }
-    },
-    {
-      "id": "warehouse",
-      "name": "Warehouse Preview",
-      "short": "Warehouse",
-      "category": "soon",
-      "status": "drive",
-      "icon": "icons/apps/warehouse.svg",
-      "accent": [
-        "#2563eb",
-        "#fb7185"
-      ],
-      "standards": [
-        "โกดัง/โรงงาน",
-        "3D Preview"
-      ],
-      "desc": "ดูตัวอย่างโครงสร้างโกดัง/โรงงานแบบ 3D",
-      "knownVersion": "1.6.1",
-      "driveLatest": {
-        "file": "Warehouse_Preview_v1.6.1.html",
-        "date": "2026-12-04T23:12:00+07:00"
-      }
-    },
-    {
-      "id": "detailing",
-      "name": "StructDetailing",
-      "short": "StructDetailing",
-      "category": "soon",
-      "status": "drive",
-      "icon": "icons/apps/detailing.svg",
-      "accent": [
-        "#38bdf8",
-        "#e879f9"
-      ],
-      "standards": [
-        "AutoCAD",
-        "Detailing"
-      ],
-      "desc": "งานเขียนแบบรายละเอียดโครงสร้าง ปลั๊กอิน AutoCAD (เวอร์ชันโปรแกรมตามบันทึกใน Drive; หน้าจอตัวอย่างบนเว็บยังเป็น v1.0.0)",
-      "knownVersion": "1.23.0",
-      "driveLatest": {
-        "file": "StructDetailing_v1.23.0_src.zip",
-        "date": "2026-12-16T18:50:00+07:00"
-      }
-    },
-    {
-      "id": "bolt",
-      "name": "AISC Bolt Preview",
-      "short": "AISC Bolt",
-      "category": "soon",
-      "status": "drive",
-      "icon": "icons/apps/bolt.svg",
-      "accent": [
-        "#1d4ed8",
-        "#f472b6"
-      ],
-      "standards": [
-        "AISC 360-22",
-        "J3"
-      ],
-      "desc": "ตรวจสอบจุดต่อสลักเกลียวตาม AISC 360-22",
-      "knownVersion": "1.5.0",
-      "driveLatest": {
-        "file": "AISC_Bolt_Preview_v1.5.0.html",
-        "date": "2026-12-04T22:41:00+07:00"
-      }
-    },
-    {
-      "id": "steel",
-      "name": "AISC 360-22 ASD Steel Member Design",
-      "short": "Steel ASD",
-      "category": "soon",
-      "status": "repo",
-      "icon": "icons/apps/steel.svg",
-      "accent": [
-        "#0284c7",
-        "#db2777"
-      ],
-      "standards": [
-        "AISC 360-22",
-        "ASD"
-      ],
-      "desc": "ออกแบบชิ้นส่วนเหล็กรูปพรรณแบบ ASD (มี repo แล้ว แต่ยังไม่ได้เปิดเว็บ)"
     },
     {
       "id": "permit",
@@ -309,7 +393,7 @@
         "เอกสารขออนุญาต",
         "กรอกแบบฟอร์ม"
       ],
-      "desc": "กรอกแบบฟอร์ม น.๒ และ น.๔ แบบโต้ตอบ พร้อมรายชื่อผู้ออกแบบ/เจ้าของงาน",
+      "desc": "กรอกแบบฟอร์ม น.๒ และ น.๔ แบบโต้ตอบ (ไม่ขึ้นเว็บสาธารณะ เพราะในไฟล์มีชื่อ เบอร์โทร เลขประจำตัว และชื่อบริษัทเจ้าของงาน เปิดจากไฟล์ใน Drive แทน)",
       "driveLatest": {
         "file": "แบบ น.๒ และ น.๔ (คลังใบงาน-ก๊อปปี้-อัปเดต).html",
         "date": "2026-12-10T22:49:00+07:00"

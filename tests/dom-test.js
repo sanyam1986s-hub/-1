@@ -74,7 +74,13 @@ setTimeout(() => {
     w.dispatchEvent(new w.Event('scroll'));
     setTimeout(() => {
       t('header compacts on scroll', $('.top').classList.contains('scrolled'));
-      t('drive card shows latest Drive file date', /ไฟล์ล่าสุดใน Drive/.test((d.querySelector('[data-id="rcdc"]') || d.body).textContent));
+      t('drive card shows latest Drive file date', /ไฟล์ล่าสุดใน Drive/.test((d.querySelector('[data-id="office"]') || d.body).textContent));
+      // v1.2.0: the 5 programs hosted in the hub open from their icon (apps/<id>/)
+      for (const k of ['rcdc', 'steel', 'warehouse', 'detailing', 'bolt']) {
+        const card = d.querySelector('[data-id="' + k + '"]');
+        const a = card && card.querySelector('a[href]');
+        t('hosted card opens apps/' + k + '/', !!a && a.getAttribute('href').endsWith('apps/' + k + '/'), a && a.getAttribute('href'));
+      }
       t('back-to-top shows', $('#toTop').classList.contains('show'));
       d.documentElement.style.setProperty('--hh', '999px');
       $('.top').dispatchEvent(new w.Event('transitionend'));

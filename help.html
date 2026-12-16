@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="1.1.3">
-<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.1.3</title>
+<meta name="app-version" content="1.2.0">
+<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.2.0</title>
 <meta name="theme-color" content="#2563eb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/hub.css?v=1.1.3">
+<link rel="stylesheet" href="css/hub.css?v=1.2.0">
 <script>try{var t=localStorage.getItem('bobo.hub.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
   .doc{max-width:980px;margin:0 auto;padding:22px 20px 60px}
@@ -40,7 +40,7 @@
 <body>
 <div class="blob b1"></div><div class="blob b2"></div>
 <header class="top"><div class="top-in">
-  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.1.3 · ฉบับ 16 ธ.ค. 2569</small></span></a>
+  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.2.0 · ฉบับ 16 ธ.ค. 2569</small></span></a>
   <span class="sp"></span><a class="ibtn primary" href="./">← กลับหน้ารวมโปรแกรม</a>
 </div></header>
 
@@ -132,7 +132,7 @@
 <li>คลิก <b>ไอคอน</b> หรือปุ่ม <b>เปิดใช้งาน ➜</b> โปรแกรมเปิดทันทีในหน้าต่างเดิม กดย้อนกลับเพื่อกลับหน้ารวม</li>
 <li>โปรแกรมที่เพิ่งเปิดจะไปอยู่แถว <b>🕘 ใช้ล่าสุด</b> ด้านบน ครั้งหน้าคลิกได้เร็วขึ้น</li>
 </ol>
-<div class="note">การ์ดในหมวด <b>🛠️ กำลังพัฒนา</b> คือโปรแกรมที่มีไฟล์อยู่ใน Google Drive แต่ยังไม่ได้นำขึ้นเว็บ จึงยังกดเปิดไม่ได้ เมื่อขึ้นเว็บแล้วการ์ดจะเปลี่ยนเป็นพร้อมใช้งานเอง</div>
+<div class="note">ตั้งแต่ v1.2.0 โปรแกรมที่เคยอยู่แต่ใน Google Drive ถูกนำมาไว้ในหน้ารวมเองที่ <code>apps/…</code> (RCDC, Steel ASD, Warehouse, StructDetailing, AISC Bolt) คลิกแล้วเปิดได้ทันที และ<b>ทุกครั้งที่มีเน็ตจะโหลดเวอร์ชันล่าสุดจากเว็บก่อนเสมอ ไม่โชว์หน้าเก่า</b> ส่วนการ์ดในหมวด <b>🛠️ กำลังพัฒนา</b> ยังกดเปิดไม่ได้ และมีเหตุผลเขียนไว้ในการ์ด (เช่น ในไฟล์มีข้อมูลส่วนบุคคล จึงไม่นำขึ้นเว็บสาธารณะ)</div>
 
 <h2 id="s3">3. คำแนะนำ ค้นหา หมวด และรายการโปรด</h2>
 <ol class="steps">
@@ -171,7 +171,7 @@
 <li>เมื่อไม่มีเน็ต เปิดหน้ารวม (หรือไอคอนแอปที่ติดตั้งไว้) แล้วคลิกโปรแกรมได้ตามปกติ</li>
 <li>เมื่อกลับมามีเน็ต ระบบตรวจเวอร์ชันใหม่ให้เอง ถ้าโปรแกรมที่บันทึกไว้มีการปรับปรุง สำเนาในเครื่องจะถูกอัปเดตตามโดยอัตโนมัติ</li>
 </ol>
-<div class="note">Anchor &amp; Support Design มีระบบออฟไลน์ของตัวเอง ส่วน SA2D, AI Structure 3D Builder และ Plan2BOQ หน้ารวมเก็บสำเนาไว้ให้และเปิดผ่านที่อยู่ <code>run/…</code> ตอนออฟไลน์ ฟีเจอร์ที่ต้องใช้เน็ต (เช่น AI วิเคราะห์แบบ) ยังต้องต่อเน็ต</div>
+<div class="note">Anchor &amp; Support Design มีระบบออฟไลน์ของตัวเอง ส่วน SA2D, AI Structure 3D Builder และ Plan2BOQ หน้ารวมเก็บสำเนาไว้ให้และเปิดผ่านที่อยู่ <code>run/…</code> ตอนออฟไลน์ โปรแกรมที่อยู่ในหน้ารวมเอง (<code>apps/…</code>: RCDC, Steel ASD, Warehouse, StructDetailing, AISC Bolt) เก็บสำเนาให้อัตโนมัติทุกครั้งที่เปิดตอนมีเน็ต จึงใช้ออฟไลน์ได้หลังเปิดครั้งแรก ฟีเจอร์ที่ต้องใช้เน็ต (เช่น AI วิเคราะห์แบบ) ยังต้องต่อเน็ต</div>
 
 <h2 id="s6">6. การอัปเดตอัตโนมัติ</h2>
 <div class="fig">
@@ -190,8 +190,8 @@
 <table class="t">
 <tr><th>วิธี</th><th>อ่านจาก</th><th>ใช้กับ</th></tr>
 <tr><td>manifest</td><td>ช่อง <code>"version"</code> ใน manifest ของโปรแกรม</td><td>Anchor &amp; Support Design</td></tr>
-<tr><td>เลขในหน้า</td><td><code>&lt;meta name="app-version"&gt;</code> หรือเลข vX.Y ในชื่อหน้า/ตัวโปรแกรม</td><td>AI Structure 3D Builder</td></tr>
-<tr><td>ลายนิ้วมือไฟล์</td><td>รหัสสรุปเนื้อหาไฟล์ ถ้าไฟล์เปลี่ยน = มีการปรับปรุง (แสดงวันที่ปรับปรุง)</td><td>SA2D, Plan2BOQ</td></tr>
+<tr><td>เลขในหน้า</td><td><code>&lt;meta name="app-version"&gt;</code> หรือเลข vX.Y ในชื่อหน้า/ตัวโปรแกรม</td><td>AI Structure 3D Builder, Warehouse, StructDetailing Preview, AISC Bolt</td></tr>
+<tr><td>ลายนิ้วมือไฟล์</td><td>รหัสสรุปเนื้อหาไฟล์ ถ้าไฟล์เปลี่ยน = มีการปรับปรุง (แสดงวันที่ปรับปรุง)</td><td>SA2D, Plan2BOQ, RCDC, Steel ASD</td></tr>
 </table>
 <p>หน้ารวมเองก็อัปเดตตัวเองได้: เมื่อมีหน้ารวมเวอร์ชันใหม่ จะขึ้นข้อความ “🎀 Bobo Suite มีเวอร์ชันใหม่” ให้กด <b>โหลดใหม่</b></p>
 
@@ -207,16 +207,30 @@
 <li>ในโปรแกรม Anchor เลือกแบบ Support ท่อดับเพลิงยึดใต้คานปูน → ใส่ W = 162 kgf, ขนาด Anchor, ระยะฝัง และระยะขอบตามที่วัดได้หน้างาน → กดคำนวณ → อ่านผล PASS/FAIL ทุกโหมดการวิบัติ (รายการคำนวณละเอียดอยู่ในโปรแกรม)</li>
 <li>กลับสำนักงาน (มีเน็ต): หน้ารวมตรวจอัปเดตให้เองอีกรอบ ถ้าโปรแกรมมีการปรับปรุง สำเนาออฟไลน์ในเครื่องจะอัปเดตตาม</li>
 </ol>
+<p><b>ตัวอย่างที่ 2 (v1.2.0): ตรวจคานเหล็กด้วย Steel ASD จากหน้ารวม</b> คานเหล็กช่วงเดียวยาว L = 6.00 m รับน้ำหนักแผ่สม่ำเสมอ w = 1,200 kgf/m (รวมน้ำหนักตัวแล้ว)</p>
+<ol class="steps">
+<li>หาแรงก่อนเปิดโปรแกรม:
+  <div class="eq">M<sub>max</sub> = wL²/8 = 1,200 × 6.00² / 8 = 1,200 × 36 / 8 = <b>5,400 kgf·m = 540,000 kgf·cm</b></div>
+  <div class="eq">V<sub>max</sub> = wL/2 = 1,200 × 6.00 / 2 = <b>3,600 kgf</b></div>
+</li>
+<li>ที่หน้ารวม พิมพ์ <code>steel</code> → คลิกไอคอน <b>Steel ASD</b> → เลือกการ์ดหน้าตัด H</li>
+<li>แท็บ <b>แรงดัด</b>: ใส่ M = 540,000 kgf·cm และระยะค้ำยันด้านข้าง L<sub>b</sub> ตามจริง → กด <b>คำนวณ</b> · แท็บ <b>แรงเฉือน</b>: ใส่ V = 3,600 kgf → กด <b>คำนวณ</b></li>
+<li>อ่านผล ผ่าน/ไม่ผ่าน ทีละขั้น ถ้าไม่ผ่านให้เลือกหน้าตัดใหญ่ขึ้นแล้วคำนวณใหม่ จากนั้นกด 🖨 พิมพ์ PDF แนบรายการคำนวณ</li>
+</ol>
 <div class="note">ตัวเลขในตัวอย่างนี้ใช้สาธิตขั้นตอนการใช้หน้ารวมเท่านั้น งานจริงให้ใช้ค่าที่วัดหน้างานและตรวจทานโดยวิศวกรผู้รับผิดชอบ</div>
 
-<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.1.3)</h2>
+<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.2.0)</h2>
 <table class="t">
 <tr><th>โปรแกรม</th><th>หมวด</th><th>สถานะ</th></tr>
 <tr><td>Anchor &amp; Support Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · ออฟไลน์ได้ (ระบบของตัวเอง)</td></tr>
 <tr><td>SA2D วิเคราะห์โครงสร้าง 2D</td><td>วิเคราะห์โครงสร้าง</td><td>พร้อมใช้ · ออฟไลน์ได้ (หน้ารวมเก็บสำเนาให้)</td></tr>
 <tr><td>AI Structure 3D Builder</td><td>วิเคราะห์โครงสร้าง &amp; โมเดล 3D</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
 <tr><td>Bobo Plan2BOQ</td><td>ถอดแบบ &amp; BOQ</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
-<tr><td>RCDC, Bobo Office, Warehouse Preview, StructDetailing, AISC Bolt Preview, AISC 360-22 ASD Steel, แบบ น.๒/น.๔</td><td>กำลังพัฒนา</td><td>ยังไม่ขึ้นเว็บ · การ์ดบอกวันที่ของไฟล์ล่าสุดใน Google Drive</td></tr>
+<tr><td>AISC 360-22 ASD Steel Member Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/steel) · ออฟไลน์ได้</td></tr>
+<tr><td>Bobo RC Design Center (RCDC) v1.6</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcdc) · ออฟไลน์ได้</td></tr>
+<tr><td>Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0 (ปลั๊กอินล่าสุด v1.23.0), AISC Bolt Preview v1.5.0</td><td>แบบรายละเอียด &amp; จุดต่อ</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/…) · ออฟไลน์ได้</td></tr>
+<tr><td>Bobo Office v1.54.0</td><td>กำลังพัฒนา</td><td>ยังไม่ขึ้นเว็บ: ในไฟล์มีโค้ดระบบบอท LINE ภายใน รอเจ้าของยืนยัน</td></tr>
+<tr><td>แบบ น.๒/น.๔</td><td>กำลังพัฒนา</td><td>ไม่ขึ้นเว็บสาธารณะ: มีชื่อ เบอร์โทร เลขประจำตัว และชื่อบริษัทเจ้าของงานในไฟล์ เปิดจาก Drive</td></tr>
 </table>
 
 <h2 id="s9">9. สำหรับผู้ดูแล: เพิ่มหรืออัปเดตโปรแกรม</h2>
@@ -224,6 +238,7 @@
 <li>รายชื่อโปรแกรมทั้งหมดอยู่ในไฟล์เดียว <code>apps.json</code> แก้ไฟล์นี้แล้ว push ขึ้น GitHub หน้ารวมจะแสดงโปรแกรมใหม่เองโดยไม่ต้องแก้โค้ด</li>
 <li>เพิ่มโปรแกรมใหม่ = เพิ่มรายการใน <code>apps</code> ใส่ <code>status: "live"</code>, <code>url</code>, <code>folder</code>, <code>category</code>, <code>icon</code>, <code>tips</code>, และวิธีอ่านเวอร์ชันใน <code>version</code></li>
 <li>ให้แต่ละโปรแกรมใส่ <code>&lt;meta name="app-version" content="x.y.z"&gt;</code> หรือช่อง <code>"version"</code> ใน manifest ทุกครั้งที่ bump เวอร์ชัน หน้ารวมจะอ่านเลขได้ตรงที่สุด</li>
+<li>โปรแกรมไฟล์เดียวที่อยู่ใน Drive: คัดลอกไฟล์รุ่นล่าสุดไปไว้ที่ <code>apps/&lt;id&gt;/index.html</code> ตั้ง <code>url: "apps/&lt;id&gt;/"</code>, <code>folder: "apps/&lt;id&gt;"</code>, <code>offline.mode: "hub"</code> ก่อนนำขึ้นต้องตรวจว่าไม่มีคีย์ API, token, ชื่อบุคคล, เบอร์โทร หรือข้อมูลลูกค้า (ชุดทดสอบตรวจให้อัตโนมัติ) ทุกครั้งที่โปรแกรมนั้นออกเวอร์ชันใหม่ให้คัดลอกไฟล์ใหม่ทับแล้ว push หน้ารวมจะแจ้งเวอร์ชันใหม่เอง</li>
 <li>แก้หน้ารวมเอง: bump เลขเวอร์ชันใน <code>js/hub.js</code>, <code>sw.js</code>, <code>index.html</code>, <code>help.html</code>, <code>version.json</code>, <code>manifest.webmanifest</code> (สคริปต์ <code>tools/bump.sh</code> ทำให้ครบ) แล้วรัน <code>node tests/run-tests.js</code> ก่อน push</li>
 </ol>
 <pre>{ "id": "newapp", "name": "ชื่อโปรแกรม", "short": "ชื่อสั้น", "category": "design",
@@ -302,6 +317,8 @@
 <div class="note">เปิดตั้งค่า “ลดการเคลื่อนไหว” (Reduce motion) ในเครื่องไว้ หน้ารวมจะปิดเอฟเฟกต์เคลื่อนไหวทั้งหมดให้เอง</div>
 
 <h2 id="changelog">12. ประวัติเวอร์ชัน</h2>
+<h3>v1.2.0 — 16 ธ.ค. 2569</h3>
+<ul><li>ขึ้นเว็บ 5 โปรแกรมตามที่คุณเลือก: RCDC v1.6, AISC 360-22 ASD Steel, Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0, AISC Bolt Preview v1.5.0 คลิกไอคอนแล้วเปิดได้ทันที (ไฟล์ตรงกับรุ่นล่าสุดใน Google Drive และตรวจแล้วไม่มีคีย์ ชื่อบุคคล เบอร์โทร อีเมล หรือข้อมูลลูกค้า)</li><li>หมวดใหม่: ออกแบบคอนกรีตเสริมเหล็ก และ แบบรายละเอียด &amp; จุดต่อ</li><li>โปรแกรมใน apps/ เปิดเวอร์ชันล่าสุดจากเว็บก่อนเสมอ (ไม่มีหน้าเก่าขึ้นก่อน) และเก็บสำเนาออฟไลน์ให้อัตโนมัติ</li><li>Bobo Office และ แบบ น.๒/น.๔ ยังไม่ขึ้นเว็บ (เหตุผลเขียนไว้ในการ์ด)</li><li>ชุดทดสอบเพิ่มการตรวจคีย์/ข้อมูลส่วนบุคคลในไฟล์ที่นำขึ้นทุกครั้ง</li></ul>
 <h3>v1.1.3 — 16 ธ.ค. 2569</h3>
 <ul><li>ตรวจเวอร์ชันทุกโปรแกรมเทียบกับบันทึกใน Google Drive: Anchor อัปเป็น v2.14.8, StructDetailing อัปจาก v1.0.0 เป็น v1.23.0 (ปลั๊กอิน AutoCAD; หน้าจอตัวอย่างบนเว็บยังเป็น v1.0.0) ส่วนตัวอื่นตรงกับไฟล์ล่าสุดแล้ว</li><li>ใหม่: การ์ดโปรแกรมที่ยังไม่ขึ้นเว็บแสดง “ไฟล์ล่าสุดใน Drive” พร้อมวันที่ (ชี้เมาส์ค้างเพื่อดูชื่อไฟล์)</li></ul>
 <h3>v1.1.2 — 16 ธ.ค. 2569</h3>

@@ -2,11 +2,11 @@
  * Bobo Hub — hub.js  (UI + data flow)
  * Data   : apps.json (catalogue)  -> state in localStorage 'bobo.hub.state'
  * Logic  : js/version-core.js (pure functions, unit-tested)
- * Offline: sw.js (hub shell + proxied copies of apps under run/<folder>/)
+ * Offline: sw.js (hub shell + proxied copies under run/<folder>/ + hosted apps under apps/<id>/)
  * ========================================================================== */
 (function () {
   'use strict';
-  const HUB_VERSION = '1.1.3';
+  const HUB_VERSION = '1.2.0';
   const V = window.BoboVersion;
   const $ = s => document.querySelector(s);
   const KEY = 'bobo.hub.state';

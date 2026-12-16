@@ -51,9 +51,12 @@ for (const a of cat.apps) {
   t('accent ' + a.id, Array.isArray(a.accent) && a.accent.length === 2 && a.accent.every(c => /^#[0-9a-f]{6}$/i.test(c)));
   t('desc ' + a.id, a.desc && a.desc.length > 20);
   if (a.status === 'live') {
-    t('url ' + a.id, /^\.\.\/[A-Za-z0-9._-]+\/$/.test(a.url) && a.url === '../' + a.folder + '/');
+    if (a.offline && a.offline.mode === 'hub') {
+      t('hosted url ' + a.id, a.url === 'apps/' + a.id + '/' && a.folder === 'apps/' + a.id);
+      t('hosted file ' + a.id, fs.existsSync(path.join(ROOT, a.url, 'index.html')));
+    } else t('url ' + a.id, /^\.\.\/[A-Za-z0-9._-]+\/$/.test(a.url) && a.url === '../' + a.folder + '/');
     t('tips ' + a.id, Array.isArray(a.tips) && a.tips.length >= 3);
-    t('offline ' + a.id, a.offline && ['own-sw', 'proxy'].includes(a.offline.mode));
+    t('offline ' + a.id, a.offline && ['own-sw', 'proxy', 'hub'].includes(a.offline.mode));
     t('version src ' + a.id, a.version && ['manifest', 'regex', 'fingerprint'].includes(a.version.type) && a.version.url.startsWith(a.url));
     if (a.version.type === 'regex') t('regex compiles ' + a.id, (() => { try { new RegExp(a.version.pattern); return true; } catch (e) { return false; } })());
   } else t('non-live has no url ' + a.id, !a.url);
@@ -110,12 +113,28 @@ t('comment length capped', /MAX_NOTE\s*=\s*\d+/.test(hubjs));
 t('usage log keeps 60 days', /keys\.length\s*>\s*60/.test(hubjs));
 t('no remote calls for stats/comments', !/fetch\([^)]*(firebase|supabase|workers\.dev|api\.)/i.test(hubjs + fx));
 for (const id of ['sheet', 'statsDlg', 'toTop', 'tip', 'btnStats']) t('index has #' + id + ' (v1.1.0)', html.includes('id="' + id + '"'));
+/* ---- 5c. hosted apps (apps/<id>/): real version, no secrets, no personal data ---- */
+const SECRET_RX = /(sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|github_pat_|xox[bpa]-|AKIA[0-9A-Z]{16}|Bearer [A-Za-z0-9._-]{20,})/;
+const PERSON_RX = /(นาย|นางสาว)\s?[ก-๙]{2,}\s+[ก-๙]{2,}|(?<![\d.])0[689]\d[- ]?\d{3}[- ]?\d{4}(?![\d])|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}/;
+for (const a of cat.apps.filter(x => x.status === 'live' && x.offline.mode === 'hub')) {
+  const txt = fs.readFileSync(path.join(ROOT, a.url, 'index.html'), 'utf8').replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g, '');
+  t('hosted no secrets ' + a.id, !SECRET_RX.test(txt), (txt.match(SECRET_RX) || [])[0]);
+  t('hosted no personal data ' + a.id, !PERSON_RX.test(txt), (txt.match(PERSON_RX) || [])[0]);
+  t('hosted version src points at copy ' + a.id, a.version.url === a.url + 'index.html');
+  let v = a.version.type === 'regex' ? V.versionFromHtml(txt, a.version.pattern) : null;
+  if (a.version.type === 'regex') t('hosted version ' + a.id + ' = ' + a.knownVersion, v === a.knownVersion, v);
+  else t('hosted fingerprint ' + a.id, /^[0-9a-f]{8}$/.test(V.fingerprint(txt)));
+  t('hosted has viewport ' + a.id, /name="viewport"/.test(txt));
+}
+const swTxt = rd('sw.js');
+t('sw hosted route', /startsWith\(HOSTED\)\) \{ e\.respondWith\(handleHosted/.test(swTxt));
+t('sw hosted no timeout (always newest online)', !/handleHosted[\s\S]*?timeout\(/.test(swTxt.slice(swTxt.indexOf('async function handleHosted'), swTxt.indexOf("self.addEventListener('fetch'"))));
 
 /* ---- 6. integration with the real apps (optional: node tests/run-tests.js <clones-dir>) ---- */
 const clones = process.argv[2];
 if (clones && fs.existsSync(clones)) {
   const src = a => path.join(clones, 'r_' + a.folder, a.version.url.replace(a.url, ''));
-  for (const a of cat.apps.filter(x => x.status === 'live')) {
+  for (const a of cat.apps.filter(x => x.status === 'live' && x.offline.mode !== 'hub')) {
     const file = src(a);
     if (!fs.existsSync(file)) { t('real file ' + a.id, false, file); continue; }
     const txt = fs.readFileSync(file, 'utf8');
