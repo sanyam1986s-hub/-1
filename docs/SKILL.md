@@ -6,7 +6,7 @@ description: Use when continuing Bobo Engineering Suite, the blue-pink hub page 
 # Bobo Engineering Suite (หน้ารวมโปรแกรม Bobo)
 
 Live: https://sanyam1986s-hub.github.io/-1/  ·  Repo: sanyam1986s-hub/-1 (branch main; Pages serves branch gh-pages, push both)
-Current version: 1.2.0 (16 Dec 2026)
+Current version: 1.3.1 (16 Dec 2026)
 
 ## What it is
 Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the hub can read each app's files to detect new versions, with no CORS problems.
@@ -60,7 +60,11 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 - Before publishing a file run the personal-data scan (scan.py with `python3 -I`: API keys, password/secret words, emails, phones, Thai ID 13 digits, Thai name prefixes นาย/นาง/น.ส., company/project words, every URL). Look at hits by hand ("จำกัด" is also the engineering word "limit"; "10.6.1.1" is an ACI clause). Base64 images: decode a sample and look.
 - tests/run-tests.js "5c. hosted apps" repeats SECRET_RX/PERSON_RX, version match and the sw route; dom-test checks each card links to apps/<id>/.
 - v1.2.0 published: RCDC v1.6, Steel ASD (AISC 360-22), Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0, AISC Bolt Preview v1.5.0. Held back: Bobo Office (LINE bot code inside), แบบ น.๒/น.๔ (personal data).
-- Not published yet (ask first): StructDetailing_web_v1.15.1.zip in Drive is a full Blazor WASM app (~7 MB, _framework/), not the preview page.
+- v1.3.0 (Round 7) published: RC Slender Column v1.3 (apps/rcslender, engine+ui+tests js, self-test 84/84) and StructDetailing Web v1.15.1 (apps/sdweb, Blazor WASM ~7 MB from Drive zip StructDetailing_web_v1.15.1, wwwroot only). Sanya's Round-7 ask ("ขึ้นทุกตัวที่ยังไม่อยู่บนเว็บ") was the yes.
+- offline.files (v1.3.0): for an app that loads files after index.html (sdweb loads _framework/*.wasm from app.js), list them in apps.json offline.files (relative to the folder). sw.js hubExtraFiles() adds them to cacheApp; tests check every listed file exists. Never list paths with ".." or a scheme.
+- Version source for sdweb is fingerprint (index.html carries the version only in a CSS comment); knownVersion = what the UI header shows (1.15.1), not app.js's "Web v1.15.0".
+- Plugin source zips v1.16–v1.23.1 in Drive have NO web build; making one needs the .NET 10 SDK (build-web.bat on Sanya's PC). Installing the SDK here via dotnet-install script is not an official-registry install → needs Sanya's yes.
+- Scan every .html/.js/.mjs under apps/<id>/ (tests do this now). For .wasm, scan `strings` output; long hex hashes false-match the Thai-ID pattern.
 
 ## Google Drive layout (Round 6) — one folder per program
 Parent: Bobo Engineering Suite (1VF3YxpzdxIiNJWh2Am4pfAETzZAg5Wjm). Subfolders:
@@ -93,4 +97,8 @@ Parent: Bobo Engineering Suite (1VF3YxpzdxIiNJWh2Am4pfAETzZAg5Wjm). Subfolders:
 - When an app moves from Drive card to live, DOM tests that look for a drive card must point to an app that is still drive-only (now office).
 - Live check of hosted apps: open apps/<id>/ in the browser and run the built-in sample (RCDC: Create Project → Design All → 24 columns all pass).
 - Round 6: Drive tidy. Moves are folder-level where possible (a folder move carries its children); ancestors search pages only ~5 items, so report folder moves as "whole folder".
+- Byte-compare a Drive file with a live app via raw.githubusercontent.com/<owner>/<repo>/main/index.html (curl to github.io is blocked). Round 7: AI3D v5.9 and Plan2BOQ were identical, so not re-published.
+- dom-test needs `NODE_PATH=/home/user/testenv/node_modules node tests/dom-test.js` if passing the path argument doesn't find jsdom.
+- After a push, Pages takes ~1 min; a 404 on a new apps/<id>/ right after push is just the rebuild.
+- help.html changelog headings must be plain `<h3>vX.Y.Z — date</h3>` with no id (a test matches it).
 - The anchor-app thread saves new Anchor builds to the Drive root; they will need moving into 01 again (or that thread should upload to 01_Anchor Support Design 1OQcQN-WGdPeo6h7KXlU21MSM-4-KM3HN).

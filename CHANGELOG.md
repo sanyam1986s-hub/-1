@@ -1,5 +1,9 @@
 # Bobo Engineering Suite — ประวัติเวอร์ชัน
 
+## v1.3.1 — 16 ธ.ค. 2569
+- การ์ด StructDetailing Web แสดง v1.15.1 ตรงกับตัวโปรแกรม; เลขปลั๊กอินล่าสุดใน Drive เป็น v1.23.1
+- คู่มือตัวอย่างที่ 4 ใช้ค่าจริงของฐานเข็ม F1 จากโกดังตัวอย่าง
+
 ## v1.3.0 — 16 ธ.ค. 2569
 - ขึ้นเว็บเพิ่ม 2 โปรแกรมจาก Google Drive: ออกแบบเสาชะลูด RC v1.3 (apps/rcslender, engine 84/84) และ StructDetailing Web v1.15 (apps/sdweb, build จากชุด StructDetailing v1.15.1)
 - StructDetailing ปลั๊กอิน v1.16–v1.23.1 ยังไม่มีฉบับเว็บ (ต้อง build ด้วย .NET 10 SDK ที่เครื่องผู้พัฒนา)
