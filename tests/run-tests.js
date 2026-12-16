@@ -80,7 +80,7 @@ for (const f of shell) { const p = f.split('?')[0]; t('shell file ' + f, p === '
 for (const a of cat.apps) t('sw precaches icon ' + a.icon, shell.includes(a.icon));
 
 /* ---- 5. scripts parse; DOM ids used by hub.js exist ---- */
-for (const f of ['js/hub.js', 'js/version-core.js', 'sw.js']) {
+for (const f of ['js/hub.js', 'js/fx.js', 'js/version-core.js', 'sw.js']) {
   try { new vm.Script(rd(f), { filename: f }); t('syntax ' + f, true); } catch (e) { t('syntax ' + f, false, e.message); }
 }
 const html = rd('index.html');
@@ -90,6 +90,22 @@ for (const f of ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskabl
   const b = fs.readFileSync(path.join(ROOT, f)); t('png ' + f, b.slice(1, 4).toString() === 'PNG');
 }
 for (const f of fs.readdirSync(path.join(ROOT, 'icons/apps'))) t('svg ok ' + f, /^<svg[\s\S]*<\/svg>\s*$/.test(fs.readFileSync(path.join(ROOT, 'icons/apps', f), 'utf8')));
+
+/* ---- 5b. v1.1.0 design layer + per-device usage/ratings/comments ---- */
+const css = rd('css/hub.css'), fx = rd('js/fx.js'), hubjs = rd('js/hub.js');
+t('index loads fx.js after hub.js', html.indexOf('js/fx.js') > html.indexOf('js/hub.js'));
+t('sw precaches fx.js', shell.some(f => f.startsWith('js/fx.js')));
+t('sticky header + chip bar', /\.top\{[^}]*position:sticky/.test(css.replace(/\s+/g, '')) && /\.chipbar\{[^}]*position:sticky/.test(css.replace(/\s+/g, '')));
+t('smooth scroll with header offset', /scroll-behavior:\s*smooth/.test(css) && /scroll-padding-top/.test(css));
+t('reduced-motion fallback', /prefers-reduced-motion:\s*reduce[\s\S]*scroll-behavior:\s*auto/.test(css) && fx.includes('prefers-reduced-motion'));
+t('scroll-driven progress uses @supports', /@supports\s*\(animation-timeline:\s*scroll\(/.test(css));
+t('fx exposes afterRender', fx.includes('BoboFx') && hubjs.includes("bobo:rendered"));
+for (const k of ['usage', 'rating', 'notes']) t('state default ' + k, new RegExp(k + ':\\s*\\{\\}').test(hubjs));
+t('comments are escaped', /esc\(n\.text\)/.test(hubjs));
+t('comment length capped', /MAX_NOTE\s*=\s*\d+/.test(hubjs));
+t('usage log keeps 60 days', /keys\.length\s*>\s*60/.test(hubjs));
+t('no remote calls for stats/comments', !/fetch\([^)]*(firebase|supabase|workers\.dev|api\.)/i.test(hubjs + fx));
+for (const id of ['sheet', 'statsDlg', 'toTop', 'tip', 'btnStats']) t('index has #' + id + ' (v1.1.0)', html.includes('id="' + id + '"'));
 
 /* ---- 6. integration with the real apps (optional: node tests/run-tests.js <clones-dir>) ---- */
 const clones = process.argv[2];

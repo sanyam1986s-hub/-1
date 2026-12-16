@@ -62,7 +62,7 @@
         "url": "../anchor-app/manifest.webmanifest",
         "field": "version"
       },
-      "knownVersion": "2.13.4"
+      "knownVersion": "2.13.6"
     },
     {
       "id": "sa2d",

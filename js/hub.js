@@ -6,7 +6,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const HUB_VERSION = '1.0.1';
+  const HUB_VERSION = '1.1.0';
   const V = window.BoboVersion;
   const $ = s => document.querySelector(s);
   const KEY = 'bobo.hub.state';
@@ -18,7 +18,7 @@
   function load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-    return Object.assign({ seen: {}, detected: {}, fav: [], recent: [], log: [], notified: {}, lastCheck: 0, logRead: 0, offline: {} }, s);
+    return Object.assign({ seen: {}, detected: {}, fav: [], recent: [], log: [], notified: {}, lastCheck: 0, logRead: 0, offline: {}, usage: {}, rating: {}, notes: {} }, s);
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -31,6 +31,22 @@
   function verOf(a) {
     const d = S.detected[a.id];
     return (d && d.version) || a.knownVersion || null;
+  }
+  /* ---- per-device usage log, star ratings, comments (v1.1.0) ---- */
+  const MAX_NOTE = 500;
+  function useOf(id) { return S.usage[id] || { n: 0, last: 0, first: 0, days: {} }; }
+  function logUse(id) {
+    const u = useOf(id), d = new Date().toISOString().slice(0, 10);
+    u.n++; u.last = Date.now(); u.first = u.first || u.last;
+    u.days = u.days || {}; u.days[d] = (u.days[d] || 0) + 1;
+    const keys = Object.keys(u.days).sort(); while (keys.length > 60) delete u.days[keys.shift()];  // keep 60 days
+    S.usage[id] = u;
+  }
+  function stars(id, big) {
+    const r = S.rating[id] || 0;
+    let h = '<span class="stars' + (big ? ' big' : '') + '" role="radiogroup" aria-label="ให้ดาว">';
+    for (let i = 1; i <= 5; i++) h += '<button type="button" class="star' + (i <= r ? ' on' : '') + '" data-rate="' + esc(id) + ':' + i + '" role="radio" aria-checked="' + (i === r) + '" title="ให้ ' + i + ' ดาว">★</button>';
+    return h + '</span>';
   }
   function isNew(a) {
     const d = S.detected[a.id], seen = S.seen[a.id];
@@ -122,6 +138,9 @@
     if (live(a)) badges.push(S.offline[a.id] ? '<span class="off-ok">● ใช้ออฟไลน์ได้</span>' : '<span class="dim">○ ต้องต่อเน็ต</span>');
     if (!live(a)) badges.push('<span class="dim">' + (a.status === 'repo' ? 'มีโค้ดใน GitHub · ยังไม่เปิดเว็บ' : 'ไฟล์อยู่ใน Google Drive · ยังไม่ขึ้นเว็บ') + '</span>');
     const when = d.modified ? '<div class="dim" style="margin-top:4px">อัปเดตล่าสุด ' + esc(V.thaiDate(d.modified)) + '</div>' : '';
+    const u = useOf(a.id), nn = (S.notes[a.id] || []).length;
+    const useLine = live(a) ? '<div class="usebar">' + stars(a.id) +
+      '<span class="uses" title="จำนวนครั้งที่เปิดบนเครื่องนี้">' + (u.n ? '▶ เปิดแล้ว ' + u.n + ' ครั้ง · ' + esc(timeAgo(u.last)) : '▶ ยังไม่เคยเปิดบนเครื่องนี้') + '</span></div>' : '';
     const head =
       '<div class="ic"><img src="' + esc(a.icon) + '" alt=""></div>' +
       '<div class="ttl"><h3>' + esc(a.name) + '</h3><div class="meta">' + badges.join('') + '</div>' + when + '</div>';
@@ -131,9 +150,10 @@
     if (live(a)) {
       return '<article class="card" style="' + style + '" data-id="' + esc(a.id) + '">' +
         '<a class="launch" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '" title="คลิกเพื่อเปิด ' + esc(a.name) + '">' + head + '</a>' +
-        '<p class="desc">' + esc(a.desc) + '</p>' + tags + tips +
+        '<p class="desc">' + esc(a.desc) + '</p>' + useLine + tags + tips +
         '<div class="foot"><a class="go" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '">เปิดใช้งาน ➜</a>' +
         '<button class="sbtn" data-tips="' + esc(a.id) + '" title="คำแนะนำการใช้งาน">💡</button>' +
+        '<button class="sbtn cm" data-sheet="' + esc(a.id) + '" title="รายละเอียด คู่มือย่อ ดาว และความคิดเห็น">💬' + (nn ? '<i>' + nn + '</i>' : '') + '</button>' +
         '<button class="sbtn" data-off="' + esc(a.id) + '" title="' + (S.offline[a.id] ? 'อัปเดตสำเนาออฟไลน์' : 'บันทึกไว้ใช้ออฟไลน์') + '">' + (S.offline[a.id] ? '✅' : '⬇') + '</button>' +
         '<button class="sbtn' + (fav ? ' on' : '') + '" data-fav="' + esc(a.id) + '" title="รายการโปรด">' + (fav ? '★' : '☆') + '</button></div></article>';
     }
@@ -169,6 +189,7 @@
   function renderAll() {
     renderStats(); renderChips(); renderRecent(); renderSections(); renderLog();
     $('#lastCheck').textContent = S.lastCheck ? 'ตรวจอัปเดตล่าสุด ' + timeAgo(S.lastCheck) : 'ยังไม่ได้ตรวจอัปเดต';
+    document.dispatchEvent(new CustomEvent('bobo:rendered'));   // js/fx.js: reveal, tilt, scrollspy
   }
 
   /* ---------------- version detection ---------------- */
@@ -300,6 +321,7 @@
     const a = APPS.find(x => x.id === id);
     if (!a) return;
     S.recent = [{ id, t: Date.now() }].concat(S.recent.filter(r => r.id !== id)).slice(0, 8);
+    logUse(id);
     const d = S.detected[id];
     if (d) S.seen[id] = { version: d.version, hash: d.hash };   // opening clears the "new" badge
     save();
@@ -307,7 +329,10 @@
     if (!navigator.onLine && a.offline && a.offline.mode === 'proxy' && S.offline[id]) {
       ev.preventDefault();
       location.href = 'run/' + a.folder + '/';
+      return;
     }
+    // apps open in a new tab: refresh the cards so the open count / recent list are current when they come back
+    setTimeout(renderAll, 250);
   }
 
   /* ---------------- hub self-update ---------------- */
@@ -336,6 +361,112 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
   }
 
+  /* ---------------- app sheet: guide, stars, comments, usage ---------------- */
+  let sheetId = null;
+  function openSheet(id) {
+    const a = APPS.find(x => x.id === id); if (!a) return;
+    sheetId = id;
+    const u = useOf(id), notes = S.notes[id] || [], v = verOf(a);
+    const days = Object.keys(u.days || {}).sort().slice(-14);
+    const peak = Math.max(1, ...days.map(k => u.days[k]));
+    const spark = days.length ? '<div class="spark" title="จำนวนครั้งที่เปิดต่อวัน (14 วันล่าสุดที่มีการใช้)">' + days.map(k =>
+      '<span style="height:' + Math.max(8, Math.round(u.days[k] / peak * 100)) + '%" title="' + esc(k) + ': ' + u.days[k] + ' ครั้ง"></span>').join('') + '</div>' : '';
+    $('#sheetBody').innerHTML =
+      '<div class="sh-head" style="--a1:' + a.accent[0] + ';--a2:' + a.accent[1] + '"><div class="ic"><img src="' + esc(a.icon) + '" alt=""></div>' +
+      '<div><h3>' + esc(a.name) + '</h3><div class="meta">' + (v ? '<span class="ver">v' + esc(v) + '</span>' : '') + stars(id, true) + '</div></div></div>' +
+      '<div class="sh-grid">' +
+        '<div class="kpi"><b>' + u.n + '</b>ครั้งที่เปิด</div>' +
+        '<div class="kpi"><b>' + (u.last ? esc(timeAgo(u.last)) : '–') + '</b>ใช้ล่าสุด</div>' +
+        '<div class="kpi"><b>' + (S.rating[id] ? S.rating[id] + '/5' : '–') + '</b>คะแนนของคุณ</div>' +
+        '<div class="kpi"><b>' + notes.length + '</b>ความคิดเห็น</div>' +
+      '</div>' + spark +
+      (a.tips ? '<h4>💡 วิธีใช้แบบย่อ</h4><ol class="sh-tips">' + a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' +
+        (a.goodFor ? '<p class="dim">เหมาะกับ: ' + esc(a.goodFor) + '</p>' : '') : '<p class="dim">' + esc(a.desc) + '</p>') +
+      '<h4>💬 ความคิดเห็น / บันทึกการใช้งาน</h4>' +
+      '<form class="cm-form" id="cmForm"><textarea id="cmText" maxlength="' + MAX_NOTE + '" rows="3" placeholder="เช่น ใช้ตรวจ Support ท่อ 6&quot; ที่โรงงาน JL5 ผลตรงกับคำนวณมือ / อยากให้เพิ่มหน้าตัด C"></textarea>' +
+      '<div class="cm-row"><small id="cmCount">0/' + MAX_NOTE + '</small><button class="go" type="submit">บันทึกความคิดเห็น</button></div></form>' +
+      '<ul class="cm-list">' + (notes.length ? notes.slice().reverse().map((n, i) =>
+        '<li><p>' + esc(n.text) + '</p><small>' + esc(new Date(n.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) +
+        ' · <button type="button" class="link" data-delnote="' + (notes.length - 1 - i) + '">ลบ</button></small></li>').join('')
+        : '<li class="dim">ยังไม่มีความคิดเห็น เขียนข้อสังเกต ปัญหาที่เจอ หรือสิ่งที่อยากให้ปรับปรุงไว้ได้เลย</li>') + '</ul>' +
+      '<p class="dim small">ดาว ความคิดเห็น และสถิติการใช้งาน เก็บไว้ในเครื่องนี้เท่านั้น (ไม่ส่งขึ้นอินเทอร์เน็ต) สำรองหรือย้ายเครื่องได้จากปุ่ม 📊 สถิติ → ส่งออก</p>' +
+      (live(a) ? '<a class="go wide" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '">เปิดใช้งาน ' + esc(a.short) + ' ➜</a>' : '');
+    const ta = $('#cmText');
+    ta.addEventListener('input', () => { $('#cmCount').textContent = ta.value.length + '/' + MAX_NOTE; });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#cmForm').requestSubmit ? $('#cmForm').requestSubmit() : $('#cmForm').dispatchEvent(new Event('submit', { cancelable: true })); } });
+    $('#cmForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const t = ta.value.trim().slice(0, MAX_NOTE); if (!t) return;
+      (S.notes[id] = S.notes[id] || []).push({ at: Date.now(), text: t });
+      save(); renderAll(); openSheet(id); toast('💬 บันทึกความคิดเห็นแล้ว', esc(a.short));
+    });
+    const dlg = $('#sheet');
+    if (dlg.showModal && !dlg.open) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function closeDlg(sel) { const d = $(sel); if (d.close) d.close(); else d.removeAttribute('open'); if (sel === '#sheet') sheetId = null; }
+
+  function openStats() {
+    const rows = APPS.filter(live).map(a => ({ a, u: useOf(a.id) })).sort((x, y) => y.u.n - x.u.n || (y.u.last - x.u.last));
+    const total = rows.reduce((t, r) => t + r.u.n, 0), top = Math.max(1, ...rows.map(r => r.u.n));
+    const rated = APPS.filter(a => S.rating[a.id]);
+    const avg = rated.length ? (rated.reduce((t, a) => t + S.rating[a.id], 0) / rated.length).toFixed(1) : '–';
+    const ncm = Object.values(S.notes).reduce((t, l) => t + l.length, 0);
+    $('#statsBody').innerHTML =
+      '<div class="sh-grid"><div class="kpi"><b>' + total + '</b>เปิดใช้ทั้งหมด</div><div class="kpi"><b>' + rows.filter(r => r.u.n).length + '/' + rows.length + '</b>โปรแกรมที่เคยใช้</div>' +
+      '<div class="kpi"><b>' + avg + '</b>ดาวเฉลี่ย</div><div class="kpi"><b>' + ncm + '</b>ความคิดเห็น</div></div>' +
+      '<h4>🏆 โปรแกรมที่ใช้บ่อย</h4><ol class="rank">' + rows.map(r =>
+        '<li><button type="button" class="rank-btn" data-sheet="' + esc(r.a.id) + '"><img src="' + esc(r.a.icon) + '" alt="" style="background:linear-gradient(135deg,' + r.a.accent[0] + ',' + r.a.accent[1] + ')">' +
+        '<span class="nm">' + esc(r.a.short) + (S.rating[r.a.id] ? ' <small>★' + S.rating[r.a.id] + '</small>' : '') + '</span>' +
+        '<span class="bar"><i style="width:' + Math.round(r.u.n / top * 100) + '%"></i></span><b>' + r.u.n + '</b></button></li>').join('') + '</ol>' +
+      '<div class="cm-row"><button class="ibtn" type="button" id="btnExport">⬇ ส่งออก (สำรอง)</button>' +
+      '<label class="ibtn" for="impFile">⬆ นำเข้า</label><input type="file" id="impFile" accept="application/json" hidden></div>' +
+      '<p class="dim small">ตัวเลขนับเฉพาะการเปิดจากหน้ารวมบนเครื่องนี้ ส่งออกเป็นไฟล์ JSON เพื่อสำรองหรือย้ายไปเครื่องอื่นได้</p>';
+    $('#btnExport').onclick = () => {
+      const data = { app: 'Bobo Engineering Suite', kind: 'usage-ratings-notes', version: HUB_VERSION, exported: new Date().toISOString(), usage: S.usage, rating: S.rating, notes: S.notes };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = 'bobo-suite-usage-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    $('#impFile').onchange = async e => {
+      try {
+        const d = JSON.parse(await e.target.files[0].text());
+        if (d.kind !== 'usage-ratings-notes') throw new Error('ไม่ใช่ไฟล์สถิติของ Bobo Suite');
+        const ids = new Set(APPS.map(a => a.id));
+        for (const [id, u] of Object.entries(d.usage || {})) if (ids.has(id) && u && typeof u.n === 'number') {
+          const m = useOf(id); m.n = Math.max(m.n, u.n); m.last = Math.max(m.last || 0, u.last || 0); m.first = Math.min(m.first || Infinity, u.first || Infinity) || 0;
+          m.days = Object.assign({}, u.days || {}, m.days || {}); S.usage[id] = m;
+        }
+        for (const [id, r] of Object.entries(d.rating || {})) if (ids.has(id) && r >= 1 && r <= 5 && !S.rating[id]) S.rating[id] = Math.round(r);
+        for (const [id, l] of Object.entries(d.notes || {})) if (ids.has(id) && Array.isArray(l)) {
+          const have = new Set((S.notes[id] || []).map(n => n.at + n.text));
+          S.notes[id] = (S.notes[id] || []).concat(l.filter(n => n && n.text && !have.has(n.at + n.text)).map(n => ({ at: +n.at || Date.now(), text: String(n.text).slice(0, MAX_NOTE) })));
+        }
+        save(); renderAll(); openStats(); toast('✅ นำเข้าสถิติแล้ว', 'รวมกับข้อมูลเดิมในเครื่องนี้');
+      } catch (err) { toast('นำเข้าไม่สำเร็จ', esc(err.message)); }
+    };
+    const dlg = $('#statsDlg');
+    if (dlg.showModal && !dlg.open) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+
+  /* rotating "tip of the moment" under the search box: one real tip from a live app */
+  let tipIdx = 0, tipTimer = null;
+  function renderTip() {
+    const pool = [];
+    APPS.filter(live).forEach(a => (a.tips || []).forEach(t => pool.push({ a, t })));
+    if (!pool.length) return;
+    const start = Math.floor(Date.now() / 86400000) % pool.length;   // different first tip each day
+    const show = () => {
+      const p = pool[(start + tipIdx) % pool.length];
+      $('#tip').innerHTML = '<span class="tip-k">💡 เคล็ดลับ</span><button type="button" class="tip-a" data-sheet="' + esc(p.a.id) + '">' + esc(p.a.short) + '</button><span class="tip-t">' + esc(p.t) + '</span>' +
+        '<button type="button" class="tip-n" id="tipNext" title="เคล็ดลับถัดไป">›</button>';
+      $('#tip').classList.remove('swap'); void $('#tip').offsetWidth; $('#tip').classList.add('swap');
+      $('#tipNext').onclick = () => { tipIdx++; show(); };
+    };
+    show();
+    clearInterval(tipTimer); tipTimer = setInterval(() => { if (!document.hidden) { tipIdx++; show(); } }, 12000);
+  }
+
   /* ---------------- UI wiring ---------------- */
   function openDrawer() {
     $('#drawer').classList.add('show'); S.logRead = Date.now(); save(); renderLog();
@@ -352,11 +483,23 @@
   }
   function wire() {
     document.addEventListener('click', e => {
-      const t = e.target.closest('[data-f],[data-launch],[data-tips],[data-off],[data-fav]');
+      const t = e.target.closest('[data-f],[data-launch],[data-tips],[data-off],[data-fav],[data-rate],[data-sheet],[data-delnote],[data-close]');
       if (!e.target.closest('#drawer,#btnLog')) $('#drawer').classList.remove('show');
       if (!t) return;
+      if (t.dataset.close) { closeDlg('#' + t.dataset.close); return; }
+      if (t.dataset.rate) {
+        const [id, n] = t.dataset.rate.split(':');
+        S.rating[id] = S.rating[id] === +n ? 0 : +n; if (!S.rating[id]) delete S.rating[id];
+        save(); renderAll(); if (sheetId === id) openSheet(id);
+        return;
+      }
+      if (t.dataset.sheet) { if ($('#statsDlg').open) closeDlg('#statsDlg'); openSheet(t.dataset.sheet); return; }
+      if (t.dataset.delnote && sheetId) {
+        if (!confirm('ลบความคิดเห็นนี้?')) return;
+        (S.notes[sheetId] || []).splice(+t.dataset.delnote, 1); save(); renderAll(); openSheet(sheetId); return;
+      }
       if (t.dataset.f) { filter = t.dataset.f; renderAll(); return; }
-      if (t.dataset.launch) { launch(t.dataset.launch, e); return; }
+      if (t.dataset.launch) { if ($('#sheet').open) closeDlg('#sheet'); launch(t.dataset.launch, e); return; }
       if (t.dataset.tips) { const el = document.getElementById('tips-' + t.dataset.tips); el && el.classList.toggle('show'); return; }
       if (t.dataset.off) { saveOffline(APPS.find(a => a.id === t.dataset.off)); return; }
       if (t.dataset.fav) {
@@ -371,6 +514,9 @@
       if (e.key === 'Escape') { $('#drawer').classList.remove('show'); if (document.activeElement === $('#q')) { $('#q').value = ''; query = ''; renderAll(); } }
     });
     $('#btnCheck').onclick = () => checkAll(true);
+    $('#btnStats').onclick = openStats;
+    $('#sheet').addEventListener('close', () => { sheetId = null; });
+    ['#sheet', '#statsDlg'].forEach(sel => $(sel).addEventListener('click', e => { if (e.target === $(sel)) closeDlg(sel); }));   // click backdrop
     $('#btnLog').onclick = () => $('#drawer').classList.contains('show') ? $('#drawer').classList.remove('show') : openDrawer();
     $('#btnTheme').onclick = () => {
       const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -398,7 +544,7 @@
   async function start() {
     $('#hubVer').textContent = 'v' + HUB_VERSION;
     greet(); setNet(); wire();
-    if (await loadCatalogue()) { renderAll(); checkAll(false); }
+    if (await loadCatalogue()) { renderAll(); renderTip(); checkAll(false); }
     registerSW();
   }
   // expose a tiny API for tests / console

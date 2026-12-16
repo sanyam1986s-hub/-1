@@ -24,6 +24,7 @@ html[data-theme="dark"]{
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--hh,62px) + 70px)}
 body{font-family:var(--font);color:var(--text);background:linear-gradient(160deg,var(--bg) 0%,var(--bg2) 100%) fixed;min-height:100vh;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 button{font-family:inherit}
@@ -162,4 +163,179 @@ html[data-theme="dark"] footer a{color:#93c5fd}
   main{padding:14px 12px 50px}
   .grid{grid-template-columns:1fr}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ==========================================================================
+ * v1.1.0 design layer — sticky glass header, guided scrolling, motion
+ * (logic for these lives in js/fx.js; data/logic in js/hub.js is unchanged)
+ * ========================================================================== */
+/* subtle dot-grid canvas behind everything */
+.bg-dots{position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background-image:radial-gradient(rgba(37,99,235,.13) 1px,transparent 1.2px);background-size:22px 22px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 40%,transparent 100%)}
+html[data-theme="dark"] .bg-dots{background-image:radial-gradient(rgba(148,163,255,.14) 1px,transparent 1.2px)}
+.blob{animation:drift 22s ease-in-out infinite alternate}
+.blob.b2{animation-duration:26s;animation-delay:-6s}.blob.b3{animation-duration:30s;animation-delay:-12s}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,30px) scale(1.08)}100%{transform:translate(-30px,50px) scale(.96)}}
+
+/* ---------- sticky header: glass, shrinks after scrolling, gradient hairline ---------- */
+.top{transition:background .25s,box-shadow .25s,border-color .25s;border-bottom-color:transparent}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--grad);opacity:.35}
+.top-in{transition:padding .25s}
+.brand img{transition:width .25s,height .25s,border-radius .25s,transform .4s}
+.brand:hover img{transform:rotate(-8deg) scale(1.06)}
+.brand small{transition:opacity .2s,max-height .25s;max-height:20px;overflow:hidden}
+.top.scrolled{background:color-mix(in srgb,var(--bg) 82%,transparent);box-shadow:0 10px 30px -18px rgba(37,99,235,.45)}
+.top.scrolled .top-in{padding-top:6px;padding-bottom:6px}
+.top.scrolled .brand img{width:34px;height:34px;border-radius:11px}
+.top.scrolled .brand small{opacity:0;max-height:0}
+.top.scrolled .ibtn{height:34px;min-width:34px}
+/* reading progress bar along the bottom of the header */
+.progress{position:absolute;left:0;right:0;bottom:-1px;height:3px;pointer-events:none}
+.progress span{display:block;height:100%;background:var(--grad);transform-origin:0 50%;transform:scaleX(var(--p,0));border-radius:0 3px 3px 0;box-shadow:0 0 10px rgba(236,72,153,.55)}
+@supports (animation-timeline: scroll()){
+  .progress span{animation:prog linear both;animation-timeline:scroll(root)}
+  @keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+}
+.ibtn{transition:transform .15s,box-shadow .15s,border-color .15s,height .25s,min-width .25s}
+.ibtn:active{transform:scale(.96)}
+
+/* ---------- hero: living gradient, eyebrow, floating mascot ---------- */
+.hero{background-size:180% 180%;animation:aurora 14s ease-in-out infinite alternate}
+@keyframes aurora{0%{background-position:0% 40%}100%{background-position:100% 60%}}
+.hero::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(255,255,255,.18) 80%,transparent 90%);animation:sweep 12s linear infinite;pointer-events:none}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);margin-bottom:10px;backdrop-filter:blur(6px)}
+.hero h1{text-shadow:0 2px 18px rgba(15,27,61,.18);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.hero p{animation:rise .6s .08s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hero .mascot{animation:float 5s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(2deg)}}
+.stat{transition:transform .2s,background .2s}
+.stat:hover{transform:translateY(-2px);background:rgba(255,255,255,.26)}
+.stat b{font-variant-numeric:tabular-nums}
+.search{transition:box-shadow .2s,transform .2s}
+.search:focus-within{box-shadow:0 0 0 4px rgba(255,255,255,.45),0 16px 40px -12px rgba(15,27,61,.45);transform:translateY(-1px)}
+
+/* ---------- sticky category bar under the header ---------- */
+.chipbar{position:sticky;top:var(--hh,62px);z-index:20;margin:0 -20px;padding:0 20px;transition:background .25s,box-shadow .25s}
+.chipbar.stuck{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(1.5) blur(14px);-webkit-backdrop-filter:saturate(1.5) blur(14px);box-shadow:0 12px 24px -20px rgba(37,99,235,.55)}
+.chipbar .chips{padding:12px 2px 10px}
+.chip{position:relative;transition:background .2s,color .2s,border-color .2s,transform .15s,box-shadow .2s}
+.chip:hover{transform:translateY(-1px)}
+.chip.spy:not(.on){border-color:rgba(236,72,153,.55);color:var(--pink);background:color-mix(in srgb,var(--pink) 8%,var(--surface))}
+html[data-theme="dark"] .chip.spy:not(.on){color:#f9a8d4}
+
+/* ---------- section headings with gradient accent ---------- */
+.sec-h h2{position:relative;padding-left:14px}
+.sec-h h2::before{content:"";position:absolute;left:0;top:.18em;bottom:.18em;width:5px;border-radius:4px;background:var(--grad)}
+
+/* ---------- cards: reveal on scroll, 3D tilt, spotlight, shine ---------- */
+.reveal{opacity:0;transform:translateY(22px) scale(.98)}
+.reveal.in{opacity:1;transform:none;transition:opacity .55s cubic-bezier(.2,.8,.2,1) var(--d,0ms),transform .55s cubic-bezier(.2,.8,.2,1) var(--d,0ms)}
+.card{transform-style:preserve-3d}
+.card.tilting{transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0)) translateY(-4px);transition:transform .08s linear,box-shadow .2s}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--a2) 22%,transparent),transparent 45%)}
+.card:hover::after{opacity:1}
+.card:hover{border-color:color-mix(in srgb,var(--a2) 40%,var(--line))}
+.ic{overflow:hidden}
+.ic::after{content:"";position:absolute;top:-60%;left:-60%;width:50%;height:220%;transform:rotate(25deg) translateX(-160%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)}
+.card:hover .ic::after{transform:rotate(25deg) translateX(420%);transition:transform .9s ease}
+.go{position:relative;overflow:hidden;transition:filter .15s,transform .15s,box-shadow .2s}
+.go:hover{transform:translateY(-1px);box-shadow:0 12px 24px -10px rgba(236,72,153,.9)}
+.go:active{transform:scale(.98)}
+.sbtn{transition:transform .15s,border-color .15s,background .15s}
+.sbtn:hover{transform:translateY(-1px)}
+.rc{transition:transform .2s,box-shadow .2s}
+.rc:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.toast{animation:toastIn .35s cubic-bezier(.2,.9,.25,1.2)}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ---------- back to top with progress ring ---------- */
+.to-top{position:fixed;left:16px;bottom:16px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;cursor:pointer;padding:3px;
+  background:conic-gradient(var(--pink) calc(var(--p,0)*360deg),color-mix(in srgb,var(--blue) 18%,transparent) 0);
+  box-shadow:var(--shadow-lg);opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .25s,transform .25s}
+.to-top span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:var(--surface-solid);color:var(--blue);font-size:20px;font-weight:700}
+.to-top.show{opacity:1;transform:none;pointer-events:auto}
+.to-top:hover span{color:var(--pink)}
+
+html{transition:background-color .3s}
+body,.card,.chip,.ibtn,.sbtn,.toast,.drawer{transition-property:background-color,color,border-color,box-shadow,transform,opacity}
+
+@media (max-width:760px){
+  .chipbar{margin:0 -12px;padding:0 12px}
+  .to-top{width:44px;height:44px;left:12px;bottom:12px}
+  .card.tilting{transform:none}
+}
+
+/* ---------- usage line + stars on cards ---------- */
+.usebar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:10px 18px 0;font-size:12.5px;color:var(--muted)}
+.stars{display:inline-flex;gap:1px}
+.star{border:0;background:none;padding:0 1px;font-size:16px;line-height:1;cursor:pointer;color:color-mix(in srgb,var(--faint) 55%,transparent);transition:transform .12s,color .12s}
+.star.on{color:#f59e0b;text-shadow:0 0 8px rgba(245,158,11,.35)}
+.stars:hover .star{color:#fbbf24}
+.stars .star:hover~.star{color:color-mix(in srgb,var(--faint) 55%,transparent)}
+.star:hover{transform:scale(1.25)}
+.stars.big .star{font-size:22px}
+.uses{white-space:nowrap}
+.sbtn.cm{position:relative}
+.sbtn.cm i{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;border-radius:9px;background:var(--blue);color:#fff;font:700 10.5px/17px var(--font);font-style:normal;padding:0 4px}
+
+/* ---------- tip of the moment ---------- */
+.tip{position:relative;z-index:1;display:flex;align-items:center;gap:8px;margin-top:12px;padding:8px 8px 8px 12px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);font-size:13.5px;backdrop-filter:blur(6px);min-height:40px}
+.tip:empty{display:none}
+.tip.swap{animation:rise .45s cubic-bezier(.2,.8,.2,1)}
+.tip-k{font-weight:700;white-space:nowrap}
+.tip-a{border:0;border-radius:999px;padding:2px 9px;background:rgba(255,255,255,.9);color:var(--blue);font:600 12px/1.6 var(--font);cursor:pointer;white-space:nowrap}
+.tip-t{flex:1;min-width:0}
+.tip-n{border:0;width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.22);color:#fff;font-size:18px;cursor:pointer;flex:none}
+
+/* ---------- sheet dialogs (app detail, stats) ---------- */
+.sheet{width:min(560px,calc(100vw - 24px));max-height:min(86vh,820px);border:1px solid var(--line);border-radius:24px;padding:22px 22px 18px;background:var(--surface-solid);color:var(--text);box-shadow:var(--shadow-lg);overflow:auto}
+.sheet[open]{animation:sheetIn .3s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes sheetIn{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+.sheet::backdrop{background:rgba(15,27,61,.42);backdrop-filter:blur(4px)}
+.sheet .x{position:sticky;top:0;float:right;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;z-index:2}
+.sheet h3{margin:0 0 4px;font-size:18px}
+.sheet h4{margin:18px 0 8px;font-size:15px}
+.sh-head{display:flex;gap:14px;align-items:center;margin-right:40px}
+.sh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.kpi{border-radius:14px;padding:10px;background:var(--grad-soft);border:1px solid var(--line);font-size:12px;color:var(--muted);text-align:center}
+.kpi b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}
+.spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin-top:10px;padding:6px;border-radius:12px;background:color-mix(in srgb,var(--blue) 5%,transparent)}
+.spark span{flex:1;border-radius:4px 4px 2px 2px;background:var(--grad);min-height:4px}
+.sh-tips{margin:0;padding-left:20px;font-size:14px}.sh-tips li{margin:4px 0}
+.cm-form textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);color:var(--text);resize:vertical}
+.cm-form textarea:focus{outline:2px solid color-mix(in srgb,var(--pink) 45%,transparent)}
+.cm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.cm-row .go{flex:none;padding:0 16px}
+.cm-list{list-style:none;margin:10px 0 0;padding:0}
+.cm-list li{padding:10px 12px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;font-size:14px;background:var(--surface)}
+.cm-list p{margin:0 0 4px;white-space:pre-wrap;word-break:break-word}
+.cm-list small{color:var(--faint)}
+.link{border:0;background:none;color:var(--bad);cursor:pointer;font:inherit;padding:0}
+.small{font-size:12px}
+.go.wide{display:flex;margin-top:14px}
+.rank{list-style:none;margin:0;padding:0}
+.rank-btn{display:grid;grid-template-columns:30px 120px 1fr 34px;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;padding:6px 4px;border-radius:10px;cursor:pointer;text-align:left}
+.rank-btn:hover{background:var(--grad-soft)}
+.rank-btn img{width:30px;height:30px;border-radius:9px;padding:4px}
+.rank-btn .nm{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-btn .nm small{color:#f59e0b}
+.rank-btn .bar{height:8px;border-radius:5px;background:color-mix(in srgb,var(--blue) 10%,transparent);overflow:hidden}
+.rank-btn .bar i{display:block;height:100%;background:var(--grad);border-radius:5px}
+.rank-btn b{text-align:right;font-variant-numeric:tabular-nums}
+label.ibtn{cursor:pointer}
+@media (max-width:760px){
+  .sh-grid{grid-template-columns:repeat(2,1fr)}
+  .rank-btn{grid-template-columns:28px 90px 1fr 30px}
+  .tip-t{font-size:12.5px}
+  .sheet{border-radius:20px 20px 0 0;margin-bottom:0;width:100vw;max-width:100vw}
+}
+
+/* motion off when the user asks for it (OS setting): same layout, no movement */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+}
