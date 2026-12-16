@@ -62,6 +62,16 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 - v1.2.0 published: RCDC v1.6, Steel ASD (AISC 360-22), Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0, AISC Bolt Preview v1.5.0. Held back: Bobo Office (LINE bot code inside), แบบ น.๒/น.๔ (personal data).
 - Not published yet (ask first): StructDetailing_web_v1.15.1.zip in Drive is a full Blazor WASM app (~7 MB, _framework/), not the preview page.
 
+## Google Drive layout (Round 6) — one folder per program
+Parent: Bobo Engineering Suite (1VF3YxpzdxIiNJWh2Am4pfAETzZAg5Wjm). Subfolders:
+00_หน้ารวม Bobo Suite (hub backups: html, src zip, SKILL md) · 01_Anchor Support Design · 02_RCDC · 03_StructDetailing ·
+04_Warehouse Preview · 05_AISC Bolt Preview · 06_AI Structure 3D Builder · 07_Plan2BOQ (3D-QTO-BOQ) · 08_RC Slender Column ·
+09_Bobo Office · 10_Bobo LINE Bot · 11_Bobo Site.
+- From now on, upload each hub backup into 00_หน้ารวม Bobo Suite (1ons02H14d9FKXkTXasnFirazQmr4JNa8), not the parent.
+- The Drive connector can only move items it created (canMoveItemWithinDrive). User-made folders/files stay where they are; list them.
+- Before a move check sharing: destination must not be shared wider than the source; never change sharing.
+- Left in place on purpose: น.๒/น.๔ permit (personal data), books (Silo, ฐานรากเสาเข็ม, ฐานรากเยื้องศูนย์), Claude Code Playbook, old non-movable items.
+
 ## Release workflow (every fix)
 1. Targeted edits only. Never edit other app repos from here (anchor-app belongs to its own task; link only).
 2. `bash tools/bump.sh X.Y.Z`, then add notes to CHANGELOG.md, version.json changes, help.html #changelog.
@@ -82,3 +92,5 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 - Round 3 branch hosted-apps was merged as v1.2.0 (git apply -3; resolve sw.js version + keep both test sections). Sanya picked "5 first".
 - When an app moves from Drive card to live, DOM tests that look for a drive card must point to an app that is still drive-only (now office).
 - Live check of hosted apps: open apps/<id>/ in the browser and run the built-in sample (RCDC: Create Project → Design All → 24 columns all pass).
+- Round 6: Drive tidy. Moves are folder-level where possible (a folder move carries its children); ancestors search pages only ~5 items, so report folder moves as "whole folder".
+- The anchor-app thread saves new Anchor builds to the Drive root; they will need moving into 01 again (or that thread should upload to 01_Anchor Support Design 1OQcQN-WGdPeo6h7KXlU21MSM-4-KM3HN).
