@@ -6,7 +6,7 @@ description: Use when continuing Bobo Engineering Suite, the blue-pink hub page 
 # Bobo Engineering Suite (หน้ารวมโปรแกรม Bobo)
 
 Live: https://sanyam1986s-hub.github.io/-1/  ·  Repo: sanyam1986s-hub/-1 (branch main; Pages serves branch gh-pages, push both)
-Current version: 1.0.1 (16 Dec 2026)
+Current version: 1.2.0 (16 Dec 2026)
 
 ## What it is
 Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the hub can read each app's files to detect new versions, with no CORS problems.
@@ -54,6 +54,14 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 - Drive-only apps: set `knownVersion` and `driveLatest {file, date(+07:00)}` in apps.json; cards then show "ไฟล์ล่าสุดใน Drive <date>".
 - StructDetailing's program version (AutoCAD plugin, `_src.zip`) runs ahead of its web preview page (v1.0.0) and web build zip (v1.15.1).
 
+## Hosted apps inside the hub (v1.2.0) — apps/<id>/index.html
+- For single-file programs whose newest build is only in Drive (no repo of their own): copy the file to apps/<id>/index.html, set url "apps/<id>/", status live, offline.mode "hub", version regex (title "… v1.6") or fingerprint, and knownVersion = what the file shows.
+- sw.js HOSTED route + handleHosted: network-first with no timeout, so an online visit always gets the newest file; the cache is only for offline. cacheApp allows apps/<id>.
+- Before publishing a file run the personal-data scan (scan.py with `python3 -I`: API keys, password/secret words, emails, phones, Thai ID 13 digits, Thai name prefixes นาย/นาง/น.ส., company/project words, every URL). Look at hits by hand ("จำกัด" is also the engineering word "limit"; "10.6.1.1" is an ACI clause). Base64 images: decode a sample and look.
+- tests/run-tests.js "5c. hosted apps" repeats SECRET_RX/PERSON_RX, version match and the sw route; dom-test checks each card links to apps/<id>/.
+- v1.2.0 published: RCDC v1.6, Steel ASD (AISC 360-22), Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0, AISC Bolt Preview v1.5.0. Held back: Bobo Office (LINE bot code inside), แบบ น.๒/น.๔ (personal data).
+- Not published yet (ask first): StructDetailing_web_v1.15.1.zip in Drive is a full Blazor WASM app (~7 MB, _framework/), not the preview page.
+
 ## Release workflow (every fix)
 1. Targeted edits only. Never edit other app repos from here (anchor-app belongs to its own task; link only).
 2. `bash tools/bump.sh X.Y.Z`, then add notes to CHANGELOG.md, version.json changes, help.html #changelog.
@@ -67,8 +75,10 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 ## Lessons
 - `.ibtn .badge{display:flex}` beats the hidden attribute → keep `[hidden]{display:none!important}` at the top of hub.css.
 - BO2D root index registers sw.js but only SA2D_WebApp/ has one → SA2D must be proxy mode.
-- Drive-only apps (RCDC, Bobo Office, Warehouse, StructDetailing, AISC Bolt, แบบ น.๒/น.๔) and the Steel ASD repo show as "ยังไม่ขึ้นเว็บ" cards. Putting them online is a public post: ask Sanya first.
+- Drive-only apps (now Bobo Office, แบบ น.๒/น.๔) show as "ยังไม่ขึ้นเว็บ" cards. Putting one online is a public post: ask Sanya first.
 - countUp: a rAF timestamp can be earlier than t0 → clamp k with Math.max(0, …) and add a setTimeout fallback, else a stat flashes "-1/4".
 - Header compacts with a CSS transition; measuring on a fixed timeout caught it mid-transition and left a strip under the header → measure on ResizeObserver/transitionend.
 - After launch(), re-render (setTimeout renderAll 250 ms) so the card's open count updates.
-- Round 3 (5 programs into run/<folder>/, permit skipped for personal data, Office held) sits on local branch hosted-apps; rebase onto main as v1.2.0 only after Sanya picks 5 / 5+Office / none.
+- Round 3 branch hosted-apps was merged as v1.2.0 (git apply -3; resolve sw.js version + keep both test sections). Sanya picked "5 first".
+- When an app moves from Drive card to live, DOM tests that look for a drive card must point to an app that is still drive-only (now office).
+- Live check of hosted apps: open apps/<id>/ in the browser and run the built-in sample (RCDC: Create Project → Design All → 24 columns all pass).
