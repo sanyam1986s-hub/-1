@@ -1,4 +1,4 @@
-// StructDetailing Web v1.15.0 (UI = SDB window of the AutoCAD plugin, from Core SdbLayout) — first written v1.8.0. Engine = the same C# Core (WebAssembly), called through api(method, args).
+// StructDetailing Web v1.23.1 (UI = SDB window of the AutoCAD plugin, from Core SdbLayout) — first written v1.8.0. Engine = the same C# Core (WebAssembly), called through api(method, args).
 // Without the WebAssembly build (local test server) the same calls go to POST /api/<method>.
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -432,10 +432,10 @@ function memberPanel(host, kindKey) {
   const k = S.kinds.find(x => x.key === kindKey);
   host.innerHTML = `<div class="mp"><div class="mpTop"><div><div class="grid2" style="margin-bottom:4px"><button data-a="add">+ เพิ่ม</button><button data-a="dup">⧉</button></div><button data-a="del" style="width:100%;margin-bottom:4px">✕ ลบ Type</button><div class="mpList"></div></div><div class="mpForm"><div class="form"></div></div></div><div class="mpPrev"></div></div>`;
   const st = { k, idx: 0, host };
-  const list = () => P[kindKey];
+  const list = () => kindKey.startsWith('Arch.') ? ((P.Arch ??= {})[kindKey.slice(5)] ??= []) : P[kindKey];   // v1.21.0 SDARCH lists live in P.Arch
   const renderList = () => { host.querySelector('.mpList').innerHTML = list().map((t, i) => `<div data-i="${i}" class="${i === st.idx ? 'on' : ''}" title="${esc(t.Description)}">${esc(t.Mark)} <small>${esc(t.Description || '')}</small></div>`).join(''); };
   let tm = null;
-  const preview = () => { clearTimeout(tm); tm = setTimeout(async () => { const r = await api('preview', { project: P, kind: kindKey, index: st.idx }).catch(e => ({ svg: `<p class="mut">${esc(e.message)}</p>` })); const pv = host.querySelector('.mpPrev'); pv.innerHTML = r.svg; pv.querySelector('svg')?.removeAttribute('width'); pv.querySelector('svg')?.removeAttribute('height'); }, 250); };
+  const preview = () => { clearTimeout(tm); tm = setTimeout(async () => { const r = await api('preview', { project: P, kind: kindKey, index: st.idx }).catch(e => ({ svg: `<p class="mut">${esc(e.message)}</p>` })); const pv = host.querySelector('.mpPrev'); if (!pv) return; pv.innerHTML = r.svg;   /* v1.22.0 แผงถูกเปลี่ยนก่อน preview กลับมา */ pv.querySelector('svg')?.removeAttribute('width'); pv.querySelector('svg')?.removeAttribute('height'); }, 250); };
   const renderSel = () => {
     renderList(); const t = list()[st.idx]; const fb = host.querySelector('.mpForm .form');
     if (!t) { fb.innerHTML = '<p class="mut">ยังไม่มี Type — กด + เพิ่ม</p>'; host.querySelector('.mpPrev').innerHTML = ''; return; }
@@ -633,6 +633,7 @@ function showView(v) {
   if (v === 'vConn' && !$('#connBody').dataset.k) { $('#connBody').dataset.k = 'Connections'; memberPanel($('#connBody'), 'Connections'); }
   if (v === 'vPlan') setVb();
   if (v === 'v3d') draw3d();
+  if (v === 'vFree') freeOpen();
 }
 function refreshAll() {
   P.Stairs ??= []; P.Walls ??= [];   // v1.10.0 projects saved by older versions
@@ -643,12 +644,179 @@ function refreshAll() {
   const v = $$('.view').find(x => x.classList.contains('on'))?.id; if (v && v !== 'vPlan') showView(v);
 }
 
+// ------------------------------------------------------------------ v1.17.0 โหมดวาดแบบอิสระ – ชิ้นส่วนคอนกรีต (= หน้าต่าง SDFREE ของปลั๊กอิน)
+// เครื่องมือซ้าย • แผ่นวาดกลาง (คลิกซ้าย = จุด, คลิกขวา/Enter = จบเส้น, Esc = ยกเลิก, ล้อ = ซูม, ปุ่มกลาง/Shift+ลาก = เลื่อน) • รายการ + ฟอร์มขวา
+// วาดด้วย Core FreeConcreteGenerator (api freeSvg) ตัวเดียวกับปลั๊กอิน
+const FD = { schema: null, tool: null, clicks: [], sel: null, vb: null, world: null, mouse: null, busy: false, again: false, pan: null };
+const fdKind = k => FD.schema.kinds.find(x => x.kind === k);
+const fdSheet = () => { P.Free ??= { Name: 'FREE DRAWING', Scale: 25, Snap: 25, NextId: 1, Items: [] }; P.Free.Items ??= []; return P.Free; };
+const fdPayload = it => it.Section || it.Shape || it.Footing || it.PileCap || it.Column || it.Beam || it.Slab || it.Stair || it.Wall;
+function fdLabel(it) { const t = fdPayload(it) || {}; const k = fdKind(it.Kind); return `#${it.Id}  ${k ? k.label : it.Kind}${t.Mark ? '  ' + t.Mark : t.Title ? '  ' + t.Title : t.Text ? '  ' + t.Text : ''}`; }
+async function freeOpen() {
+  if (!FD.schema) {
+    FD.schema = await api('freeSchema', {});
+    const tb = $('#fdTools'); let h = '<h4>ชิ้นส่วนพารามิเตอร์ (คลิก 1 จุด = มุมบนซ้าย)</h4>';
+    for (const k of FD.schema.kinds.filter(x => x.parametric)) h += `<button data-k="${k.kind}">${esc(k.label)}</button>`;
+    h += '<h4>วาดอิสระ (งานคอนกรีต)</h4>';
+    for (const k of FD.schema.kinds.filter(x => !x.parametric)) h += `<button data-k="${k.kind}">${esc(k.label)}</button>`;
+    h += '<p>คลิกซ้าย = วางจุด (Snap ตามค่าที่ตั้ง)<br>เส้นขอบ/เหล็กเสริม: คลิกขวา หรือ Enter = จบ<br>Esc = ยกเลิกเครื่องมือ • Del = ลบรายการ<br>ปุ่มกลาง / Shift+ลาก = เลื่อน, ล้อ = ซูม<br>Shift ค้าง = ไม่จับ Ortho</p>';
+    tb.innerHTML = h;
+    tb.onclick = e => { const b = e.target.closest('[data-k]'); if (b) fdTool(FD.tool === b.dataset.k ? null : b.dataset.k); };
+    $('#fdBtns').onclick = e => { const b = e.target.closest('[data-f]'); if (b) fdBtn(b.dataset.f); };
+    const cv = $('#fdCv');
+    cv.addEventListener('pointerdown', fdDown); cv.addEventListener('pointermove', fdMove); cv.addEventListener('pointerup', fdUp);
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('wheel', fdWheel, { passive: false });
+    document.addEventListener('keydown', fdKey);
+  }
+  renderForm($('#fdSheet'), fdSheet(), FD.schema.sheet, () => { persist(); fdDraw(); }, false);
+  fdDraw(true);
+}
+function fdTool(k) {
+  FD.tool = k; FD.clicks = [];
+  $$('#fdTools button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); fdOverlay(); fdHint();
+}
+function fdHint() {
+  const m = FD.mouse ? `   X ${FD.mouse[0].toFixed(0)}  Y ${FD.mouse[1].toFixed(0)}` : '';
+  $('#fdXY').textContent = m.trim();
+  if (!FD.tool) return status(`วาดแบบอิสระ: เลือกเครื่องมือทางซ้าย หรือคลิกรายการเพื่อแก้ไข – ${fdSheet().Items.length} รายการ, 1:${fdSheet().Scale}`);
+  const k = fdKind(FD.tool), n = FD.clicks.length;
+  const w = k.clicks === 1 ? 'คลิกจุดวาง' : k.clicks === 2 ? (n === 0 ? (k.kind === 'Label' ? 'คลิกจุดที่ชี้' : 'คลิกจุดแรก') : (k.kind === 'Label' ? 'คลิกตำแหน่งข้อความ' : 'คลิกจุดที่สอง'))
+    : n < 2 ? `คลิกจุดที่ ${n + 1}` : `คลิกจุดถัดไป หรือคลิกขวา/Enter = จบ (${n} จุด)`;
+  status(`${k.label}: ${w}  (Esc = ยกเลิก)`);
+}
+async function fdDraw(fit = false) {
+  if (FD.busy) { FD.again = true; return; } FD.busy = true;
+  try {
+    const r = await api('freeSvg', { project: P });
+    FD.world = r; const cv = $('#fdCv'), xy = $('#fdXY');
+    const w = r.maxX - r.minX, h = r.maxY - r.minY;
+    const svg = r.svg || `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.minX} ${-r.maxY} ${w} ${h}"></svg>`;
+    const keep = !fit && FD.vb ? FD.vb : null;
+    cv.innerHTML = svg; cv.append(xy);
+    const s = cv.querySelector('svg'); s.removeAttribute('width'); s.removeAttribute('height');
+    s.insertAdjacentHTML('beforeend', '<g id="fdSelG" fill="none" stroke="#4fc3ff" stroke-dasharray="40 25"></g><g id="fdOv" fill="none" stroke="#ff5050"></g>');
+    if (keep) s.setAttribute('viewBox', keep.join(' ')); FD.vb = s.getAttribute('viewBox').split(/[\s,]+/).map(Number);
+    $('#fdBars').textContent = r.bars.length ? 'ความยาวตัดเหล็ก (รวมขอ ACI): ' + r.bars.map(b => `#${b.id} ${b.size} = ${b.cut} mm`).join(',  ') : '';
+    if (r.warnings.length) status('! ' + r.warnings.join('  |  '));
+    fdList(); fdSelBox(); fdOverlay();
+  } catch (e) { status(e.message); }
+  finally { FD.busy = false; if (FD.again) { FD.again = false; fdDraw(); } }
+}
+function fdList() {
+  const sh = fdSheet();
+  $('#fdList').innerHTML = sh.Items.map(it => `<div data-id="${esc(it.Id)}" class="${FD.sel === it.Id ? 'on' : ''}">${esc(fdLabel(it))}</div>`).join('');
+  $('#fdList').onclick = e => { const d = e.target.closest('[data-id]'); if (d) fdSelect(d.dataset.id); };
+}
+function fdSelect(id) {
+  FD.sel = id; const it = fdSheet().Items.find(x => x.Id === id);
+  $$('#fdList div').forEach(d => d.classList.toggle('on', d.dataset.id === id));
+  const box = $('#fdItem');
+  if (!it) { box.innerHTML = ''; fdSelBox(); return; }
+  const k = fdKind(it.Kind);
+  renderForm(box, fdPayload(it), k.fields, () => { persist(); fdDraw(); });
+  fdSelBox();
+}
+function fdSelBox() {
+  const g = document.getElementById('fdSelG'); if (!g || !FD.world) return; g.innerHTML = '';
+  const b = FD.world.items.find(x => x.key === 'FREE:' + FD.sel); if (!b) return;
+  const sw = (FD.vb ? FD.vb[2] : 1000) / 500;
+  g.setAttribute('stroke-width', sw); g.setAttribute('stroke-dasharray', `${sw * 6} ${sw * 4}`);
+  g.innerHTML = `<rect x="${b.minX - sw * 4}" y="${-b.maxY - sw * 4}" width="${b.maxX - b.minX + sw * 8}" height="${b.maxY - b.minY + sw * 8}"/>`;
+}
+function fdWorld(e) {
+  const s = $('#fdCv svg'); if (!s) return [0, 0];
+  const pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(s.getScreenCTM().inverse()); return [q.x, -q.y];
+}
+function fdSnap(p, shift) {
+  const st = +fdSheet().Snap > 0 ? +fdSheet().Snap : 1; let x = Math.round(p[0] / st) * st, y = Math.round(p[1] / st) * st;
+  if (FD.clicks.length && !shift && !['Label', 'Stirrup', 'BarDots'].includes(FD.tool)) {
+    const l = FD.clicks[FD.clicks.length - 1]; if (Math.abs(x - l[0]) >= Math.abs(y - l[1])) y = l[1]; else x = l[0];
+  }
+  return [x, y];
+}
+function fdOverlay() {
+  const g = document.getElementById('fdOv'); if (!g) return; g.innerHTML = '';
+  if (!FD.tool || !FD.clicks.length || !FD.mouse) return;
+  const pts = [...FD.clicks, FD.mouse]; const sw = (FD.vb ? FD.vb[2] : 1000) / 400; g.setAttribute('stroke-width', sw);
+  if (FD.tool === 'Stirrup' || (FD.tool === 'Outline' && pts.length === 2)) {
+    const [a, b] = [pts[0], pts[pts.length - 1]];
+    g.innerHTML = `<polygon points="${a[0]},${-a[1]} ${b[0]},${-a[1]} ${b[0]},${-b[1]} ${a[0]},${-b[1]}"/>`;
+  } else g.innerHTML = `<polyline points="${pts.map(p => `${p[0]},${-p[1]}`).join(' ')}"/>`;
+}
+async function fdFinish() {
+  const pts = FD.clicks; FD.clicks = []; fdOverlay(); snapshot();
+  try {
+    const r = await api('freeAdd', { project: P, kind: FD.tool, pts });
+    P.Free = r.project.Free; persist(); FD.sel = r.id; await fdDraw(); fdSelect(r.id);
+    status(`เพิ่ม ${fdLabel(P.Free.Items.find(x => x.Id === r.id))} แล้ว – แก้ค่าได้ในฟอร์มทางขวา`);
+  } catch (e) { status(e.message); }
+}
+function fdDown(e) {
+  const cv = $('#fdCv'); cv.focus?.();
+  if (e.button === 1 || (e.button === 0 && e.shiftKey && !FD.tool)) { FD.pan = { x: e.clientX, y: e.clientY, vb: FD.vb.slice() }; cv.setPointerCapture(e.pointerId); e.preventDefault(); return; }
+  const w = fdWorld(e);
+  if (!FD.tool) { if (e.button === 0) fdPick(w); return; }
+  const k = fdKind(FD.tool);
+  if (e.button === 2) { if (k.clicks < 0 && FD.clicks.length >= 2) fdFinish(); else { FD.clicks = []; fdOverlay(); } fdHint(); return; }
+  if (e.button !== 0) return;
+  FD.clicks.push(fdSnap(w, e.shiftKey));
+  if (k.clicks > 0 && FD.clicks.length >= k.clicks) fdFinish(); else { fdOverlay(); fdHint(); }
+}
+function fdMove(e) {
+  if (FD.pan) {
+    const s = $('#fdCv svg'), r = s.getBoundingClientRect(), k = Math.max(FD.pan.vb[2] / r.width, FD.pan.vb[3] / r.height);
+    FD.vb = [FD.pan.vb[0] - (e.clientX - FD.pan.x) * k, FD.pan.vb[1] - (e.clientY - FD.pan.y) * k, FD.pan.vb[2], FD.pan.vb[3]];
+    s.setAttribute('viewBox', FD.vb.join(' ')); return;
+  }
+  FD.mouse = fdSnap(fdWorld(e), e.shiftKey); fdOverlay(); fdHint();
+}
+function fdUp(e) { if (FD.pan) { FD.pan = null; $('#fdCv').releasePointerCapture?.(e.pointerId); } }
+function fdWheel(e) {
+  e.preventDefault(); const s = $('#fdCv svg'); if (!s || !FD.vb) return;
+  const w = fdWorld(e), f = e.deltaY > 0 ? 1.2 : 1 / 1.2, sx = w[0], sy = -w[1];
+  FD.vb = [sx - (sx - FD.vb[0]) * f, sy - (sy - FD.vb[1]) * f, FD.vb[2] * f, FD.vb[3] * f];
+  s.setAttribute('viewBox', FD.vb.join(' ')); fdSelBox();
+}
+function fdPick(w) {
+  const tol = (FD.vb ? FD.vb[2] : 1000) / 150; let best = null, ba = Infinity;
+  for (const b of FD.world?.items || []) {
+    if (w[0] < b.minX - tol || w[0] > b.maxX + tol || w[1] < b.minY - tol || w[1] > b.maxY + tol) continue;
+    const a = (b.maxX - b.minX + 2 * tol) * (b.maxY - b.minY + 2 * tol); if (a < ba) { ba = a; best = b; }
+  }
+  fdSelect(best ? best.key.slice(5) : null);
+}
+function fdKey(e) {
+  if (curView !== 'vFree' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  if (e.key === 'Escape') { fdTool(null); e.preventDefault(); }
+  else if (e.key === 'Enter' && FD.tool && fdKind(FD.tool).clicks < 0 && FD.clicks.length >= 2) { fdFinish(); e.preventDefault(); }
+  else if (e.key === 'Delete') { fdBtn('del'); e.preventDefault(); }
+}
+async function fdBtn(a) {
+  const sh = fdSheet(), i = sh.Items.findIndex(x => x.Id === FD.sel), it = sh.Items[i];
+  if (a === 'fit') return fdDraw(true);
+  if (a === 'dxf') { status('กำลังสร้าง DXF…'); const r = await api('freeDxf', { project: P }); return saveFile((sh.Name || 'FREE').replace(/[^\w฀-๿-]+/g, '_') + '.dxf', r.dxf, 'application/dxf'); }
+  if (a === 'sample') { if (sh.Items.length && !confirm('แทนที่แผ่นวาดอิสระด้วยตัวอย่าง?')) return; snapshot(); P.Free = (await api('freeSample', { project: P })).Free; persist(); FD.sel = null; $('#fdItem').innerHTML = ''; renderForm($('#fdSheet'), fdSheet(), FD.schema.sheet, () => { persist(); fdDraw(); }, false); return fdDraw(true); }
+  if (a === 'clear') { if (!sh.Items.length || !confirm('ลบทุกรายการบนแผ่นวาดอิสระ?')) return; snapshot(); sh.Items = []; FD.sel = null; $('#fdItem').innerHTML = ''; persist(); return fdDraw(true); }
+  if (!it) return status('เลือกรายการก่อน');
+  snapshot();
+  if (a === 'del') { sh.Items.splice(i, 1); FD.sel = null; $('#fdItem').innerHTML = ''; }
+  if (a === 'copy') {
+    const c = JSON.parse(JSON.stringify(it)); c.Id = String(sh.NextId++);
+    const b = FD.world?.items.find(x => x.key === 'FREE:' + it.Id); c.X += Math.round(b ? Math.max(500, b.maxX - b.minX + 10 * sh.Scale) : 1000);
+    const t = fdPayload(c); if (t && t.Mark) t.Mark += "'"; sh.Items.push(c); FD.sel = c.Id;
+  }
+  if (a === 'up' && i > 0) sh.Items.splice(i - 1, 0, sh.Items.splice(i, 1)[0]);
+  if (a === 'down' && i < sh.Items.length - 1) sh.Items.splice(i + 1, 0, sh.Items.splice(i, 1)[0]);
+  persist(); await fdDraw(); if (FD.sel) fdSelect(FD.sel);
+}
 // ------------------------------------------------------------------ v1.15.0 SDB window: the SAME menu bar, toolbars, Model Explorer,
 // view tabs and side panel strip as the AutoCAD plugin (MainWindow). Menus/toolbars/side tabs come from Core SdbLayout (api 'sdbLayout'),
 // so a menu change in the plugin appears here too. Every command id has a handler in SDB_CMDS (or plan:/side:/sections:) – test "SDB sync".
 let L = null, curView = 'vPlan'; const openViews = ['vPlan'];
-const CENTER = ['vPlan', 'v3d', 'vOut', 'vRep', 'vModel'];
-const VTITLE = { vPlan: () => 'Plan View – ' + (Cur()?.Name || '(ไม่มีผัง)'), v3d: () => '3-D View', vOut: () => 'Drawing Set Preview', vRep: () => 'ETABS Design Report', vModel: () => 'Model (SDMODEL)' };
+const CENTER = ['vPlan', 'v3d', 'vOut', 'vRep', 'vModel', 'vFree'];
+const VTITLE = { vPlan: () => 'Plan View – ' + (Cur()?.Name || '(ไม่มีผัง)'), v3d: () => '3-D View', vOut: () => 'Drawing Set Preview', vRep: () => 'ETABS Design Report', vModel: () => 'Model (SDMODEL)', vFree: () => 'วาดแบบอิสระ (SDFREE)' };
 const SIDE_MEMBER = { 'ฐานรากแผ่': 'Footings', 'ฐานรากเข็ม': 'PileCaps', 'เสา': 'Columns', 'คาน': 'Beams', 'พื้น': 'Slabs', 'โครงถัก': 'Trusses', 'คานต่อเนื่อง': 'ContinuousBeams' };
 const onlyPlugin = n => status(`${n}: ใช้ได้ในปลั๊กอิน AutoCAD – บนเว็บใช้ ⬇ ส่งออก DXF แล้วเปิดใน AutoCAD`);
 const clickId = id => $(id)?.click();
@@ -673,6 +841,16 @@ const PLAN_CMDS = {
 const modelCmd = c => () => { openView('vModel'); setTimeout(() => window.sdModelExec?.(c), 50); };
 const SDB_CMDS = {
   'SDNEW': modelCmd('new'), 'SDMODEL': () => openView('vModel'),
+  'SDFREE': () => openView('vFree'),   // v1.17.0 โหมดวาดแบบอิสระ – ชิ้นส่วนคอนกรีต
+  'arch-auto': archAuto,   // v1.21.0 SDARCH สร้างโมเดลสถาปัตย์จากโครงสร้าง
+  // v1.22.0 Workflow – Core ชุดเดียวกับปลั๊กอิน (API workflow)
+  'arch-check': () => wf('check'), 'arch-fix': () => wf('fix'),
+  'arch-to-struct': () => { if (!P.Plans.length || confirm('สร้างผังโครงสร้างใหม่ทั้งหมดจากแนวผนังสถาปัตย์? (ผังเดิมจะถูกแทนที่ – ชนิดชิ้นส่วนเดิมยังอยู่)')) wf('toStruct'); },
+  'workflow-sheets': () => wf('sheets'),
+  'workflow-all': () => { if (confirm('ทำครบชุดตามโหมดปัจจุบัน? (สถาปัตย์ → ตรวจ/แก้ผนัง → โครงสร้าง → ชุดแบบ) – ผังจะถูกสร้างใหม่')) wf('all'); },
+  'arch-copy-floor': () => wf('copyFloor'), 'arch-rooms': () => wf('rooms'),
+  'wf-mode-arch': () => wf('modeArch'), 'wf-mode-struct': () => wf('modeStruct'),
+  'import-arch-sample': async () => { if (!confirm('โหลดตัวอย่างอาคารพักอาศัย 3 ชั้น (สถาปัตย์ล้วน) – ข้อมูลปัจจุบันจะถูกแทนที่?')) return; snapshot(); P = await api('sample', { name: 'apartment-arch' }); plan = 0; sel = []; refreshAll(); sideX('ขั้นตอน'); status('โหลดตัวอย่างสถาปัตย์ 3 ชั้น – กด 📚 ทำครบชุด หรือทำทีละขั้น'); },
   'SDETABS': () => clickId('#bEtabs'),
   'SDETABSDEMO': () => { const n = prompt('ตัวอย่าง ETABS (กฎหมายไทย): CR-APT5 = ห้องพัก 5 ชั้น เชียงราย / KK-WAREHOUSE = โกดัง ขอนแก่น / KK-OFFICE = สำนักงาน 2 ชั้น', 'CR-APT5'); if (!n) return; const s = $('#sEtEx'); s.value = n.trim().toUpperCase(); if (!s.value) return status('ไม่มีตัวอย่างชื่อ ' + n); s.dispatchEvent(new Event('change')); },
   'SDIMPORTLAYOUT': modelCmd('importlayout'), 'SDREADPLAN': modelCmd('readplan'),
@@ -689,17 +867,66 @@ const SDB_CMDS = {
   'std-load': () => { let s = null; try { s = localStorage.getItem('sdweb.std'); } catch (e) {} if (!s) return status('ยังไม่เคยเก็บมาตรฐานบริษัท'); snapshot(); const pn = P.Settings.ProjectName; P.Settings = JSON.parse(s); P.Settings.ProjectName = pn; refreshAll(); status('โหลดมาตรฐานบริษัทแล้ว'); },
   'all-types': () => { P.DetailAllTypes = !P.DetailAllTypes; persist(); status(P.DetailAllTypes ? 'แบบขยายทุก Type' : 'แบบขยายเฉพาะ Type ที่วางในผัง'); },
   'bobo': boboClaude,
+  // v1.23.0 🤖 Bobo AI – Core ชุดเดียวกับปลั๊กอิน (API bobo)
+  'bobo-read': () => { sideX('Bobo AI'); boboRead(); }, 'bobo-run': () => { sideX('Bobo AI'); boboRunPlan(); },
+  'bobo-new': () => { sideX('Bobo AI'); boboNew(); }, 'bobo-updates': () => { sideX('Bobo AI'); boboUpdates(); },
+  'bobo-key': () => { sideX('Bobo AI'); boboKey(); }, 'bobo-doc': boboDoc,
   'help': () => alert('StructDetailing Web – หน้าต่างเหมือน SDB ในปลั๊กอิน AutoCAD\nFile ▸ Open/Save (.sdproj) • Import ▸ ตัวอย่าง / ETABS .e2k • Export ▸ Drawings (DXF)\nDraw ▸ วางฐานราก เสา คาน พื้น โครงถัก • Select/Assign ▸ เลือกแล้วเปลี่ยน Type\nแผงขวา: Type ของแต่ละชิ้นส่วน + คานต่อเนื่อง / จุดต่อ / ตั้งค่า / ส่งออก\n＋ View: Plan View ทุกผัง / 3-D View / Drawing Set Preview'),
-  'about': () => alert(`StructDetailing v${S.version}\nAutoCAD 2025 structural detailing (ACI 318 / AISC 360 / วสท.) – Web edition, same engine (C# Core)`),
+  'about': () => alert(`StructDetailing ${VER.label}\n${WHATS_NEW}\nAutoCAD 2025 structural detailing (ACI 318 / AISC 360 / วสท.) – Web edition, same engine (C# Core)`),
 };
 function runCmd(c) {
   try {
     if (SDB_CMDS[c]) return SDB_CMDS[c]();
     if (c.startsWith('plan:')) return (PLAN_CMDS[c.slice(5)] || (() => status('ยังไม่รองรับ ' + c)))();
     if (c.startsWith('side:')) return sideX(c.slice(5));
+    if (c.startsWith('bobo:')) { sideX('Bobo AI'); return boboScript(c.slice(5)); }   // v1.23.0 คำสั่งที่ Bobo AI เขียนเพิ่ม
     if (c.startsWith('sections:')) { const k = c.slice(9); const lab = Object.keys(SIDE_MEMBER).find(x => SIDE_MEMBER[x] === k); return lab ? sideX(lab) : sideX('จุดต่อ', k); }
     status('ยังไม่รองรับคำสั่ง ' + c);
   } catch (e) { status(e.message || String(e)); }
+}
+// ---- v1.22.0 Workflow (แผง "ขั้นตอน") – โหมด, ขั้นตอน ①–⑤ + สถานะ, ทำครบชุด, เครื่องมือ, รายงาน
+let WF = { log: [], issues: [], steps: [], mode: 'ArchToStruct' };
+async function wf(op) {
+  try {
+    if (op !== 'steps' && op !== 'check') snapshot();
+    const r = await api('workflow', { project: P, op });
+    if (r.project) { P = r.project; for (const [k] of ARCH_KINDS) delete panels[k]; persist(); if (!['check', 'modeArch', 'modeStruct', 'sheets'].includes(op)) { plan = Math.min(plan, P.Plans.length - 1); if (plan < 0) plan = 0; sel = []; refreshAll(); } }
+    WF = { log: op === 'steps' ? WF.log : r.log, issues: r.issues, steps: r.steps, mode: r.mode };
+    sideX('ขั้นตอน'); if (r.log?.length) status(r.log[0]);
+  } catch (e) { alert('Workflow: ' + (e.message || e)); }
+}
+function wfSide(body) {
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const ic = l => l === 'Error' ? '✖' : l === 'Warning' ? '⚠' : '•';
+  body.innerHTML = `<div class="sc" style="padding:8px"><b>โหมดการสร้าง</b>
+    <select id="wfMode" style="width:100%;margin:3px 0 8px"><option value="modeArch">สถาปัตย์ → โครงสร้าง</option><option value="modeStruct">โครงสร้าง → สถาปัตย์</option></select>
+    <button class="pri" data-c="workflow-all" style="width:100%;margin-bottom:6px">📚 ทำครบชุดคำสั่งเดียว (Ctrl+F5)</button>
+    <div id="wfSteps">${WF.steps.map(st => `<button data-c="${st.cmd}" class="wfStep${st.done ? ' done' : ''}" style="display:block;width:100%;text-align:left;margin:2px 0;padding:4px 6px;${st.done ? 'background:#dff5e1' : ''}">${st.done ? '✔' : '○'} ${st.no}. ${esc(st.title)}<br><small>&nbsp;&nbsp;&nbsp;&nbsp;${esc(st.note)}</small></button>`).join('')}</div>
+    <div class="row" style="flex-wrap:wrap;gap:4px;margin:6px 0">${[['✔ ตรวจผนัง', 'arch-check'], ['🔧 แก้อัตโนมัติ', 'arch-fix'], ['⧉ คัดลอกชั้นขึ้น', 'arch-copy-floor'], ['▦ ห้องจากผนัง', 'arch-rooms'], ['ตัวอย่าง 3 ชั้น', 'import-arch-sample']].map(([t, c]) => `<button data-c="${c}">${t}</button>`).join('')}</div>
+    <div id="wfLog" style="font-size:12px;white-space:pre-wrap">${esc(WF.log.join('\n'))}${WF.issues.length ? '\n\nรายการตรวจ:\n' + WF.issues.slice(0, 60).map(i => ic(i.level) + ' ' + esc(i.msg)).join('\n') : ''}</div></div>`;
+  const m = body.querySelector('#wfMode'); m.value = WF.mode === 'StructToArch' ? 'modeStruct' : 'modeArch';
+  m.onchange = () => wf(m.value);
+  body.querySelector('.sc').onclick = e => { const c = e.target.closest('[data-c]'); if (c && c.dataset.c) runCmd(c.dataset.c); };
+}
+
+// ---- v1.21.0 สถาปัตย์ (SDARCH) – แผงเดียวกับปลั๊กอิน: ปุ่มสร้างจากโครงสร้าง + ชนิด/การวาง ทุกรายการ
+const ARCH_KINDS = [['Arch.Floors', 'ชั้น'], ['Arch.Walls', 'ผนัง'], ['Arch.Doors', 'ประตู-หน้าต่าง (วาง)'], ['Arch.Rooms', 'ห้อง'], ['Arch.Fixtures', 'สุขภัณฑ์ (วาง)'],
+  ['Arch.WallTypes', 'ชนิดผนัง'], ['Arch.Openings', 'ชนิดประตู-หน้าต่าง'], ['Arch.RoomTypes', 'ชนิดห้อง'], ['Arch.FixtureTypes', 'ชนิดสุขภัณฑ์'], ['Arch.Finishes', 'พื้น / ฝ้า']];
+async function archAuto() {
+  if (!P.Plans.length) return status('ยังไม่มีผังโครงสร้าง – สร้างผัง/Grid ก่อน');
+  if (P.Arch?.Floors?.length && !confirm('สร้างโมเดลสถาปัตย์ใหม่จากผังโครงสร้าง? (ชั้น/ผนัง/ช่องเปิด/ห้อง/สุขภัณฑ์เดิมจะถูกแทนที่ – ชนิดที่ตั้งไว้ยังอยู่)')) return;
+  snapshot(); const r = await api('archAuto', { project: P }); P.Arch = r.arch;
+  for (const [k] of ARCH_KINDS) delete panels[k];
+  persist(); sideX('สถาปัตย์'); status('สถาปัตย์: ' + r.summary + ' – Drawing Set Preview / ⬇ DXF จะมีแบบ A-xx');
+}
+function archSide(body, sub) {
+  body.innerHTML = '<div class="xtra"><div></div><div class="sc" style="padding:0"></div></div>';
+  const head = body.querySelector('.xtra>div'), sc = body.querySelector('.sc'), k = sub || body.dataset.ak || 'Arch.Floors';
+  head.innerHTML = '<div class="row" style="padding:6px;flex-wrap:wrap;gap:4px"><button class="pri" data-c="arch-auto">🏠 สร้างโมเดลสถาปัตย์จากโครงสร้าง</button>'
+    + ARCH_KINDS.map(([key, lab]) => `<button data-ak="${key}" class="${key === k ? 'on' : ''}">${lab}</button>`).join('') + '</div>';
+  head.onclick = e => { const c = e.target.closest('[data-c]'); if (c) return runCmd(c.dataset.c); const b = e.target.closest('[data-ak]'); if (b) { body.dataset.ak = b.dataset.ak; delete panels[b.dataset.ak]; archSide(body, b.dataset.ak); } };
+  const host = document.createElement('div'); host.style.height = '100%'; sc.append(host);
+  delete panels[k]; memberPanel(host, k);
 }
 function boboClaude() {
   const n = k => (P[k] || []).length, plans = P.Plans.map(p => `- ${p.Name} (${p.Kind}) : ฐานราก/เสา ${p.Nodes.length} • คาน ${p.Beams.length} • พื้น ${p.Slabs.length}`).join('\n');
@@ -708,6 +935,157 @@ function boboClaude() {
   try { navigator.clipboard?.writeText('ช่วยจัดการแบบ StructDetailing ตามไฟล์ BOBO_TASK.md ที่แนบ'); } catch (e) {}
   status('สร้าง BOBO_TASK.md แล้ว – แนบไฟล์นี้ใน claude.ai แล้วพิมพ์งานที่ต้องการ');
 }
+
+// ---- v1.23.0 🤖 Bobo AI (แผง "Bobo AI") – อ่านแบบ → วิเคราะห์ → วางแผน → ทำตามแผน → ไม่มีคำสั่ง = เขียนคำสั่งใหม่ ขึ้นระบบทันที + แจ้งอัปเดต
+let VER = { version: '', date: '', label: '' };
+const WHATS_NEW = '🤖 Bobo AI ในโปรแกรม – อ่านแบบ (DXF/PDF/รูป) วิเคราะห์ วางแผนเขียนแบบด้วยคำสั่งที่มี ไม่มีคำสั่ง = เขียนคำสั่งใหม่ขึ้นระบบทันที + แจ้งอัปเดต (เมนู Bobo AI / Ctrl+B)';
+const BOBO = { files: [], request: '', analysis: null, layout: null, steps: [], log: [], reading: '', useClaude: true,
+  scripts: (() => { try { return JSON.parse(localStorage.getItem('sdweb.bobo.scripts') || '[]'); } catch (e) { return []; } })(),
+  updates: (() => { try { return JSON.parse(localStorage.getItem('sdweb.bobo.updates') || '[]'); } catch (e) { return []; } })() };
+const boboKeyGet = () => { try { return localStorage.getItem('sdweb.bobo.key') || ''; } catch (e) { return ''; } };
+function boboSave() { try { localStorage.setItem('sdweb.bobo.scripts', JSON.stringify(BOBO.scripts)); localStorage.setItem('sdweb.bobo.updates', JSON.stringify(BOBO.updates.slice(0, 100))); } catch (e) {} }
+function boboToast(text) {
+  let t = $('#boboToast'); if (!t) { document.body.insertAdjacentHTML('beforeend', '<div id="boboToast" style="position:fixed;right:16px;bottom:34px;max-width:430px;background:#e8f5e9;border:1px solid #66bb6a;border-radius:6px;padding:10px 14px;font-weight:bold;box-shadow:0 2px 10px #0004;z-index:9999;display:none"></div>'); t = $('#boboToast'); }
+  t.textContent = text; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 8000);
+}
+function boboNotify(line) { BOBO.updates.unshift(line); boboSave(); BOBO.log.push(line); status(line); boboToast(line); }
+function boboRender() { if (sideKind === 'x:Bobo AI') boboSide($('#sideBody')); }
+function boboSide(body) {
+  const icon = s => s.done ? '✔' : s.kind === 'Missing' ? '❗' : s.kind === 'Manual' ? '✋' : s.kind === 'Core' ? '⚙' : s.kind === 'Script' ? '🧩' : '▶';
+  const an = BOBO.analysis, notes = [];
+  if (BOBO.reading) notes.push('📖 ' + BOBO.reading);
+  if (an?.kinds?.length) notes.push('ชนิดแบบที่พบ: ' + an.kinds.map(k => `${k.thai} (${k.evidence})`).join(', '));
+  for (const n of (an?.notes || []).slice(0, 12)) notes.push('• ' + n);
+  if (BOBO.log.length) notes.push('\n' + BOBO.log.slice(-40).join('\n'));
+  body.innerHTML = `<div class="sc" style="padding:8px"><b>🤖 Bobo AI</b> <small>(${esc(VER.label)})</small>
+    <div style="font-size:11px;color:#666">อ่านแบบ → วิเคราะห์ → วางแผนด้วยคำสั่งของโปรแกรม → ทำตามแผน • ไม่มีคำสั่ง = เขียนคำสั่งใหม่ ขึ้นระบบทันที</div>
+    <div id="boboBanner" style="background:#e8f5e9;padding:4px;margin:4px 0;font-weight:bold;color:#1b5e20">${esc(BOBO.updates[0] || `StructDetailing ${VER.label} • คำสั่ง Bobo ${BOBO.scripts.length} รายการ`)}</div>
+    <div style="margin-top:6px">คำขอ / บรรยายแบบ</div>
+    <textarea id="boboReq" rows="3" style="width:100%" placeholder='เช่น "อ่านผังฐานราก แล้วเขียนแบบฐานราก + เสา" หรือ "กำแพงกันดินสูง 2 m ยาว 20 m"'>${esc(BOBO.request)}</textarea>
+    <div class="row" style="flex-wrap:wrap;gap:4px;margin:4px 0">
+      <button data-b="pick">📂 เลือกแบบ</button><button data-b="clear">✖ ล้าง</button>
+      <button class="pri" data-b="plan">🔍 อ่านแบบ + วางแผน</button><button class="pri" data-b="run">▶ ทำตามแผน</button></div>
+    <label style="font-size:11px"><input type="checkbox" id="boboClaude" ${BOBO.useClaude ? 'checked' : ''}> ใช้ Claude อ่าน PDF/รูป + ช่วยวางแผน (ต้องมี API key)</label>
+    <div style="font-size:11px;color:#666">${BOBO.files.length ? 'แบบ: ' + BOBO.files.map(f => esc(f.name)).join(', ') : 'ยังไม่ได้เลือกแบบ (พิมพ์บรรยายแบบในคำขอแทนได้)'}</div>
+    <input type="file" id="boboFile" multiple accept=".dxf,.pdf,.png,.jpg,.jpeg,.json,.txt,.md" hidden>
+    <div style="font-weight:bold;margin-top:8px">แผนการสร้างแบบ (คลิกเพื่อทำทีละขั้น)</div>
+    <div id="boboSteps">${BOBO.steps.map((s, i) => `<button data-st="${i}" title="${esc(s.cmd)}" style="display:block;width:100%;text-align:left;margin:1px 0;padding:3px 5px;${s.done ? 'background:#dff5e1' : s.kind === 'Missing' ? 'background:#fff3e0' : ''}">${icon(s)} ${s.no}. ${esc(s.title)}<br><small>&nbsp;&nbsp;&nbsp;${esc(s.why)}</small></button>`).join('')}</div>
+    <div id="boboLog" style="font-size:11px;white-space:pre-wrap;margin-top:4px">${esc(notes.join('\n'))}</div>
+    <div style="font-weight:bold;margin-top:10px">คำสั่ง Bobo ที่เขียนเพิ่ม</div>
+    <div class="row" style="flex-wrap:wrap;gap:4px;margin:4px 0"><button data-b="new">🧩 เขียนคำสั่งใหม่</button><button data-b="import">📥 นำเข้า JSON</button><button data-b="updates">📋 ประวัติอัปเดต</button><button data-b="key">🔑 API key</button><button data-b="doc">📄 BOBO_AI.md</button></div>
+    <input type="file" id="boboImp" accept=".json" hidden>
+    <div id="boboCmds">${BOBO.scripts.map(c => `<button data-sc="${esc(c.Id)}" title="${esc(c.Description + '\n' + (c.History || []).join('\n'))}" style="display:block;width:100%;text-align:left;margin:1px 0">🧩 ${esc(c.Title)}  v${esc(c.Version)}  (${esc(c.Updated)})</button>`).join('')}</div></div>`;
+  const q = s => body.querySelector(s);
+  q('#boboReq').oninput = e => BOBO.request = e.target.value;
+  q('#boboClaude').onchange = e => BOBO.useClaude = e.target.checked;
+  q('#boboFile').onchange = async e => { for (const f of e.target.files) await boboAddFile(f); boboRender(); };
+  q('#boboImp').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await boboRegister(JSON.parse(await f.text()), 'นำเข้าคำสั่ง'); } catch (er) { alert(er.message); } };
+  q('.sc').onclick = e => {
+    const b = e.target.closest('[data-b]'), st = e.target.closest('[data-st]'), sc = e.target.closest('[data-sc]');
+    if (st) return boboStep(BOBO.steps[+st.dataset.st], true).then(boboRender);
+    if (sc) return boboScript(sc.dataset.sc);
+    if (!b) return;
+    ({ pick: () => q('#boboFile').click(), clear: () => { Object.assign(BOBO, { files: [], analysis: null, layout: null, steps: [], log: [], reading: '' }); boboRender(); },
+       plan: boboPlan, run: boboRunPlan, new: boboNew, import: () => q('#boboImp').click(), updates: boboUpdates, key: boboKey, doc: boboDoc })[b.dataset.b]?.();
+  };
+}
+async function boboAddFile(f) {
+  const ext = f.name.toLowerCase().split('.').pop();
+  if (['dxf', 'json', 'txt', 'md'].includes(ext)) BOBO.files.push({ name: f.name, text: await f.text() });
+  else if (['pdf', 'png', 'jpg', 'jpeg'].includes(ext)) {
+    const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(f); });
+    BOBO.files.push({ name: f.name, b64, media: ext === 'pdf' ? 'application/pdf' : ext === 'png' ? 'image/png' : 'image/jpeg' });
+  } else BOBO.log.push('⚠ ' + f.name + ': เว็บอ่านได้ DXF / PDF / รูป / JSON (DWG ใช้ปลั๊กอิน AutoCAD)');
+}
+async function boboRead() { if (!BOBO.files.length && !BOBO.request.trim()) return $('#boboFile')?.click(); boboPlan(); }
+const boboFilesArg = () => BOBO.files.map(f => f.text != null ? { name: f.name, text: f.text } : { name: f.name });
+async function boboPlan() {
+  status('🤖 Bobo AI กำลังอ่านแบบ…'); BOBO.log = []; BOBO.reading = '';
+  try {
+    const r = await api('bobo', { project: P, op: 'plan', files: boboFilesArg(), request: BOBO.request, scripts: BOBO.scripts });
+    BOBO.analysis = r.analysis; BOBO.layout = r.analysis.layout; BOBO.steps = r.plan.steps; BOBO.log.push('📝 ' + r.plan.summary);
+    const key = boboKeyGet(), bins = BOBO.files.filter(f => f.b64);
+    if (BOBO.useClaude && key && (bins.length || BOBO.steps.some(s => s.kind === 'Missing' || s.kind === 'Manual'))) {
+      status('🤖 Bobo AI กำลังให้ Claude อ่านแบบ…');
+      const { body } = await api('bobo', { project: P, op: 'claudeRequest', files: boboFilesArg(), request: BOBO.request, scripts: BOBO.scripts, binaries: bins.map(f => ({ name: f.name, media: f.media, b64: f.b64 })) });
+      const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) });
+      const txt = await res.text(); if (!res.ok) throw new Error('Claude API ' + res.status + ': ' + txt.slice(0, 300));
+      const a = await api('bobo', { project: P, op: 'claudeParse', text: txt });
+      BOBO.reading = a.reading; if (a.layout) BOBO.layout = a.layout;
+      if (a.steps.length) { BOBO.steps = a.steps; if (BOBO.layout && !BOBO.steps.some(s => s.cmd === 'bobo-apply-layout')) BOBO.steps.unshift({ cmd: 'bobo-apply-layout', title: 'สร้างผังจากผลอ่านแบบ (Claude)', why: 'กริด/เสา/คาน/พื้นที่ Claude อ่านได้', kind: 'Core', done: false }); BOBO.steps.forEach((s, i) => s.no = i + 1); }
+      for (const nc of a.newCommands) await boboRegister(nc, 'Claude เขียนคำสั่งใหม่จากแบบ');
+      for (const d of a.devTasks) BOBO.log.push('🛠 งาน C#: ' + d);
+      BOBO.log.push('🤖 Claude อ่านแบบแล้ว');
+    } else if (bins.length) BOBO.log.push(key ? 'ℹ ปิดการใช้ Claude อยู่' : 'ℹ PDF/รูป: ใส่ Claude API key (🔑) เพื่อให้ Bobo อ่านภาพแบบ หรือพิมพ์บรรยายแบบในคำขอ');
+    status('🤖 Bobo AI: ' + r.plan.summary);
+  } catch (e) { BOBO.log.push('✖ ' + (e.message || e)); status('Bobo AI: ' + (e.message || e)); }
+  boboRender();
+}
+const boboCore = c => ['bobo-apply-layout', 'arch-check', 'arch-fix', 'arch-to-struct', 'arch-auto', 'workflow-sheets', 'workflow-all', 'arch-rooms', 'arch-copy-floor'].includes(c);
+async function boboApplyProject(r) { if (r.project) { P = r.project; for (const [k] of ARCH_KINDS) delete panels[k]; plan = Math.min(plan, Math.max(0, P.Plans.length - 1)); sel = []; persist(); refreshAll(); } }
+async function boboStep(s, single) {
+  try {
+    if (s.kind === 'Missing') { const id = await boboDraft(s.gap); s.cmd = 'bobo:' + id; s.kind = 'Script'; s.title = '🧩 ' + s.title.replace('❗ ยังไม่มีคำสั่ง: ', 'คำสั่งใหม่: '); }
+    if (s.kind === 'Manual') return status('✋ ' + s.why);
+    if (s.cmd === 'bobo-apply-layout') {
+      if (!BOBO.layout) return BOBO.log.push('✖ ยังไม่มีผลอ่านแบบ (กริด)');
+      if (P.Plans.length && single && !confirm('สร้างผังใหม่จากผลอ่านแบบ? (ผังเดิมจะถูกแทนที่ – ชนิดชิ้นส่วนเดิมยังอยู่)')) return;
+      snapshot(); const r = await api('bobo', { project: P, op: 'step', cmd: s.cmd, layout: BOBO.layout }); BOBO.log.push(...r.log); await boboApplyProject(r);
+    } else if (s.cmd.startsWith('bobo:')) await boboScript(s.cmd.slice(5), false);
+    else if (boboCore(s.cmd)) { snapshot(); const r = await api('bobo', { project: P, op: 'step', cmd: s.cmd }); BOBO.log.push(...r.log); await boboApplyProject(r); }
+    else runCmd(s.cmd);
+    s.done = true;
+  } catch (e) { BOBO.log.push(`✖ ขั้น ${s.no} ${s.cmd}: ${e.message || e}`); }
+}
+async function boboRunPlan() {
+  if (!BOBO.steps.length) return status('Bobo AI: ยังไม่มีแผน – กด 🔍 อ่านแบบ + วางแผน');
+  for (const s of BOBO.steps) {
+    if (s.done || s.kind === 'Manual') continue;
+    if (s.kind === 'Command' && (s.cmd.startsWith('sections:') || s.cmd.startsWith('SD') || s.cmd === 'send' || s.cmd === 'sheet-preview')) continue;
+    await boboStep(s, false);
+  }
+  const left = BOBO.steps.filter(s => !s.done).length;
+  BOBO.log.push(left ? `⏸ เหลือ ${left} ขั้นที่ต้องตรวจ/กดเอง (แก้ชนิด, Preview, ส่งออก DXF)` : '✔ ทำครบทุกขั้น');
+  sideX('Bobo AI');
+}
+async function boboScript(id, render = true) {
+  try {
+    const r = await api('bobo', { project: P, op: 'script', id, scripts: BOBO.scripts });
+    BOBO.log.push(...r.log); if (r.changed) { snapshot(); await boboApplyProject(r); }
+    for (const c of r.ui) runCmd(c);
+    status(r.log[0] || '');
+  } catch (e) { BOBO.log.push('✖ ' + (e.message || e)); }
+  if (render) sideX('Bobo AI');
+}
+function boboPublish(script, line) { const i = BOBO.scripts.findIndex(x => x.Id === script.Id); if (i >= 0) BOBO.scripts[i] = script; else BOBO.scripts.push(script); boboNotify(line); }
+async function boboDraft(code) {
+  const r = await api('bobo', { project: P, op: 'draft', code, request: BOBO.request, scripts: BOBO.scripts });
+  boboPublish(r.script, r.line);
+  try { localStorage.setItem('sdweb.bobo.devtask.' + r.script.Id, r.devTask); } catch (e) {}
+  BOBO.log.push('🛠 งานพัฒนา C# (ถ้าคำสั่งชั่วคราวไม่พอ): ดาวน์โหลดจาก 📋 ประวัติอัปเดต');
+  return r.script.Id;
+}
+async function boboRegister(script, what) { const r = await api('bobo', { project: P, op: 'register', script, what, scripts: BOBO.scripts }); boboPublish(r.script, r.line); boboRender(); }
+async function boboNew() {
+  const codes = ['RETAIN กำแพงกันดิน', 'TANK ถังเก็บน้ำ / บ่อ', 'POOL สระว่ายน้ำ', 'RAMP ทางลาด', 'CANOPY กันสาด', 'PT พื้นอัดแรง', '(ว่าง) อื่น ๆ ตามคำขอ'];
+  const pick = prompt('🧩 เขียนคำสั่ง Bobo ใหม่ – พิมพ์รหัสชนิดงาน:\n' + codes.join('\n'), 'RETAIN'); if (pick == null) return;
+  const code = pick.trim().split(' ')[0].toUpperCase();
+  if (!code && !BOBO.request.trim()) return alert('พิมพ์คำขอในช่อง "คำขอ" ก่อน');
+  const id = await boboDraft(code); boboRender();
+  if (confirm(`เขียนคำสั่ง bobo:${id} แล้ว (ใช้ได้ทันที) – ทดลองรันเลยไหม?`)) boboScript(id);
+}
+function boboUpdates() {
+  const txt = `# Bobo AI – คำสั่งที่เขียนเพิ่ม + ประวัติอัปเดต\nStructDetailing ${VER.label}\n\n## คำสั่ง (${BOBO.scripts.length})\n` + BOBO.scripts.map(s => `- ${s.Title} v${s.Version} (สร้าง ${s.Created}, อัปเดต ${s.Updated})\n` + (s.History || []).map(h => '  - ' + h).join('\n')).join('\n')
+    + '\n\n## ประวัติอัปเดต\n' + BOBO.updates.map(u => '- ' + u).join('\n') + '\n\n## JSON\n```json\n' + JSON.stringify(BOBO.scripts, null, 2) + '\n```\n';
+  saveFile('BOBO_UPDATES.md', txt, 'text/markdown');
+}
+function boboKey() {
+  const cur = boboKeyGet(); const v = prompt('🔑 Claude API key (เก็บในเบราว์เซอร์นี้เท่านั้น ไม่อยู่ในไฟล์โครงการ) – ว่าง = ลบ', cur ? cur.slice(0, 8) + '…(ตั้งไว้แล้ว)' : '');
+  if (v == null || v.includes('(ตั้งไว้แล้ว)')) return;
+  try { localStorage.setItem('sdweb.bobo.key', v.trim()); } catch (e) {}
+  status(v.trim() ? 'บันทึก Claude API key แล้ว – Bobo อ่าน PDF/รูปแบบได้' : 'ลบ API key แล้ว');
+}
+async function boboDoc() { const r = await api('bobo', { op: 'knowledge' }); saveFile('BOBO_AI.md', r.md, 'text/markdown'); }
 // ---- menu bar / toolbars
 function itemHtml(it) {
   if (it.Text === '-') return '<div class="sep"></div>';
@@ -745,7 +1123,7 @@ function buildShell() {
   addEventListener('keydown', e => {
     if (e.target.matches('input,select,textarea') || !(e.ctrlKey || e.metaKey)) return;
     const k = 'Ctrl+' + (e.shiftKey ? 'Shift+' : '') + e.key.toUpperCase();
-    if (['Ctrl+O', 'Ctrl+S', 'Ctrl+Shift+S'].includes(k) || (k === 'Ctrl+A' && curView === 'vPlan')) { e.preventDefault(); runCmd(keys[k]); }
+    if (['Ctrl+O', 'Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+F5', 'Ctrl+B'].includes(k) || (k === 'Ctrl+A' && curView === 'vPlan')) { e.preventDefault(); runCmd(keys[k]); }   // v1.22.0 Ctrl+F5 = ทำครบชุด
   });
   for (const id of CENTER) { const v = $('#' + id); if (v) $('#sdbHost').append(v); }
   for (const id of ['vSet', 'vConn']) { const v = $('#' + id); if (v) $('#sdbPark').append(v); }
@@ -760,7 +1138,7 @@ function openView(v) { if (!CENTER.includes(v)) return; if (!openViews.includes(
 function closeView(v) { const i = openViews.indexOf(v); if (i > 0) openViews.splice(i, 1); if (curView === v) openView(openViews[Math.max(0, i - 1)]); else renderViews(); }
 function plusMenu(b) {
   const r = b.getBoundingClientRect(), m = $('#plusMenu');
-  m.innerHTML = P.Plans.map((p, i) => `<div data-v="vPlan" data-p="${i}">Plan View – ${esc(p.Name)}</div>`).join('') + '<div data-v="v3d">3-D View</div><div data-v="vOut">Drawing Set Preview</div><div data-v="vRep">ETABS Design Report</div><div data-v="vModel">Model (SDMODEL)</div>';
+  m.innerHTML = P.Plans.map((p, i) => `<div data-v="vPlan" data-p="${i}">Plan View – ${esc(p.Name)}</div>`).join('') + '<div data-v="v3d">3-D View</div><div data-v="vOut">Drawing Set Preview</div><div data-v="vRep">ETABS Design Report</div><div data-v="vModel">Model (SDMODEL)</div><div data-v="vFree">วาดแบบอิสระ (SDFREE)</div>';
   m.style.left = r.left + 'px'; m.style.top = r.bottom + 'px'; m.classList.toggle('on');
 }
 // ---- side panel strip (same order as the plugin): member Types, คานต่อเนื่อง, จุดต่อ, ตั้งค่า, ส่งออก
@@ -771,6 +1149,9 @@ function sideX(label, sub) {
   $$('#sideTabs button').forEach(b => b.classList.toggle('on', b.dataset.x === label));
   const body = $('#sideBody'); body.dataset.k = 'x:' + label + (sub || '');
   if (label === 'คานต่อเนื่อง') { delete panels.ContinuousBeams; memberPanel(body, 'ContinuousBeams'); return; }
+  if (label === 'สถาปัตย์') return archSide(body, sub);   // v1.21.0 SDARCH
+  if (label === 'Bobo AI') return boboSide(body);   // v1.23.0
+  if (label === 'ขั้นตอน') { if (!WF.steps.length) { WF.steps = [{ no: 0, title: 'กำลังโหลดสถานะ…', note: '', cmd: '', done: false }]; setTimeout(() => wf('steps')); } return wfSide(body); }   // v1.22.0
   body.innerHTML = '<div class="xtra"><div></div><div class="sc"></div></div>';
   const head = body.querySelector('.xtra>div'), sc = body.querySelector('.sc');
   if (label === 'ตั้งค่า') { head.innerHTML = '<h3 style="margin:6px 8px">Model Settings / Drafting Standard</h3>'; sc.append($('#setForm')); renderForm($('#setForm'), P.Settings, S.settings, async () => { persist(); storyList = await api('stories', { project: P }); }); }
@@ -787,7 +1168,7 @@ function sideX(label, sub) {
 let sdbT = null; function sdbRefreshSoon() { clearTimeout(sdbT); sdbT = setTimeout(sdbRefresh, 250); }
 function sdbRefresh() {
   if (!L || !P) return;
-  $('#sdbName').textContent = 'StructDetailing – ' + (P.Settings.ProjectName || 'Model'); $('#sdbVer').textContent = ' v' + S.version;
+  $('#sdbName').textContent = 'StructDetailing – ' + (P.Settings.ProjectName || 'Model'); $('#sdbVer').textContent = ' ' + VER.label;
   const g = (h, k, c, pre) => { const xs = P[k] || []; return `<details><summary data-c="${c}">${h} (${xs.length})</summary>${xs.map(t => `<div class="it" data-et="${k}" data-mk="${esc(t.Mark)}" title="ดับเบิลคลิกในผัง / คลิกที่นี่ = แก้หน้าตัด">${esc(t.Mark)} <small class="mut">${esc(t.Description || '')}</small></div>`).join('')}</details>`; };
   $('#sdbExpModel').innerHTML = `<h4>Model Explorer</h4><details open><summary>Model – ${esc(P.Settings.ProjectName || '')}</summary>
     <div class="it" data-c="side:ตั้งค่า">Project Information / Settings</div>
@@ -829,7 +1210,8 @@ function bind3d() {
     await initBackend();
     window.sdApi = api; window.sdStatus = status; window.sdSave = (n, t, m) => saveFile(n, t, m);
     S = await api('schema');
-    $('#ver').textContent = 'v' + S.version;
+    VER = await api('versionInfo');   // v1.23.0 เวอร์ชัน + วันที่อัปเดต
+    $('#ver').textContent = VER.label;
     document.body.insertAdjacentHTML('beforeend', `<datalist id="dlSteel">${S.steel.flatMap(f => f.sizes).map(s => `<option value="${esc(s)}">`).join('')}</datalist>`);
     let saved = null; try { saved = localStorage.getItem('sdweb.project'); } catch (e) {}
     P = saved ? JSON.parse(saved) : await api('sample', { name: 'warehouse' });
@@ -839,6 +1221,7 @@ function bind3d() {
     refreshAll();
     $('#boot').remove();
     status(saved ? 'เปิดงานล่าสุดจากเบราว์เซอร์นี้' : 'โหลดตัวอย่างโกดัง — แก้ไขได้ทันที');
+    try { if (localStorage.getItem('sdweb.seenVersion') !== VER.version) { localStorage.setItem('sdweb.seenVersion', VER.version); boboToast(`🆕 อัปเดตเป็น ${VER.label}: ${WHATS_NEW}`); } } catch (e) {}
   } catch (e) { $('#bootMsg').textContent = 'เริ่มไม่ได้: ' + e.message; console.error(e); }
 })();
 }
@@ -855,7 +1238,7 @@ let busy = false;
 async function call(op = '', extra = {}, push = true) {
   if (busy) return; busy = true;
   try {
-    const cv = $('#mP1 .cv'); const w = Math.max(400, cv.clientWidth || 760), h = Math.max(300, cv.clientHeight || 560);
+    const cv = $('#mP1 .cv'); const w = Math.max(400, cv.clientWidth || 760), h = Math.max(300, cv.clientHeight || 560); M.W = w; M.H = h;
     const args = { e2k: M.e2k, story: M.story, grid: M.grid, yaw: M.yaw, pitch: M.pitch, zoom: M.zoom, deformed: M.deformed, case: M.case, ratios: M.ratios, sel: M.sel, view: M.view || undefined, op, allStories: $('#mStories').value !== 'One Story', w, h, ...extra };
     if (!M.e2k && !extra.template) { busy = false; return; }
     const before = M.e2k;
@@ -902,8 +1285,8 @@ function menuHtml(items) {
 }
 let STEPS = null, openStep = -1;
 const VIEW_ITEMS = {"items": [{"tab": "General", "group": "Objects Present in View", "key": "Joints", "text": "Joint Objects", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "JointsInvisible", "text": "Invisible", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Columns", "text": "Columns", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Beams", "text": "Beams", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Braces", "text": "Braces", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "NullFrames", "text": "All Null Frames", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Floors", "text": "Floors", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Walls", "text": "Walls", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Openings", "text": "Openings", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "NullShells", "text": "All Null Shells", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "WallStacks", "text": "Wall Stacks", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Links", "text": "Links", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "Tendon", "text": "Tendon", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "DesignStrips", "text": "Design Strips", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "LineGauge", "text": "Line Gauge", "def": false, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "AreaGauge", "text": "Area Gauge", "def": false, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "SlabRebar", "text": "Slab Rebar", "def": true, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "SupportLines", "text": "Support Lines", "def": false, "col": 0}, {"tab": "General", "group": "Objects Present in View", "key": "SlabPanels", "text": "Slab Panels", "def": true, "col": 0}, {"tab": "General", "group": "Special Effects", "key": "Shrink", "text": "Object Shrink", "def": false, "col": 1}, {"tab": "General", "group": "Special Effects", "key": "Fill", "text": "Object Fill", "def": true, "col": 1}, {"tab": "General", "group": "Special Effects", "key": "Edge", "text": "Object Edge", "def": true, "col": 1}, {"tab": "General", "group": "Special Effects", "key": "ExtrudeFrames", "text": "Extrude Frames", "def": false, "col": 1}, {"tab": "General", "group": "Special Effects", "key": "ExtrudeShells", "text": "Extrude Shells", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "Restraints", "text": "Joint Restraints and Springs", "def": true, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "Diaphragm", "text": "Diaphragm Extent", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "Connections", "text": "Connections", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "StoryLabels", "text": "Story Labels", "def": true, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "Dimensions", "text": "Dimension Lines", "def": true, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "ArchLayers", "text": "Architectural Plan Layers", "def": true, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "Horizon", "text": "Horizon", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "ShellMesh", "text": "Shell Analysis Mesh", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "SlabRibs", "text": "Slab Internal Ribs", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "IsolatedFootings", "text": "Isolated Column Footings", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "SoilJoints", "text": "Soil Profile for Joints", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "SoilAreas", "text": "Soil Profile for Areas", "def": false, "col": 1}, {"tab": "General", "group": "Other Special Items", "key": "ShellUserMesh", "text": "Shell User Mesh", "def": false, "col": 1}, {"tab": "General", "group": "Layers to Show for Tendons/Strips/Slab Rebars/Support Lines", "key": "LayerA", "text": "Layer A", "def": true, "col": 2}, {"tab": "General", "group": "Layers to Show for Tendons/Strips/Slab Rebars/Support Lines", "key": "LayerB", "text": "Layer B", "def": true, "col": 2}, {"tab": "General", "group": "Layers to Show for Tendons/Strips/Slab Rebars/Support Lines", "key": "LayerOther", "text": "Layer Other", "def": false, "col": 2}, {"tab": "Object Assignments", "group": "Joint Assignments", "key": "JointLabels", "text": "Labels", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Joint Assignments", "key": "JointUniqueNames", "text": "Unique Names", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Joint Assignments", "key": "JointSprings", "text": "Point Springs", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Joint Assignments", "key": "JointPanelZones", "text": "Panel Zones", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Joint Assignments", "key": "JointMass", "text": "Additional Mass", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Joint Assignments", "key": "JointFloorMesh", "text": "Floor Mesh Option", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellLabels", "text": "Labels", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellUniqueNames", "text": "Unique Names", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellSections", "text": "Sections", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellModifiers", "text": "Stiffness Modifiers", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellLocalAxes", "text": "Local Axes", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellSprings", "text": "Area Springs", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellMass", "text": "Additional Mass", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellMeshOptions", "text": "Mesh Options", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellAutoEdge", "text": "Auto Edge Constraints", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellLoadSets", "text": "Uniform Load Sets", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellMaterial", "text": "Material Overwrite", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellHinges", "text": "Wall Hinges", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellThickness", "text": "Thickness Overwrites", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellInsertion", "text": "Insertion Point", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellEdgeReleases", "text": "Edge Releases", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Shell Assignments", "key": "ShellRebarRatio", "text": "Rebar Ratio Overwrite", "def": false, "col": 0}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameLabels", "text": "Labels", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameUniqueNames", "text": "Unique Names", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameSections", "text": "Sections", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameModifiers", "text": "Property Modifiers", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameReleases", "text": "End Releases", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameSlabLineReleases", "text": "Slab Line Releases", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FramePartialFixity", "text": "Partial Fixity", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameEndOffsets", "text": "End Length Offsets", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameInsertion", "text": "Insertion Point", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameLocalAxes", "text": "Local Axes", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameStations", "text": "Output Stations", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameTCLimits", "text": "T/C Limits", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameHinges", "text": "Nonlinear Hinges", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameHingeOverwrites", "text": "Hinge Overwrites", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameLineSprings", "text": "Line Springs", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameMass", "text": "Additional Mass", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameMeshOptions", "text": "Mesh Options", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameFloorMesh", "text": "Floor Mesh Option", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameMomentConn", "text": "Moment Connections", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameColumnSplices", "text": "Column Splices", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameNonprismatic", "text": "Nonprismatic Parameters", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameMaterial", "text": "Material Overwrite", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "FrameRebarRatio", "text": "Rebar Ratio Overwrite", "def": false, "col": 1}, {"tab": "Object Assignments", "group": "Frame Assignments", "key": "GroupNames", "text": "Group Name", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Pier Assignments", "key": "PierLabels", "text": "Labels", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Pier Assignments", "key": "PierLocalAxes", "text": "Local Axes", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Link Assignments", "key": "LinkNames", "text": "Unique Names", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Link Assignments", "key": "LinkProps", "text": "Properties", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Link Assignments", "key": "LinkLocalAxes", "text": "Local Axes", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonNames", "text": "Unique Names", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonProps", "text": "Properties", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonStrands", "text": "Number of Strands", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonSystem", "text": "Tendon System", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonCtrlPts", "text": "Vertical Profile Control Points", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonProfile", "text": "Vertical Profile Values", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonLength", "text": "Total Length", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonJacking", "text": "Jacking Force", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Tendon Objects", "key": "TendonElong", "text": "Elongation", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Support Line Objects", "key": "SupportLabels", "text": "Labels", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Support Line Objects", "key": "SupportNames", "text": "Unique Names", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Slab Panel Objects", "key": "PanelLabels", "text": "Labels", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Slab Panel Objects", "key": "PanelNames", "text": "Unique Names", "def": false, "col": 0}, {"tab": "Other Assignments", "group": "Spandrel Assignments", "key": "SpandrelLabels", "text": "Labels", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Spandrel Assignments", "key": "SpandrelLocalAxes", "text": "LocalAxes", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Design Strip Objects", "key": "StripLabels", "text": "Labels", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Design Strip Objects", "key": "StripNames", "text": "Unique Names", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Design Strip Objects", "key": "StripWidth", "text": "Show Width", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Design Strip Objects", "key": "StripStations", "text": "Show Stations", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Slab Rebar Objects", "key": "RebarLabel", "text": "Label", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Slab Rebar Objects", "key": "RebarProps", "text": "Properties", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Slab Rebar Objects", "key": "RebarOffsets", "text": "Show Each Rebar with Offsets", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Slab Rebar Objects", "key": "RebarSpacing", "text": "Show Spacing and Offset", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Quad Strain Gauge", "key": "QuadProp", "text": "Property", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Quad Strain Gauge", "key": "QuadNames", "text": "Unique Names", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Quad Strain Gauge", "key": "QuadLocalAxes", "text": "Local Axes", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Line Strain Gauge", "key": "LineGaugeProp", "text": "Property", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Line Strain Gauge", "key": "LineGaugeNames", "text": "Unique Names", "def": false, "col": 1}, {"tab": "Other Assignments", "group": "Line Strain Gauge", "key": "LineGaugeLocalAxes", "text": "Local Axes", "def": false, "col": 1}, {"tab": "Display (StructDetailing)", "group": "Grids", "key": "GridLines", "text": "Grid Lines + Bubbles (Ctrl+D)", "def": true, "col": 0}, {"tab": "Display (StructDetailing)", "group": "Load Assigns", "key": "ShellLoads", "text": "Shell Uniform Loads (kg/m²)", "def": false, "col": 0}, {"tab": "Display (StructDetailing)", "group": "Load Assigns", "key": "FrameLoads", "text": "Frame Distributed Loads (kg/m)", "def": false, "col": 0}, {"tab": "Display (StructDetailing)", "group": "Load Assigns", "key": "JointLoads", "text": "Joint Loads (kgf)", "def": false, "col": 0}, {"tab": "Display (StructDetailing)", "group": "Design / Use", "key": "RatioValues", "text": "Design Ratio Values", "def": false, "col": 1}, {"tab": "Display (StructDetailing)", "group": "Design / Use", "key": "ShellUse", "text": "Occupancy (Use)", "def": false, "col": 1}, {"tab": "Display (StructDetailing)", "group": "Design / Use", "key": "JointRestraintText", "text": "Restraint Codes", "def": false, "col": 1}], "colors": ["Objects", "Section Properties", "Material Properties", "Spring Properties", "Groups", "Frame Design Type", "Black and White Printer Colors", "Color Printer Colors", "Stories", "Design Ratios"]};   // = Core ViewOptions.Items (ETABS Set View Options)
-const STEPS_FALLBACK = [{"icon":"📁","title":"1 Model","thai":"ไฟล์/โมเดล","cmds":[{"i":"🗋","t":"New Model","c":"new","tip":"Ctrl+N – Model Initialization → Quick Templates"},{"i":"📂","t":"Open","c":"open","tip":"Ctrl+O – .e2k"},{"i":"💾","t":"Save","c":"save","tip":"Ctrl+S"},{"i":"💾","t":"Save As","c":"saveas","tip":""},{"i":"🇹🇭","t":"Thai Examples","c":"examples","tip":""},{"i":"📐","t":"อ่านแบบ","c":"readplan","tip":"DXF/DWG หรือ SD_LAYOUT.json (Bobo อ่าน PDF/รูป) → กริด เสา คาน พื้น → โมเดล"},{"i":"📥","t":"นำเข้าผลอ่านแบบ","c":"importlayout","tip":"SD_LAYOUT.json (Bobo อ่าน PDF/รูป) หรือ .e2k → โมเดล"},{"i":"ℹ","t":"Project Info","c":"projectinfo","tip":"จังหวัด การใช้อาคาร แผ่นดินไหว f'c fy ฐานราก"},{"i":"📷","t":"Capture","c":"capture","tip":""}]},{"icon":"#","title":"2 Grid/Story","thai":"กริด/ชั้น","cmds":[{"i":"☰","t":"Stories & Grids","c":"stories","tip":"Edit Stories and Grid Systems"},{"i":"#","t":"Draw Grid","c":"drawgrid","tip":""},{"i":"📏","t":"Measure","c":"measure","tip":""},{"i":"▭","t":"Plan View","c":"viewplan","tip":""},{"i":"▯","t":"Elevation","c":"viewelev","tip":""},{"i":"⬚","t":"3-D View","c":"view3d","tip":""},{"i":"⇑","t":"Story Up","c":"storyup","tip":""},{"i":"⇓","t":"Story Down","c":"storydown","tip":""},{"i":"⚙","t":"View Options","c":"displayopt","tip":"Set View Options (Ctrl+W) – เหมือน ETABS"},{"i":"⛶","t":"Full View","c":"zoomfull","tip":"F3"},{"i":"⊕","t":"Zoom In","c":"zoomin","tip":"Shift+F2"},{"i":"⊖","t":"Zoom Out","c":"zoomout","tip":"Shift+F3"},{"i":"✋","t":"Pan","c":"pan","tip":"F10"},{"i":"⟲","t":"Rotate 3D","c":"rotate3d","tip":""}]},{"icon":"🧱","title":"3 Properties","thai":"วัสดุ/หน้าตัด","cmds":[{"i":"🧪","t":"Materials","c":"materials","tip":""},{"i":"▮","t":"Frame Sections","c":"framesec","tip":""},{"i":"▬","t":"Slab/Wall Sections","c":"slabsec","tip":""},{"i":"⦿","t":"Rebar Sizes","c":"rebars","tip":""},{"i":"◇","t":"Diaphragms","c":"diaphragms","tip":""},{"i":"⚖","t":"Mass Source","c":"mass","tip":""}]},{"icon":"✏","title":"4 Draw","thai":"วาด/สร้างชิ้นส่วน","cmds":[{"i":"↖","t":"Select","c":"select","tip":"Esc"},{"i":"▪","t":"Columns","c":"quickcol","tip":"Quick Draw Columns – คลิกจุดตัด/ลากกรอบ"},{"i":"╤","t":"Beams","c":"quickbeam","tip":"Quick Draw Beams – คลิกใกล้กริด/ลากกรอบ"},{"i":"┆","t":"Secondary","c":"quicksecondary","tip":"Quick Draw Secondary Beams"},{"i":"╱","t":"Frame","c":"drawframe","tip":"Draw Beam/Column/Brace – คลิกต่อเนื่อง"},{"i":"╳","t":"Brace","c":"quickbrace","tip":"Quick Draw Braces"},{"i":"△","t":"Roof Truss","c":"drawtruss","tip":"Truss Wizard 10 แบบ"},{"i":"▦","t":"Floor","c":"quickfloor","tip":"Quick Draw Floor – คลิกใน bay"},{"i":"▭","t":"Rect Floor","c":"drawrect","tip":""},{"i":"▮","t":"Wall","c":"drawwall","tip":""},{"i":"▯","t":"Quick Wall","c":"quickwall","tip":""},{"i":"•","t":"Joint","c":"drawjoint","tip":""}]},{"icon":"🛠","title":"5 Edit","thai":"แก้ไข","cmds":[{"i":"↶","t":"Undo","c":"undo","tip":"Ctrl+Z"},{"i":"↷","t":"Redo","c":"redo","tip":"Ctrl+Y"},{"i":"✖","t":"Delete","c":"delete","tip":"Del"},{"i":"⧉","t":"Replicate","c":"replicate","tip":"Ctrl+R"},{"i":"✥","t":"Move","c":"move","tip":"Ctrl+M"},{"i":"✂","t":"Divide","c":"divide","tip":""},{"i":"◐","t":"Releases","c":"releases","tip":""},{"i":"🔢","t":"Relabel","c":"relabel","tip":""},{"i":"📋","t":"Copy Assigns","c":"copyassign","tip":""},{"i":"📌","t":"Paste Assigns","c":"pasteassign","tip":""}]},{"icon":"☑","title":"6 Select","thai":"เลือก","cmds":[{"i":"▣","t":"All","c":"selall","tip":"Ctrl+A"},{"i":"◫","t":"By Type","c":"selkind","tip":""},{"i":"▤","t":"By Section","c":"selsec","tip":""},{"i":"☰","t":"By Story","c":"selstory","tip":""},{"i":"🏷","t":"By Label","c":"sellabel","tip":""},{"i":"⇄","t":"Invert","c":"invsel","tip":"Ctrl+K"},{"i":"↺","t":"Previous","c":"prevsel","tip":"Ctrl+J"},{"i":"✕","t":"Clear","c":"clearsel","tip":"Ctrl+Q"}]},{"icon":"🎯","title":"7 Assign","thai":"กำหนดค่า","cmds":[{"i":"▮","t":"Frame Section","c":"assignsec","tip":""},{"i":"⟳","t":"Local Axes","c":"rotate","tip":""},{"i":"▬","t":"Slab Section","c":"assignslab","tip":""},{"i":"◻","t":"Opening","c":"opening","tip":""},{"i":"👥","t":"Group","c":"assigngroup","tip":""},{"i":"⚓","t":"Restraints","c":"restraint","tip":""}]},{"icon":"⬇","title":"8 Loads","thai":"น้ำหนักบรรทุก","cmds":[{"i":"☰","t":"Load Patterns","c":"patterns","tip":""},{"i":"Σ","t":"Combinations","c":"combos","tip":"กฎกระทรวง 2566 U1…"},{"i":"▦","t":"Shell Load","c":"shellload","tip":"kg/m²"},{"i":"╤","t":"Frame Load","c":"frameload","tip":"kg/m"},{"i":"•","t":"Joint Load","c":"jointload","tip":"kgf"},{"i":"👁","t":"Show Loads","c":"showloads","tip":""},{"i":"☰","t":"Load Cases","c":"cases","tip":""}]},{"icon":"▶","title":"9 Analyze","thai":"วิเคราะห์","cmds":[{"i":"✓","t":"Check Model","c":"check","tip":""},{"i":"▶","t":"Run Analysis","c":"run","tip":"F5"},{"i":"〰","t":"Deformed","c":"deformed","tip":"F6"},{"i":"▭","t":"Undeformed","c":"undeformed","tip":"F4"},{"i":"Σ","t":"Tables","c":"tables","tip":"Ctrl+T"},{"i":"📈","t":"Story Response","c":"storyresp","tip":""},{"i":"🔒","t":"Lock/Unlock","c":"lock","tip":""}]},{"icon":"✔","title":"10 Design","thai":"ออกแบบ","cmds":[{"i":"S","t":"Steel Design","c":"designsteel","tip":"AISC 360-22"},{"i":"C","t":"Concrete Design","c":"designconc","tip":"ACI 318-19 / วสท."},{"i":"🎨","t":"Ratios","c":"ratios","tip":""},{"i":"✓","t":"Verify Passed","c":"verify","tip":""},{"i":"⚙","t":"Preferences","c":"prefs","tip":""}]},{"icon":"📐","title":"11 Detailing","thai":"แบบ/รายงาน","cmds":[{"i":"⇨","t":"Detailing → Drawings","c":"detail","tip":"ออกแบบ + เขียนแบบ"},{"i":"🗎","t":"Calc Report PDF","c":"report","tip":"รายการคำนวณ"},{"i":"📝","t":"Design Summary","c":"summary","tip":""},{"i":"📄","t":".e2k Text","c":"showe2k","tip":""},{"i":"🏢","t":"Run in ETABS","c":"runetabs","tip":"ETABS API"}]}];
-const WEB_CMDS = new Set(['about','assignsec','check','clearsel','close','deformed','delete','designconc','designsteel','detail','displayopt','drawframe','drawrect','drawtruss','examples','exit','forces','gridvis','help','invsel','lock','new','open','pan','quickbeam','quickcol','quickfloor','quicksecondary','ratios','readplan','importlayout','reactions','recent','redo','refresh','relabel','replicate','report','rot','rotate3d','run','save','saveas','selall','select','shellload','showe2k','storydown','storyup','summary','tables','toproject','undeformed','undo','verify','view3d','viewelev','viewplan','zoomfull','zoomin','zoomout']);   // commands the web side carries out (the rest work in AutoCAD SDMODEL)
+const STEPS_FALLBACK = [{"icon":"📁","title":"1 Model","thai":"ไฟล์/โมเดล","cmds":[{"i":"🗋","t":"New Model","c":"new","tip":"Ctrl+N – Model Initialization → Quick Templates"},{"i":"📂","t":"Open","c":"open","tip":"Ctrl+O – .e2k"},{"i":"💾","t":"Save","c":"save","tip":"Ctrl+S"},{"i":"💾","t":"Save As","c":"saveas","tip":""},{"i":"🇹🇭","t":"Thai Examples","c":"examples","tip":""},{"i":"📐","t":"อ่านแบบ","c":"readplan","tip":"DXF/DWG หรือ SD_LAYOUT.json (Bobo อ่าน PDF/รูป) → กริด เสา คาน พื้น → โมเดล"},{"i":"📥","t":"นำเข้าผลอ่านแบบ","c":"importlayout","tip":"SD_LAYOUT.json (Bobo อ่าน PDF/รูป) หรือ .e2k → โมเดล"},{"i":"ℹ","t":"Project Info","c":"projectinfo","tip":"จังหวัด การใช้อาคาร แผ่นดินไหว f'c fy ฐานราก"},{"i":"📷","t":"Capture","c":"capture","tip":""}]},{"icon":"#","title":"2 Grid/Story","thai":"กริด/ชั้น","cmds":[{"i":"☰","t":"Stories & Grids","c":"stories","tip":"Edit Stories and Grid Systems"},{"i":"#","t":"Draw Grid","c":"drawgrid","tip":""},{"i":"📏","t":"Measure","c":"measure","tip":""},{"i":"▭","t":"Plan View","c":"viewplan","tip":""},{"i":"▯","t":"Elevation","c":"viewelev","tip":""},{"i":"⬚","t":"3-D View","c":"view3d","tip":""},{"i":"⇑","t":"Story Up","c":"storyup","tip":""},{"i":"⇓","t":"Story Down","c":"storydown","tip":""},{"i":"⚙","t":"View Options","c":"displayopt","tip":"Set View Options (Ctrl+W) – เหมือน ETABS"},{"i":"⛶","t":"Full View","c":"zoomfull","tip":"F3"},{"i":"⊕","t":"Zoom In","c":"zoomin","tip":"Shift+F2"},{"i":"⊖","t":"Zoom Out","c":"zoomout","tip":"Shift+F3"},{"i":"✋","t":"Pan","c":"pan","tip":"F10"},{"i":"⟲","t":"Rotate 3D","c":"rotate3d","tip":""}]},{"icon":"🧱","title":"3 Properties","thai":"วัสดุ/หน้าตัด","cmds":[{"i":"🧪","t":"Materials","c":"materials","tip":""},{"i":"▮","t":"Frame Sections","c":"framesec","tip":""},{"i":"▬","t":"Slab/Wall Sections","c":"slabsec","tip":""},{"i":"⦿","t":"Rebar Sizes","c":"rebars","tip":""},{"i":"◇","t":"Diaphragms","c":"diaphragms","tip":""},{"i":"⚖","t":"Mass Source","c":"mass","tip":""}]},{"icon":"✏","title":"4 Draw","thai":"วาด/สร้างชิ้นส่วน","cmds":[{"i":"↖","t":"Select","c":"select","tip":"Esc"},{"i":"▪","t":"Columns","c":"quickcol","tip":"Quick Draw Columns – คลิกจุดตัด/ลากกรอบ"},{"i":"╤","t":"Beams","c":"quickbeam","tip":"Quick Draw Beams – คลิกใกล้กริด/ลากกรอบ"},{"i":"┆","t":"Secondary","c":"quicksecondary","tip":"Quick Draw Secondary Beams"},{"i":"╱","t":"Frame","c":"drawframe","tip":"Draw Beam/Column/Brace – คลิกต่อเนื่อง"},{"i":"╳","t":"Brace","c":"quickbrace","tip":"Quick Draw Braces"},{"i":"△","t":"Roof Truss","c":"drawtruss","tip":"Truss Wizard 10 แบบ – วาดใน Plan / Elevation / 3-D, Snap แบบ ETABS, ล็อกความยาว L"},{"i":"▦","t":"Floor","c":"quickfloor","tip":"Quick Draw Floor – คลิกใน bay"},{"i":"▭","t":"Rect Floor","c":"drawrect","tip":""},{"i":"▮","t":"Wall","c":"drawwall","tip":""},{"i":"▯","t":"Quick Wall","c":"quickwall","tip":""},{"i":"•","t":"Joint","c":"drawjoint","tip":""}]},{"icon":"🛠","title":"5 Edit","thai":"แก้ไข","cmds":[{"i":"↶","t":"Undo","c":"undo","tip":"Ctrl+Z"},{"i":"↷","t":"Redo","c":"redo","tip":"Ctrl+Y"},{"i":"✖","t":"Delete","c":"delete","tip":"Del"},{"i":"⧉","t":"Replicate","c":"replicate","tip":"Ctrl+R"},{"i":"✥","t":"Move","c":"move","tip":"Ctrl+M"},{"i":"✂","t":"Divide","c":"divide","tip":""},{"i":"◐","t":"Releases","c":"releases","tip":""},{"i":"🔢","t":"Relabel","c":"relabel","tip":""},{"i":"📋","t":"Copy Assigns","c":"copyassign","tip":""},{"i":"📌","t":"Paste Assigns","c":"pasteassign","tip":""}]},{"icon":"☑","title":"6 Select","thai":"เลือก","cmds":[{"i":"▣","t":"All","c":"selall","tip":"Ctrl+A"},{"i":"◫","t":"By Type","c":"selkind","tip":""},{"i":"▤","t":"By Section","c":"selsec","tip":""},{"i":"☰","t":"By Story","c":"selstory","tip":""},{"i":"🏷","t":"By Label","c":"sellabel","tip":""},{"i":"⇄","t":"Invert","c":"invsel","tip":"Ctrl+K"},{"i":"↺","t":"Previous","c":"prevsel","tip":"Ctrl+J"},{"i":"✕","t":"Clear","c":"clearsel","tip":"Ctrl+Q"}]},{"icon":"🎯","title":"7 Assign","thai":"กำหนดค่า","cmds":[{"i":"▮","t":"Frame Section","c":"assignsec","tip":""},{"i":"⟳","t":"Local Axes","c":"rotate","tip":""},{"i":"▬","t":"Slab Section","c":"assignslab","tip":""},{"i":"◻","t":"Opening","c":"opening","tip":""},{"i":"👥","t":"Group","c":"assigngroup","tip":""},{"i":"⚓","t":"Restraints","c":"restraint","tip":""}]},{"icon":"⬇","title":"8 Loads","thai":"น้ำหนักบรรทุก","cmds":[{"i":"☰","t":"Load Patterns","c":"patterns","tip":""},{"i":"Σ","t":"Combinations","c":"combos","tip":"กฎกระทรวง 2566 U1…"},{"i":"▦","t":"Shell Load","c":"shellload","tip":"kg/m²"},{"i":"╤","t":"Frame Load","c":"frameload","tip":"kg/m"},{"i":"•","t":"Joint Load","c":"jointload","tip":"kgf"},{"i":"👁","t":"Show Loads","c":"showloads","tip":""},{"i":"☰","t":"Load Cases","c":"cases","tip":""}]},{"icon":"▶","title":"9 Analyze","thai":"วิเคราะห์","cmds":[{"i":"✓","t":"Check Model","c":"check","tip":""},{"i":"▶","t":"Run Analysis","c":"run","tip":"F5"},{"i":"〰","t":"Deformed","c":"deformed","tip":"F6"},{"i":"▭","t":"Undeformed","c":"undeformed","tip":"F4"},{"i":"Σ","t":"Tables","c":"tables","tip":"Ctrl+T"},{"i":"📈","t":"Story Response","c":"storyresp","tip":""},{"i":"🔒","t":"Lock/Unlock","c":"lock","tip":""}]},{"icon":"✔","title":"10 Design","thai":"ออกแบบ","cmds":[{"i":"S","t":"Steel Design","c":"designsteel","tip":"AISC 360-22"},{"i":"C","t":"Concrete Design","c":"designconc","tip":"ACI 318-19 / วสท."},{"i":"🎨","t":"Ratios","c":"ratios","tip":""},{"i":"✓","t":"Verify Passed","c":"verify","tip":""},{"i":"⚙","t":"Preferences","c":"prefs","tip":""}]},{"icon":"📐","title":"11 Detailing","thai":"แบบ/รายงาน","cmds":[{"i":"⇨","t":"Detailing → Drawings","c":"detail","tip":"ออกแบบ + เขียนแบบ"},{"i":"🗎","t":"Calc Report PDF","c":"report","tip":"รายการคำนวณ"},{"i":"📝","t":"Design Summary","c":"summary","tip":""},{"i":"📄","t":".e2k Text","c":"showe2k","tip":""},{"i":"🏢","t":"Run in ETABS","c":"runetabs","tip":"ETABS API"}]}];
+const WEB_CMDS = new Set(['snap','snaponly','about','assignsec','check','clearsel','close','deformed','delete','designconc','designsteel','detail','displayopt','drawframe','drawrect','drawtruss','examples','exit','forces','gridvis','help','invsel','lock','new','open','pan','quickbeam','quickcol','quickfloor','quicksecondary','ratios','readplan','importlayout','reactions','recent','redo','refresh','relabel','replicate','report','rot','rotate3d','run','save','saveas','selall','select','shellload','showe2k','storydown','storyup','summary','tables','toproject','undeformed','undo','verify','view3d','viewelev','viewplan','zoomfull','zoomin','zoomout']);   // commands the web side carries out (the rest work in AutoCAD SDMODEL)
 function bindModel() {
   if (M.menus) return;
   api('modelMenus', {}).then(menus => {
@@ -927,6 +1310,7 @@ function bindModel() {
     cv.onpointermove = e => {
       const p = svgPt(cv, e), mp = M.views[i] === 'plan' ? toModel(p) : null;
       $('#mXY').textContent = mp ? `X ${mp.x.toFixed(3)}  Y ${mp.y.toFixed(3)} (m)` : '';
+      if (!down && DRAW2.has(M.mode)) liveSnap(i, p);   // v1.16.0 snap + ระยะขณะวาด
       if (down && M.views[i] === '3d' && (down.b === 2 || (down.b === 0 && M.mode === 'select' && e.shiftKey))) { M.yaw += (e.clientX - down.x) * 0.5; M.pitch = Math.max(-89, Math.min(89, M.pitch + (e.clientY - down.y) * 0.4)); down.x = e.clientX; down.y = e.clientY; down.rot = true; }
     };
     cv.onpointerup = e => { const d = down; down = null; if (!d) return; if (d.rot) { call('', {}, false); return; } click(i, d, svgPt(cv, e), e); };
@@ -935,7 +1319,7 @@ function bindModel() {
   addEventListener('keydown', e => {
     if (!$('#vModel').classList.contains('on') || e.target.closest('input,select,textarea')) return;
     const k = (e.shiftKey ? 'Shift+' : '') + (e.ctrlKey ? 'Ctrl+' : '') + (e.key.length === 1 ? e.key.toUpperCase() : e.key);
-    if (e.key === 'Escape') { M.mode = 'select'; M.clicks = []; openStep = -1; steps(); return; }
+    if (e.key === 'Escape') { M.mode = 'select'; M.clicks = []; openStep = -1; steps(); tool(); $$('#vModel svg.ov').forEach(o => o.innerHTML = ''); return; }
     const find = items => { for (const it of items) { if (it.sub) { const f = find(it.sub); if (f) return f; } else if (it.k === k && it.c) return it; } return null; };
     for (const m of M.menus || []) { const f = find(m.items); if (f) { e.preventDefault(); exec(f.c, f.t); return; } }
   });
@@ -944,6 +1328,67 @@ function bindModel() {
   api('trussLibrary', {}).then(l => M.lib = l);
 }
 function svgPt(cv, e) { const svg = cv.querySelector('svg'); if (!svg) return { x: 0, y: 0 }; const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y }; }
+// ---------------------------------------------------------------- v1.16.0 Snap แบบ ETABS + ระยะขณะวาด + ล็อกความยาว (Core DrawSnap ↔ api modelSnap – เหมือนปลั๊กอิน)
+const SNAP = { opts: { Points: true, EndsMid: true, Intersections: true, Perpendicular: true, Lines: true, FineGrid: false, step: 0.25 }, lock: 0, ortho: false, last: null };
+const DRAW2 = new Set(['drawframe', 'drawrect', 'drawtruss', 'drawwall']);
+const SNAP_ITEMS = [['Points', 'Points and Grid Intersections'], ['EndsMid', 'Line Ends and Midpoints'], ['Intersections', 'Intersections'], ['Perpendicular', 'Perpendicular Projections'], ['Lines', 'Lines and Edges'], ['FineGrid', 'Fine Grid']];
+function toElev(p) { const f = M.r?.eframe; return f ? { x: f.u0 + (p.x - f.ox) / f.sc, y: f.z1 - (p.y - f.oy) / f.sc } : null; }
+function toScreen(v, q) { if (v === 'plan') { const f = M.r?.frame; return f && { x: f.ox + (q.x - f.x0) * f.sc, y: f.oy + (f.y1 - q.y) * f.sc }; } if (v === 'elev') { const f = M.r?.eframe; return f && { x: f.ox + (q.x - f.u0) * f.sc, y: f.oy + (f.z1 - q.y) * f.sc }; } return q.sx != null ? { x: q.sx, y: q.sy } : null; }
+async function snapAt(i, p) {
+  const v = M.views[i], prev = M.clicks.at(-1), from = prev && prev.view === v && v !== '3d' ? { x: prev.x, y: prev.y } : undefined;
+  if (v === '3d') { const r = await api('modelSnap', { e2k: M.e2k, view: '3d', x: p.x, y: p.y, w: M.W, h: M.H, yaw: M.yaw, pitch: M.pitch, zoom: M.zoom, tolPx: 16 }); return r.ok ? { view: v, x: r.x, y: r.y, z: r.z, mx: r.x, my: r.y, mz: r.z, sx: p.x, sy: p.y, kind: r.kind } : null; }
+  const q = v === 'plan' ? toModel(p) : toElev(p); if (!q) return null;
+  const f = v === 'plan' ? M.r.frame : M.r.eframe, tol = 12 / f.sc;
+  const r = await api('modelSnap', { e2k: M.e2k, view: v, story: M.story, grid: M.grid, x: q.x, y: q.y, tol, opts: SNAP.opts, from, lock: from ? SNAP.lock : 0, ortho: SNAP.ortho });
+  return { view: v, x: r.x, y: r.y, kind: r.kind, dim: r.dim || '', mx: v === 'plan' ? r.x : r.mx, my: v === 'plan' ? r.y : r.my, mz: v === 'elev' ? r.mz : undefined };
+}
+let snapBusy = false, snapNext = null;
+async function liveSnap(i, p) {
+  if (snapBusy) { snapNext = [i, p]; return; } snapBusy = true;
+  try { const h = await snapAt(i, p); SNAP.last = h; overlay(i, h); } catch (e) {}
+  snapBusy = false; if (snapNext) { const n = snapNext; snapNext = null; liveSnap(...n); }
+}
+function overlay(i, h) {
+  const cv = $(['#mP1', '#mP2'][i] + ' .cv'), base = cv.querySelector('svg:not(.ov)'); if (!base) return;
+  let ov = cv.querySelector('svg.ov'); if (!ov) { ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.setAttribute('class', 'ov'); ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; cv.append(ov); }
+  ov.setAttribute('viewBox', base.getAttribute('viewBox') || `0 0 ${M.W} ${M.H}`);
+  if (!h) { ov.innerHTML = ''; return; }
+  const v = M.views[i], s = toScreen(v, h); if (!s) { ov.innerHTML = ''; return; }
+  const prev = M.clicks.at(-1), ps = prev && prev.view === v ? toScreen(v, prev) : null;
+  let g = '';
+  if (ps) {
+    g += `<line x1="${ps.x}" y1="${ps.y}" x2="${s.x}" y2="${s.y}" stroke="#e53935" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+    const L = v === '3d' ? Math.hypot(h.x - prev.x, h.y - prev.y, (h.z ?? 0) - (prev.z ?? 0)) : Math.hypot(h.x - prev.x, h.y - prev.y);
+    const t = h.dim || `L = ${L.toFixed(3)} m`;
+    g += `<rect x="${(ps.x + s.x) / 2 + 6}" y="${(ps.y + s.y) / 2 - 18}" width="${t.length * 6.3 + 8}" height="18" fill="#fffde7" stroke="#e53935" rx="3"/><text x="${(ps.x + s.x) / 2 + 10}" y="${(ps.y + s.y) / 2 - 5}" font-size="11.5" fill="#b71c1c" font-family="Segoe UI,Tahoma">${esc(t)}</text>`;
+    $('#mDrawDim') && ($('#mDrawDim').textContent = t);
+  }
+  g += `<rect x="${s.x - 6}" y="${s.y - 6}" width="12" height="12" fill="none" stroke="#00a152" stroke-width="2"/>`;
+  if (h.kind) g += `<text x="${s.x + 10}" y="${s.y + 18}" font-size="11" fill="#00701a" font-family="Segoe UI,Tahoma">${esc(h.kind)}</text>`;
+  ov.innerHTML = g;
+}
+function drawBox() {
+  let b = $('#mDrawBox');
+  if (!DRAW2.has(M.mode)) { b?.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'mDrawBox';
+    b.style.cssText = 'position:absolute;right:12px;top:96px;z-index:15;background:#fff;border:1px solid #2f7de1;border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.2);width:250px;color:#111';
+    b.innerHTML = `<b style="color:#123c78">Properties of Object</b><div style="margin:4px 0"><button id="mSnapBtn" style="min-height:24px;padding:1px 8px">🧲 Snap Options…</button></div>
+      <label style="display:flex;gap:6px;align-items:center">ความยาว L (m) <input id="mLockL" type="number" step="0.01" min="0" style="width:80px;min-height:22px" placeholder="อิสระ"> <input type="checkbox" id="mLockOn" style="width:auto;min-height:0"> 🔒</label>
+      <label><input type="checkbox" id="mOrtho" style="width:auto;min-height:0"> มุมทีละ 15° (Ortho)</label>
+      <div id="mDrawDim" style="margin-top:4px;color:#b71c1c;min-height:16px"></div><small class="mut">Snap เขียว = จุดที่จะวาด • ชนิด Snap แสดงข้างจุด • Esc = จบ</small>`;
+    $('#vModel').append(b);
+    const upd = () => { SNAP.lock = $('#mLockOn').checked ? (+$('#mLockL').value || 0) : 0; SNAP.ortho = $('#mOrtho').checked; };
+    $('#mLockL').oninput = () => { if (+$('#mLockL').value > 0) $('#mLockOn').checked = true; upd(); };
+    $('#mLockOn').onchange = upd; $('#mOrtho').onchange = upd; $('#mSnapBtn').onclick = snapDialog;
+  }
+}
+function snapDialog() {
+  const o = SNAP.opts;
+  dlg(`<h3 style="margin:0">Snap Options</h3><fieldset><legend>Snap To</legend>${SNAP_ITEMS.map(([k, t]) => `<label style="display:block"><input type="checkbox" data-sn="${k}" ${o[k] ? 'checked' : ''} style="width:auto;min-height:0"> ${t}</label>`).join('')}
+    <div class="r"><span>Fine Grid Spacing (m)</span><input id="snStep" value="${o.step}"></div></fieldset><small class="mut">ลำดับเหมือน ETABS: จุด/จุดตัดกริด → ปลาย/กึ่งกลางเส้น → จุดตัด → ตั้งฉาก → บนเส้น → Fine Grid</small>`,
+    () => { $$('#mDlgBox [data-sn]').forEach(x => o[x.dataset.sn] = x.checked); o.step = +$('#snStep').value || 0.25; msg('Snap: ' + SNAP_ITEMS.filter(([k]) => o[k]).map(x => x[1]).join(' · ')); }, 'min(460px,96vw)');
+}
 function toModel(p) { const f = M.r?.frame; return f ? { x: f.x0 + (p.x - f.ox) / f.sc, y: f.y1 - (p.y - f.oy) / f.sc } : null; }
 const gx = () => M.r.grids.filter(g => g.x).map(g => g.c).sort((a, b) => a - b), gy = () => M.r.grids.filter(g => !g.x).map(g => g.c).sort((a, b) => a - b);
 function snap(m) { let best = m, bd = 0.6; for (const x of gx()) for (const y of gy()) { const d = Math.hypot(x - m.x, y - m.y); if (d < bd) { bd = d; best = { x, y }; } } return best; }
@@ -957,13 +1402,15 @@ function click(i, d, p, e) {
     else { const t = e.target.closest('[data-tag]')?.dataset.tag; if (t) M.sel = M.sel.includes(t) ? M.sel.filter(x => x !== t) : [...M.sel, t]; }
     paint(); explorer(); msg(`Selected ${M.sel.length}`); return;
   }
-  if (M.views[i] !== 'plan') { msg('คำสั่งวาดใช้ใน Plan View'); return; }
   if (M.locked) { msg('Model is locked – Analyze ▸ Lock Model เพื่อปลดล็อก'); return; }
+  if (M.mode === 'drawtruss' && M.views[i] !== 'plan') { drawClick(i, p); return; }   // v1.16.0 Truss วาดใน Elevation / 3-D ได้
+  if (M.views[i] !== 'plan') { msg('คำสั่งวาดใช้ใน Plan View (Truss วาดได้ทั้ง Plan / Elevation / 3-D)'); return; }
   const m = toModel(p), m0 = toModel(d.p);
   if (M.mode.startsWith('quick') && drag) return call(M.mode, { x0: m0.x, y0: m0.y, x1: m.x, y1: m.y });
   if (M.mode === 'quickcol') { const s = snap(m); return call('quickcol', { x0: s.x - 0.01, y0: s.y - 0.01, x1: s.x + 0.01, y1: s.y + 0.01 }); }
   if (M.mode === 'quickbeam') { const s = segMid(m); if (s) call('quickbeam', { x0: s.x - 0.01, y0: s.y - 0.01, x1: s.x + 0.01, y1: s.y + 0.01 }); return; }
   if (M.mode === 'quickfloor' || M.mode === 'quicksecondary') { const b = bay(m); if (b) call(M.mode, { x0: b[0] + 0.01, y0: b[1] + 0.01, x1: b[2] - 0.01, y1: b[3] - 0.01 }); return; }
+  if (DRAW2.has(M.mode)) { drawClick(i, p); return; }
   M.clicks.push(snap(m)); msg(`${M.mode}: ${M.clicks.length} จุด`);
   if (M.clicks.length === 2) {
     const [a, b] = M.clicks; M.clicks = [];
@@ -972,7 +1419,22 @@ function click(i, d, p, e) {
     else if (M.mode === 'drawtruss') trussWizard(a, b);
   }
 }
-function tool() { $$('#mFly [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === M.mode)); const c = $('#mTool .cur'); if (c) c.textContent = M.mode === 'select' ? '' : '● ' + M.mode; }
+async function drawClick(i, p) {   // v1.16.0 คลิกวาดด้วย Snap แบบ ETABS (+ ล็อกความยาว)
+  const h = await snapAt(i, p); if (!h) return msg(M.views[i] === '3d' ? '3-D: คลิกใกล้จุดต่อ/จุดตัดกริด (Snap)' : 'คลิกในมุมมอง');
+  if (M.clicks.length && M.clicks[0].view !== h.view) M.clicks = [];
+  M.clicks.push(h); msg(`${M.mode}: จุดที่ ${M.clicks.length} (${h.kind || 'อิสระ'}) X ${(+h.mx).toFixed(3)} Y ${(+h.my).toFixed(3)}${h.mz != null ? ' Z ' + (+h.mz).toFixed(3) : ''}${h.dim ? ' • ' + h.dim : ''}`);
+  if (M.clicks.length < 2) { overlay(i, h); return; }
+  const [a, b] = M.clicks.slice(-2);
+  if (M.mode === 'drawframe') { M.clicks = [b]; if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) call('column', { x0: a.x, y0: a.y }); else call('beam', { x0: a.x, y0: a.y, x1: b.x, y1: b.y }); return; }
+  M.clicks = [];
+  if (M.mode === 'drawrect') return call('floor', { x0: a.x, y0: a.y, x1: b.x, y1: b.y });
+  if (M.mode === 'drawwall') return msg('Wall: ใช้ Quick Wall');
+  if (M.mode === 'drawtruss') {
+    if (Math.hypot(b.mx - a.mx, b.my - a.my) < 0.05) return msg('Truss: จุดเริ่ม–จุดปลายต้องห่างกันในแนวราบ (ช่วง S)');
+    return trussWizard({ x: a.mx, y: a.my }, { x: b.mx, y: b.my }, a.mz);
+  }
+}
+function tool() { drawBox(); $$('#mFly [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === M.mode)); const c = $('#mTool .cur'); if (c) c.textContent = M.mode === 'select' ? '' : '● ' + M.mode; }
 function steps() {
   if (!STEPS) return;
   $('#mTool').innerHTML = STEPS.map((t, i) => `<button class="stp ${i === openStep ? 'open' : ''}" data-s="${i}" title="${esc(t.thai)}"><b>${esc(t.icon)}</b>${esc(t.title)}</button>`).join('') + '<span class="cur"></span>';
@@ -1006,20 +1468,26 @@ function quickTemplates() {
       M.e2k = ''; M.sel = []; M.undo = []; M.deformed = M.ratios = M.locked = false; M.story = ''; call('', { template: M.tpl }); }, 'min(980px,96vw)');
   $('#qGal').onclick = e => { const t = e.target.closest('[data-k]'); if (!t) return; $$('#qGal>div').forEach(x => x.classList.toggle('on', x === t)); M.tpl.kind = t.dataset.k; };
 }
-async function trussWizard(a, b) {
+async function trussWizard(a, b, z0) {   // v1.16.0 z0 = ระดับคอร์ดล่าง (วาดใน Elevation / 3-D)
   const L = Math.hypot(b.x - a.x, b.y - a.y), lib = M.lib || await api('trussLibrary', {});
   const alongX = Math.abs(b.x - a.x) > Math.abs(b.y - a.y), perp = alongX ? gy() : gx(); let sp = 5; if (perp.length > 1) sp = Math.min(...perp.slice(1).map((v, k) => v - perp[k]));
-  const T = M.truss = { key: 'howe', S: +L.toFixed(3), H: +Math.max(1, L / 5).toFixed(2), N: Math.max(4, Math.round(L / 1.5 / 2) * 2), heelL: 0, heelR: 0, ovL: 0, ovR: 0, belly: 0, hd: 0, web: '', diag: '', cant: false, secT: '2L 75x75x6', secB: '2L 75x75x6', secV: '2L 50x50x5', secD: '2L 50x50x5', spacing: +sp.toFixed(3), dl: 20, ll: 50, wu: 0 };
+  const T = M.truss = { key: 'howe', S: +L.toFixed(3), H: +Math.max(1, L / 5).toFixed(2), N: Math.max(4, Math.round(L / 1.5 / 2) * 2), heelL: 0, heelR: 0, ovL: 0, ovR: 0, belly: 0, hd: 0, web: '', diag: '', cant: false, secT: '2L 75x75x6', secB: '2L 75x75x6', secV: '2L 50x50x5', secD: '2L 50x50x5', spacing: +sp.toFixed(3), dl: 20, ll: 50, wu: 0, panels: '', pmax: 1.5, lockS: true };
   const F = [['S', 'ช่วงกว้าง S (m)'], ['H', 'ความสูงสัน H (m)'], ['N', 'จำนวนช่อง (คู่)'], ['heelL', 'สูงปลายซ้าย heel L (m)'], ['heelR', 'สูงปลายขวา heel R (m)'], ['ovL', 'ยื่นชายคาซ้าย (m)'], ['ovR', 'ยื่นชายคาขวา (m)'], ['belly', 'ยกท้องกลางช่วง (m)'], ['hd', 'ความลึกปลาย hd (m) — 0 = อัตโนมัติ'], ['secT', 'หน้าตัด บน (Upper) TC'], ['secB', 'หน้าตัด ล่าง (Lower) BC'], ['secV', 'หน้าตัด ตั้ง (Vertical) VT'], ['secD', 'หน้าตัด ทแยง (Diagonal) DG'], ['spacing', 'ระยะห่าง Truss (m)'], ['dl', 'SDL หลังคา (kg/m²)'], ['ll', 'LIVE หลังคา (kg/m²)'], ['wu', 'WUP ลมดูดขึ้น (kg/m²)']];
   dlg(`<div class="r"><b>ชนิดโครงสร้าง</b><select><option>▲ Roof Truss (โครงหลังคา)</option></select></div><div id="twPrev" style="border:1px solid #ccc;height:260px"></div>
     <div style="font-weight:700;color:#1e62d0;margin:6px 0">เลือกรูปแบบโครงหลังคาที่ต้องการ (คลิกรูป)</div><div class="mGal" id="twGal">${lib.map(l => `<div data-k="${l.k}" class="${l.k === T.key ? 'on' : ''}" title="${esc(l.thai)}">${l.svg}<br>${esc(l.name)}</div>`).join('')}</div>
-    ${F.map(f => `<div class="r"><span>${f[1]}</span><input data-f="${f[0]}" value="${esc(T[f[0]])}"></div>`).join('')}
+    <fieldset style="border-color:#c0392b"><legend style="color:#c0392b">ช่วง S และระยะลูกตั้ง (v1.16.0)</legend>
+      <div class="r"><span>ช่วง S (m) – ระยะที่คลิก ${(Math.hypot(b.x - a.x, b.y - a.y)).toFixed(3)} m${z0 != null ? ` • คอร์ดล่าง Z = ${(+z0).toFixed(3)} m` : ''}</span><span style="display:flex;gap:6px;align-items:center"><input data-f="S" value="${T.S}" style="width:110px"> <label><input type="checkbox" id="twLock" checked style="width:auto;min-height:0"> 🔒 ล็อกความยาว S</label></span></div>
+      <div class="r"><span>ระยะลูกตั้ง Auto: แต่ละช่อง ≤ (m) <small class="mut">0 = ใช้จำนวนช่อง N</small></span><input data-f="pmax" value="${T.pmax}"></div>
+      <div class="r"><span>ระยะลูกตั้งกำหนดเอง (m) <small class="mut">เช่น 1.2,*,*,*,1.2 หรือ 4x1.5,2x2 – "*" = แบ่งระยะที่เหลือ, ว่าง = Auto</small></span><input data-f="panels" value="" placeholder="Auto"></div>
+      <div id="twPan" class="mut" style="font-size:12px"></div></fieldset>
+    ${F.filter(f => f[0] !== 'S').map(f => `<div class="r"><span>${f[1]}</span><input data-f="${f[0]}" value="${esc(T[f[0]])}"></div>`).join('')}
     <div class="r"><span>ลายเว็บ (Web)</span><select data-f="web"><option value="">(ตามรูปแบบ)</option><option value="pv">ตั้ง + ทแยง (Pratt/Howe)</option><option value="warren">Warren — ซิกแซก</option><option value="mwarren">Modified Warren — ซิกแซก + ตั้ง</option><option value="fan">Fan / Fink — ทแยงคู่ + ตั้ง</option></select></div>
     <div class="r"><span>รูปแบบทแยง</span><select data-f="diag"><option value="">(ตามรูปแบบ)</option><option value="pratt">⟋ ⟍ Pratt — ชี้เข้าหากลาง</option><option value="howe">⟍ ⟋ Howe — ชี้ออกจากกลาง</option><option value="right">⟋ ⟋ เอียงขวาทางเดียว</option><option value="left">⟍ ⟍ เอียงซ้ายทางเดียว</option></select></div>
     <label><input type="checkbox" id="twAll" checked> สร้างทุกเส้นกริดที่ขนานกัน</label> &nbsp; <label><input type="checkbox" id="twPur" checked> เพิ่มแป (Purlin) เชื่อมคอร์ดบน</label>`,
-    () => { read(); call('truss', { truss: T, x0: a.x, y0: a.y, x1: b.x, y1: b.y, allParallel: $('#twAll').checked, purlins: $('#twPur').checked }); M.mode = 'select'; tool(); if (M.views.every(v => v === 'plan')) M.views[1] = '3d'; }, 'min(920px,96vw)');
-  const read = () => $$('#mDlgBox [data-f]').forEach(el => { const k = el.dataset.f; T[k] = /^sec|web|diag/.test(k) ? el.value : parseFloat(el.value) || 0; });
-  const prev = async () => { read(); try { $('#twPrev').innerHTML = (await api('trussPreview', { truss: T })).svg; } catch (e) {} };
+    () => { read(); const L0 = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = (T.S || L0) / L0; call('truss', { truss: T, x0: a.x, y0: a.y, x1: a.x + (b.x - a.x) * k, y1: a.y + (b.y - a.y) * k, z0: z0 != null ? z0 : undefined, allParallel: $('#twAll').checked, purlins: $('#twPur').checked }); M.mode = 'select'; tool(); if (M.views.every(v => v === 'plan')) M.views[1] = '3d'; }, 'min(920px,96vw)');
+  const read = () => { $$('#mDlgBox [data-f]').forEach(el => { const k = el.dataset.f; T[k] = /^sec|web|diag|panels/.test(k) ? el.value : parseFloat(el.value) || 0; }); T.lockS = $('#twLock').checked; };
+  const prev = async () => { read(); try { const r = await api('trussPreview', { truss: T }); $('#twPrev').innerHTML = r.svg; $('#twPan').innerHTML = `ระยะลูกตั้งที่ใช้: <b>${esc(r.panels)}</b> m • S = <b>${(+r.S).toFixed(3)}</b> m ${esc(r.note || '')}`; if (!T.lockS && Math.abs(r.S - T.S) > 1e-6) { T.S = +(+r.S).toFixed(4); $('#mDlgBox [data-f=S]').value = T.S; } } catch (e) {} };
+  $('#twLock').onchange = prev;
   $('#twGal').onclick = e => { const t = e.target.closest('[data-k]'); if (!t) return; $$('#twGal>div').forEach(x => x.classList.toggle('on', x === t)); T.key = t.dataset.k; $('#mDlgBox [data-f=web]').value = ''; $('#mDlgBox [data-f=diag]').value = ''; prev(); };
   $$('#mDlgBox [data-f]').forEach(el => el.oninput = prev);
   prev();
@@ -1086,8 +1554,9 @@ function exec(c, t = '') {
     case 'zoomin': M.zoom *= 1.25; return call('', {}, false);
     case 'zoomout': M.zoom /= 1.25; return call('', {}, false);
     case 'zoomfull': case 'refresh': M.zoom = 1; M.yaw = -60; M.pitch = 32; return call('', {}, false);
+    case 'snap': case 'snaponly': return snapDialog();   // v1.16.0 Draw ▸ Snap Options (ETABS)
     case 'select': case 'drawframe': case 'quickbeam': case 'quickcol': case 'quicksecondary': case 'drawrect': case 'quickfloor': case 'drawtruss':
-      M.mode = c; M.clicks = []; tool(); if (c !== 'select') { M.views[M.act] = 'plan'; paint(); }
+      M.mode = c; M.clicks = []; tool(); if (c !== 'select' && c !== 'drawtruss') { M.views[M.act] = 'plan'; paint(); }
       return msg({ select: 'Select: คลิก / ลากกรอบ', drawframe: 'คลิก 2 จุด (จุดเดิมซ้ำ = เสา) · Esc = จบ', quickbeam: 'คลิกใกล้เส้นกริด หรือลากกรอบ', quickcol: 'คลิกจุดตัดกริด หรือลากกรอบ', quicksecondary: 'คลิกใน bay', drawrect: 'คลิก 2 มุม', quickfloor: 'คลิกใน bay หรือลากกรอบ', drawtruss: 'Draw Roof Truss: คลิกจุดเริ่มช่วง → จุดปลายช่วง → Truss Wizard' }[c]);
     case 'selall': $$('#mP1 [data-tag], #mP2 [data-tag]').forEach(el => { if (!M.sel.includes(el.dataset.tag)) M.sel.push(el.dataset.tag); }); paint(); explorer(); return msg(`Selected ${M.sel.length}`);
     case 'clearsel': M.sel = []; paint(); explorer(); return;
@@ -1109,6 +1578,6 @@ function exec(c, t = '') {
   }
   msg(`"${t || c}" – คำสั่งนี้ของ ETABS ยังไม่มีในเว็บ (แสดงไว้ครบตามเมนู) – ใช้ปลั๊กอิน AutoCAD (SDMODEL) สำหรับคำสั่งเต็ม`);
 }
-window.sdModelExec = (c) => { if (!shown) { bindModel(); shown = true; } exec(c); };   // v1.15.0 SDB menu → Model window commands
+window.sdModel = M; window.sdModelExec = (c) => { if (!shown) { bindModel(); shown = true; } exec(c); };   // v1.15.0 SDB menu → Model window commands
 let shown = false; new MutationObserver(() => { const on = $('#vModel').classList.contains('on'); if (on && !shown) { bindModel(); if (M.r) call('', {}, false); } shown = on; }).observe($('#vModel'), { attributes: true, attributeFilter: ['class'] });
 }

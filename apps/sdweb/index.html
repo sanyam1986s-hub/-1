@@ -257,6 +257,33 @@ table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px
 #mTbl table{font-size:12px}#mTbl td,#mTbl th{border:1px solid #ddd;padding:2px 6px}
 @media(max-width:1000px){#mWork{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}#mExp{display:none}}
 </style>
+<!-- v1.17.0 โหมดวาดแบบอิสระ – ชิ้นส่วนคอนกรีต (= หน้าต่าง SDFREE ของปลั๊กอิน) -->
+<style>
+#vFree{grid-template-columns:200px minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);gap:4px;padding:4px;box-sizing:border-box}
+#fdTools{overflow:auto;font-size:12.5px}#fdTools h4{margin:8px 2px 3px;font-size:12.5px}
+#fdTools button{display:block;width:100%;text-align:left;margin:1px 0;padding:4px 6px;background:#f4f6f8;color:#111;border:1px solid #c8ced6}
+#fdTools button.on{background:#9fd0f5;font-weight:bold}
+#fdTools p{color:#667;font-size:11.5px;line-height:1.45;margin:8px 2px}
+#fdCv{position:relative;border:1px solid #c8ced6;background:#20252b;overflow:hidden;min-height:0;cursor:crosshair}
+#fdCv svg{width:100%;height:100%;display:block;background:transparent!important}
+#fdXY{position:absolute;left:6px;bottom:4px;color:#cde;font:11px monospace;pointer-events:none}
+#fdSide{display:grid;grid-template-rows:auto auto minmax(80px,1fr) auto minmax(0,2fr);gap:4px;min-height:0}
+#fdList{overflow:auto;border:1px solid #c8ced6;background:#fff;font-size:12.5px}
+#fdList div{padding:2px 6px;cursor:pointer}#fdList div.on{background:#9fd0f5}
+#fdItem{overflow:auto}#fdBars{font-size:11.5px;color:#556}
+#fdBtns{display:flex;flex-wrap:wrap;gap:3px}#fdBtns button{padding:3px 7px}
+</style>
+<section id="vFree" class="view">
+  <div id="fdTools"></div>
+  <div id="fdCv"><div id="fdXY"></div></div>
+  <div id="fdSide">
+    <div id="fdSheet" class="form"></div>
+    <div id="fdBtns"><button data-f="dxf" class="pri" title="ส่งออก DXF ของแผ่นวาดอิสระ → เปิดใน AutoCAD">⬇ DXF</button><button data-f="fit">⤢ Fit</button><button data-f="copy">⧉ คัดลอก</button><button data-f="del">✕ ลบ</button><button data-f="up">▲</button><button data-f="down">▼</button><button data-f="sample">ตัวอย่าง</button><button data-f="clear">ล้างแผ่น</button></div>
+    <div id="fdList"></div>
+    <div id="fdBars"></div>
+    <div id="fdItem" class="form"></div>
+  </div>
+</section>
 <section id="vModel" class="view">
   <div id="mMenu"></div>
   <div id="mTool"></div><div id="mFlyHost" style="position:relative;height:0"><div id="mFly"></div></div>

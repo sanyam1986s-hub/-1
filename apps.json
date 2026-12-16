@@ -338,13 +338,14 @@
         "ฐานราก เสา คาน พื้น",
         "โครงถัก"
       ],
-      "desc": "StructDetailing ฉบับเว็บ: หน้าต่าง SDB แบบเดียวกับปลั๊กอิน AutoCAD วางฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น และโครงถักบนแปลน นำเข้า ETABS .e2k ออกแบบและทำตารางเหล็กเสริม ใช้ engine C# ตัวเดียวกับปลั๊กอิน (WebAssembly ทำงานในเครื่อง)",
-      "knownVersion": "1.15.1",
+      "desc": "StructDetailing ฉบับเว็บ: หน้าต่าง SDB แบบเดียวกับปลั๊กอิน AutoCAD วางฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น และโครงถักบนแปลน นำเข้า ETABS .e2k ออกแบบและทำตารางเหล็กเสริม รุ่นนี้เพิ่มโหมด Workflow (สถาปัตย์ → ตรวจผนัง → โครงสร้าง → ชุดแบบ) โหมดวาดแบบอิสระ และแผง Bobo AI อ่าน DXF/แปลน ใช้ engine C# ตัวเดียวกับปลั๊กอิน (WebAssembly ทำงานในเครื่อง)",
+      "knownVersion": "1.23.1",
       "tips": [
         "เปิดครั้งแรกตอนต่อเน็ต รอโหลด engine สักครู่ (ประมาณ 7 MB) ครั้งต่อไปจะเร็วขึ้นและใช้ออฟไลน์ได้",
         "เมนู Import เลือก Sample Model หรือ Warehouse Model เพื่อลองก่อน หรือนำเข้า ETABS .e2k ของงานจริง",
         "เลือกแท็บชนิดชิ้นส่วน (ฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น โครงถัก) แล้ววางหรือแก้บนแปลน",
-        "งานบันทึกไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ ใช้ Save As เพื่อเก็บเป็นไฟล์"
+        "งานบันทึกไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ ใช้ Save As เพื่อเก็บเป็นไฟล์",
+        "แผง Bobo AI ใช้ได้เลยโดยไม่ต้องมีคีย์ ถ้าอยากให้ Claude ช่วยอ่านแบบ ให้ใส่คีย์ API ของตัวเองในแผงนั้น คีย์เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น"
       ],
       "goodFor": "ทำแปลนและตารางเหล็กเสริมฐานราก เสา คาน พื้น จากโมเดล ETABS โดยไม่ต้องเปิด AutoCAD",
       "version": {
@@ -357,26 +358,26 @@
         "mode": "hub",
         "files": [
           "app.js",
-          "_framework/StructDetailing.Core.2sthevyq9k.wasm",
-          "_framework/StructDetailing.Web.comgup0lsb.wasm",
-          "_framework/System.Collections.Concurrent.qapg7sxi1h.wasm",
-          "_framework/System.Collections.t45bpbl6fd.wasm",
-          "_framework/System.Console.sfeu9rvm1z.wasm",
-          "_framework/System.IO.Pipelines.mpr9yuumcl.wasm",
-          "_framework/System.Linq.7gjvpibheg.wasm",
-          "_framework/System.Memory.cotgkm665b.wasm",
-          "_framework/System.Private.CoreLib.a88ooo1mzg.wasm",
-          "_framework/System.Private.Uri.qbv1q1117j.wasm",
-          "_framework/System.Runtime.InteropServices.JavaScript.syuxyz5v6a.wasm",
-          "_framework/System.Runtime.z3o0qif1ck.wasm",
-          "_framework/System.Security.Cryptography.q4nyekbx9n.wasm",
-          "_framework/System.Text.Encodings.Web.kd8pjw8jwj.wasm",
-          "_framework/System.Text.Json.wdt13xu5qm.wasm",
-          "_framework/System.Text.RegularExpressions.c7z16wx4ki.wasm",
+          "_framework/StructDetailing.Core.ir3no2k25y.wasm",
+          "_framework/StructDetailing.Web.ny02gazgww.wasm",
+          "_framework/System.Collections.Concurrent.dsu8flvlpn.wasm",
+          "_framework/System.Collections.xn81974lw3.wasm",
+          "_framework/System.Console.2ctw5wjw0l.wasm",
+          "_framework/System.IO.Pipelines.vuwndiig77.wasm",
+          "_framework/System.Linq.cv8v8q0c9o.wasm",
+          "_framework/System.Memory.qqp7w9yadl.wasm",
+          "_framework/System.Private.CoreLib.vbydycqr8s.wasm",
+          "_framework/System.Private.Uri.8udx5omnve.wasm",
+          "_framework/System.Runtime.InteropServices.JavaScript.0saddjyxyb.wasm",
+          "_framework/System.Runtime.ljjt55ln7j.wasm",
+          "_framework/System.Security.Cryptography.v4sklm9inp.wasm",
+          "_framework/System.Text.Encodings.Web.y435nfoe4w.wasm",
+          "_framework/System.Text.Json.jeg276wt0v.wasm",
+          "_framework/System.Text.RegularExpressions.egmk0nblgk.wasm",
           "_framework/dotnet.js",
-          "_framework/dotnet.native.3bptkeu1pi.wasm",
-          "_framework/dotnet.native.6ilbvndvcf.js",
-          "_framework/dotnet.runtime.v2rwe8u38b.js"
+          "_framework/dotnet.native.bbiwzaak48.js",
+          "_framework/dotnet.native.brtyf2p7t5.wasm",
+          "_framework/dotnet.runtime.l54crp4aof.js"
         ]
       }
     },
