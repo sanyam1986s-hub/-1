@@ -62,7 +62,7 @@
         "url": "../anchor-app/manifest.webmanifest",
         "field": "version"
       },
-      "knownVersion": "2.13.6"
+      "knownVersion": "2.14.8"
     },
     {
       "id": "sa2d",
@@ -183,7 +183,11 @@
         "STAAD / ETABS"
       ],
       "desc": "ออกแบบชิ้นส่วน คสล. ทั้งหมด (เสา คาน ฐานราก พื้น) จากโมเดล STAAD.Pro / ETABS แบบเดียวกับ RCDC",
-      "knownVersion": "1.6"
+      "knownVersion": "1.6",
+      "driveLatest": {
+        "file": "RCDC_WebApp_v1.6.html",
+        "date": "2026-12-05T13:03:00+07:00"
+      }
     },
     {
       "id": "office",
@@ -201,7 +205,11 @@
         "LINE Bot"
       ],
       "desc": "ผู้ช่วยงานสำนักงานของ Bobo แบบไฟล์เดียวใช้งานออฟไลน์",
-      "knownVersion": "1.54.0"
+      "knownVersion": "1.54.0",
+      "driveLatest": {
+        "file": "Bobo_Office_Offline_v1.54.0.html",
+        "date": "2026-11-25T18:31:00+07:00"
+      }
     },
     {
       "id": "warehouse",
@@ -219,11 +227,15 @@
         "3D Preview"
       ],
       "desc": "ดูตัวอย่างโครงสร้างโกดัง/โรงงานแบบ 3D",
-      "knownVersion": "1.6.1"
+      "knownVersion": "1.6.1",
+      "driveLatest": {
+        "file": "Warehouse_Preview_v1.6.1.html",
+        "date": "2026-12-04T23:12:00+07:00"
+      }
     },
     {
       "id": "detailing",
-      "name": "StructDetailing Preview",
+      "name": "StructDetailing",
       "short": "StructDetailing",
       "category": "soon",
       "status": "drive",
@@ -236,8 +248,12 @@
         "AutoCAD",
         "Detailing"
       ],
-      "desc": "ตัวอย่างหน้าจองานเขียนแบบรายละเอียดโครงสร้าง (คู่กับปลั๊กอิน AutoCAD)",
-      "knownVersion": "1.0.0"
+      "desc": "งานเขียนแบบรายละเอียดโครงสร้าง ปลั๊กอิน AutoCAD (เวอร์ชันโปรแกรมตามบันทึกใน Drive; หน้าจอตัวอย่างบนเว็บยังเป็น v1.0.0)",
+      "knownVersion": "1.23.0",
+      "driveLatest": {
+        "file": "StructDetailing_v1.23.0_src.zip",
+        "date": "2026-12-16T18:50:00+07:00"
+      }
     },
     {
       "id": "bolt",
@@ -255,7 +271,11 @@
         "J3"
       ],
       "desc": "ตรวจสอบจุดต่อสลักเกลียวตาม AISC 360-22",
-      "knownVersion": "1.5.0"
+      "knownVersion": "1.5.0",
+      "driveLatest": {
+        "file": "AISC_Bolt_Preview_v1.5.0.html",
+        "date": "2026-12-04T22:41:00+07:00"
+      }
     },
     {
       "id": "steel",
@@ -289,7 +309,11 @@
         "เอกสารขออนุญาต",
         "กรอกแบบฟอร์ม"
       ],
-      "desc": "กรอกแบบฟอร์ม น.๒ และ น.๔ แบบโต้ตอบ พร้อมรายชื่อผู้ออกแบบ/เจ้าของงาน"
+      "desc": "กรอกแบบฟอร์ม น.๒ และ น.๔ แบบโต้ตอบ พร้อมรายชื่อผู้ออกแบบ/เจ้าของงาน",
+      "driveLatest": {
+        "file": "แบบ น.๒ และ น.๔ (คลังใบงาน-ก๊อปปี้-อัปเดต).html",
+        "date": "2026-12-10T22:49:00+07:00"
+      }
     }
   ]
 }

@@ -100,6 +100,8 @@ t('smooth scroll with header offset', /scroll-behavior:\s*smooth/.test(css) && /
 t('reduced-motion fallback', /prefers-reduced-motion:\s*reduce[\s\S]*scroll-behavior:\s*auto/.test(css) && fx.includes('prefers-reduced-motion'));
 t('scroll-driven progress uses @supports', /@supports\s*\(animation-timeline:\s*scroll\(/.test(css));
 t('count-up clamps progress (no negative numbers)', /Math\.max\(0,\s*Math\.min\(1/.test(fx));
+t('drive cards carry driveLatest {file,date}', cat.apps.filter(a => a.status === 'drive').every(a => a.driveLatest && a.driveLatest.file && !isNaN(new Date(a.driveLatest.date))));
+t('hub renders Drive-latest line for cards not on the web', /ไฟล์ล่าสุดใน Drive/.test(hubjs) && /driveLatest/.test(hubjs));
 t('header re-measured on resize/transition (chip bar hugs header)', /ResizeObserver\(measure\)/.test(fx) && /transitionend', measure/.test(fx));
 t('fx exposes afterRender', fx.includes('BoboFx') && hubjs.includes("bobo:rendered"));
 for (const k of ['usage', 'rating', 'notes']) t('state default ' + k, new RegExp(k + ':\\s*\\{\\}').test(hubjs));

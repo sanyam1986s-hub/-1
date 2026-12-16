@@ -48,6 +48,12 @@ Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the h
 - 📊 สถิติ exports `{kind:'usage-ratings-notes', usage, rating, notes}`; import merges. No network calls.
 - Shared (all users) counts/ratings/comments need a backend (Cloudflare Worker + KV/D1, or Supabase/Firebase) → data becomes hosted, may cost money, needs moderation/spam limits. Sanya's choice; never set up without a yes.
 
+## Checking versions against Google Drive (v1.1.3)
+- Drive search: `mimeType = 'text/html'` ordered by modifiedTime desc lists every saved program build; also search titles for `_src.zip`, `SKILL_` per program.
+- Live apps: the hub reads the version from the app itself; only `knownVersion` (test reference) needs bumping, and the local clone in /home/claude/src must be pulled first.
+- Drive-only apps: set `knownVersion` and `driveLatest {file, date(+07:00)}` in apps.json; cards then show "ไฟล์ล่าสุดใน Drive <date>".
+- StructDetailing's program version (AutoCAD plugin, `_src.zip`) runs ahead of its web preview page (v1.0.0) and web build zip (v1.15.1).
+
 ## Release workflow (every fix)
 1. Targeted edits only. Never edit other app repos from here (anchor-app belongs to its own task; link only).
 2. `bash tools/bump.sh X.Y.Z`, then add notes to CHANGELOG.md, version.json changes, help.html #changelog.

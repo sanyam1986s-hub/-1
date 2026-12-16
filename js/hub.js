@@ -6,7 +6,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const HUB_VERSION = '1.1.2';
+  const HUB_VERSION = '1.1.3';
   const V = window.BoboVersion;
   const $ = s => document.querySelector(s);
   const KEY = 'bobo.hub.state';
@@ -137,7 +137,10 @@
     if (live(a) && isNew(a)) badges.push('<span class="new">✨ อัปเดตใหม่</span>');
     if (live(a)) badges.push(S.offline[a.id] ? '<span class="off-ok">● ใช้ออฟไลน์ได้</span>' : '<span class="dim">○ ต้องต่อเน็ต</span>');
     if (!live(a)) badges.push('<span class="dim">' + (a.status === 'repo' ? 'มีโค้ดใน GitHub · ยังไม่เปิดเว็บ' : 'ไฟล์อยู่ใน Google Drive · ยังไม่ขึ้นเว็บ') + '</span>');
-    const when = d.modified ? '<div class="dim" style="margin-top:4px">อัปเดตล่าสุด ' + esc(V.thaiDate(d.modified)) + '</div>' : '';
+    // v1.1.3: cards not on the web yet show the newest file recorded in Google Drive (apps.json driveLatest)
+    const dl = !live(a) && a.driveLatest;
+    const when = d.modified ? '<div class="dim" style="margin-top:4px">อัปเดตล่าสุด ' + esc(V.thaiDate(d.modified)) + '</div>'
+      : dl ? '<div class="dim drive-latest" style="margin-top:4px" title="' + esc(dl.file) + '">ไฟล์ล่าสุดใน Drive ' + esc(V.thaiDate(new Date(dl.date))) + '</div>' : '';
     const u = useOf(a.id), nn = (S.notes[a.id] || []).length;
     const useLine = live(a) ? '<div class="usebar">' + stars(a.id) +
       '<span class="uses" title="จำนวนครั้งที่เปิดบนเครื่องนี้">' + (u.n ? '▶ เปิดแล้ว ' + u.n + ' ครั้ง · ' + esc(timeAgo(u.last)) : '▶ ยังไม่เคยเปิดบนเครื่องนี้') + '</span></div>' : '';

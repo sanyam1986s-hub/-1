@@ -74,6 +74,7 @@ setTimeout(() => {
     w.dispatchEvent(new w.Event('scroll'));
     setTimeout(() => {
       t('header compacts on scroll', $('.top').classList.contains('scrolled'));
+      t('drive card shows latest Drive file date', /ไฟล์ล่าสุดใน Drive/.test((d.querySelector('[data-id="rcdc"]') || d.body).textContent));
       t('back-to-top shows', $('#toTop').classList.contains('show'));
       d.documentElement.style.setProperty('--hh', '999px');
       $('.top').dispatchEvent(new w.Event('transitionend'));
