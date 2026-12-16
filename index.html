@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="app-version" content="1.0.0">
+<title>Bobo Engineering Suite v1.0.0 — ศูนย์รวมโปรแกรมวิศวกรรมโครงสร้าง</title>
+<meta name="description" content="ศูนย์รวมเว็บแอปวิศวกรรมโครงสร้างของ Bobo คลิกไอคอนแล้วใช้งานได้ทันที ใช้ได้ทั้งออนไลน์และออฟไลน์ อัปเดตเวอร์ชันอัตโนมัติ">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bobo Suite">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/hub.css?v=1.0.0">
+<script>/* apply saved theme before paint */try{var t=localStorage.getItem('bobo.hub.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="./" aria-label="Bobo Engineering Suite หน้าแรก">
+      <img src="icons/logo.svg" alt="" width="42" height="42">
+      <span><b>Bobo Engineering Suite</b><small>ศูนย์รวมโปรแกรมวิศวกรรมโครงสร้าง</small></span>
+    </a>
+    <span class="sp"></span>
+    <span class="pill" id="net" title="สถานะการเชื่อมต่อ"><span class="dot"></span><span class="txt">ออนไลน์</span></span>
+    <button class="ibtn" id="btnCheck" title="ตรวจหาเวอร์ชันใหม่ของทุกโปรแกรม"><span id="icCheck">⟳</span><span class="lbl">ตรวจอัปเดต</span></button>
+    <button class="ibtn" id="btnLog" title="ประวัติการอัปเดต" aria-haspopup="true">🔔<span class="badge" id="logBadge" hidden>0</span></button>
+    <button class="ibtn" id="btnTheme" title="สลับโหมดสว่าง/มืด">🌓</button>
+    <a class="ibtn" id="btnHelp" href="help.html" title="คู่มือการใช้งาน">❔<span class="lbl">คู่มือ</span></a>
+    <button class="ibtn primary" id="btnInstall" hidden title="ติดตั้งลงเครื่อง ใช้แบบแอปได้แม้ไม่มีเน็ต">⬇<span class="lbl">ติดตั้ง</span></button>
+  </div>
+</header>
+
+<div class="drawer" id="drawer" role="dialog" aria-label="ประวัติการอัปเดต">
+  <h4>🔔 อัปเดตล่าสุดของโปรแกรม</h4>
+  <ul class="log" id="logList"></ul>
+</div>
+
+<main>
+  <section class="hero" aria-label="ยินดีต้อนรับ">
+    <div class="hero-grid">
+      <div>
+        <h1 id="greet">สวัสดีครับ วันนี้จะใช้โปรแกรมไหนดี?</h1>
+        <p>รวมทุกเว็บแอปวิศวกรรมโครงสร้างของ Bobo ไว้ในที่เดียว คลิกไอคอนแล้วใช้งานได้ทันที ใช้ได้ทั้งออนไลน์และออฟไลน์ และแจ้งเตือนเองเมื่อโปรแกรมไหนมีเวอร์ชันใหม่</p>
+      </div>
+      <img class="mascot" src="icons/mascot.svg" alt="Bobo">
+    </div>
+    <div class="stats" id="stats"></div>
+    <label class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="sr">ค้นหาโปรแกรม</span>
+      <input id="q" type="search" placeholder="ค้นหา เช่น anchor, BOQ, ACI 318, 3D…" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+  </section>
+
+  <nav class="chips" id="chips" aria-label="หมวดโปรแกรม"></nav>
+  <section class="sec" id="recentSec" hidden>
+    <div class="sec-h"><h2>🕘 ใช้ล่าสุด</h2></div>
+    <div class="recent" id="recent"></div>
+  </section>
+  <div id="sections"></div>
+</main>
+
+<footer>
+  <span>Bobo Engineering Suite <b id="hubVer">v1.0.0</b> · <span id="lastCheck">ยังไม่ได้ตรวจอัปเดต</span></span>
+  <span><a href="help.html">📘 คู่มือการใช้งาน</a> · <a href="help.html#changelog">ประวัติเวอร์ชัน</a> · ใช้เพื่องานวิศวกรรม ผลคำนวณต้องตรวจทานโดยวิศวกรผู้รับผิดชอบ</span>
+</footer>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/version-core.js?v=1.0.0"></script>
+<script src="js/hub.js?v=1.0.0"></script>
+</body>
+</html>

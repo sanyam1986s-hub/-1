@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "updated": "2026-12-16",
+  "categories": [
+    { "id": "analysis", "name": "วิเคราะห์โครงสร้าง & โมเดล 3D", "icon": "📐", "desc": "วิเคราะห์โครงข้อแข็ง 2D และสร้างโมเดล 3D จากแบบด้วย AI" },
+    { "id": "design",   "name": "ออกแบบเหล็ก & จุดยึด",          "icon": "🔩", "desc": "Anchor to Concrete, Support เหล็ก และจุดต่อ ตามมาตรฐาน ACI / AISC" },
+    { "id": "boq",      "name": "ถอดแบบ & BOQ",                    "icon": "📊", "desc": "อ่านแบบ ถอดปริมาณวัสดุ และทำ BOQ อัตโนมัติ" },
+    { "id": "soon",     "name": "กำลังพัฒนา / ยังไม่ขึ้นเว็บ",     "icon": "🛠️", "desc": "โปรแกรมที่มีไฟล์อยู่ใน Google Drive แต่ยังไม่ได้นำขึ้นเว็บ" }
+  ],
+  "apps": [
+    {
+      "id": "anchor",
+      "name": "Anchor & Support Design",
+      "short": "Anchor Design",
+      "category": "design",
+      "status": "live",
+      "url": "../anchor-app/",
+      "folder": "anchor-app",
+      "icon": "icons/apps/anchor.svg",
+      "accent": ["#2563eb", "#ec4899"],
+      "standards": ["ACI 318-25 บทที่ 17", "AISC 360-22", "วสท."],
+      "desc": "ออกแบบ/ตรวจสอบ Anchor ยึดคอนกรีต และ Support เหล็กพร้อมจุดต่อ มีแบบมาตรฐาน S-01…S-14 รายการคำนวณละเอียดทีละสมการ ภาพ 2D/3D และส่งออกรายงาน",
+      "tips": [
+        "เลือกชนิด Support จากแกลเลอรี (เช่น ท่อดับเพลิงยึดใต้คานปูน) แล้วกรอกน้ำหนักท่อ/อุปกรณ์",
+        "ใส่ขนาด Anchor, ระยะฝัง hef และระยะขอบ แล้วกด คำนวณ จะได้ผล PASS/FAIL ทุกโหมดการวิบัติ",
+        "ถ้า FAIL ให้ดูบรรทัดสีแดงในรายการคำนวณ แล้วปรับขนาด/ระยะ หรือกด ออกแบบอัตโนมัติ",
+        "กดปุ่ม Help ในโปรแกรมเพื่อดูคู่มือทีละขั้นพร้อมตัวอย่างจริง"
+      ],
+      "goodFor": "งานติดตั้งท่อ/ราง/อุปกรณ์ยึดคอนกรีต, ตรวจแบบ Support หน้างาน",
+      "offline": { "mode": "own-sw" },
+      "version": { "type": "manifest", "url": "../anchor-app/manifest.webmanifest", "field": "version" },
+      "knownVersion": "2.13.4"
+    },
+    {
+      "id": "sa2d",
+      "name": "SA2D วิเคราะห์โครงสร้าง 2D",
+      "short": "SA2D",
+      "category": "analysis",
+      "status": "live",
+      "url": "../BO2D/",
+      "folder": "BO2D",
+      "icon": "icons/apps/sa2d.svg",
+      "accent": ["#0ea5e9", "#a855f7"],
+      "standards": ["Matrix Stiffness", "สไตล์ Multiframe"],
+      "desc": "วิเคราะห์โครงข้อแข็ง/โครงถัก 2D หาแรงภายใน โมเมนต์ แรงเฉือน การโก่งตัว และแรงปฏิกิริยา พร้อมกราฟ BMD/SFD",
+      "tips": [
+        "วาดจุดต่อ (Node) และชิ้นส่วน (Member) หรือเลือกโครงสร้างตัวอย่างจากเมนู",
+        "กำหนดหน้าตัด วัสดุ จุดรองรับ และน้ำหนักบรรทุก แยกตาม Load Case",
+        "กด Run Analysis แล้วดูผลแรงภายในและการโก่งตัว เทียบค่ายอมให้ L/360",
+        "ตรวจผลรวมแรงปฏิกิริยาให้เท่ากับน้ำหนักรวมทุกครั้งก่อนนำไปออกแบบ"
+      ],
+      "goodFor": "คาน โครงข้อแข็ง โครงหลังคา งานตรวจสอบเร็วหน้างาน",
+      "offline": { "mode": "own-sw" },
+      "version": { "type": "fingerprint", "url": "../BO2D/index.html" }
+    },
+    {
+      "id": "ai3d",
+      "name": "AI Structure 3D Builder",
+      "short": "AI 3D Builder",
+      "category": "analysis",
+      "status": "live",
+      "url": "../ai-structure-3d-builder/",
+      "folder": "ai-structure-3d-builder",
+      "icon": "icons/apps/ai3d.svg",
+      "accent": ["#6366f1", "#f472b6"],
+      "standards": ["STAAD .std", "ETABS .e2k", "AutoCAD"],
+      "desc": "อ่านแบบจากรูป/PDF/DXF แล้วสร้างโมเดลโครงสร้าง 3D (เหล็ก + คสล.) กำหนดขนาดเบื้องต้น ตารางวัสดุ และส่งออกไป STAAD/ETABS",
+      "tips": [
+        "อัปโหลดแบบ (รูป, PDF หรือ DXF) ทีละแผ่นหรือทั้งชุด",
+        "ตรวจกริดและระดับชั้นที่อ่านได้ แก้ไขชนิดชิ้นส่วนจาก dropdown ถ้าอ่านผิด",
+        "ดูโมเดล 3D แล้วส่งออก .std หรือ .e2k ไปวิเคราะห์ต่อ",
+        "ฟีเจอร์ AI ทำงานเต็มที่เมื่อเปิดผ่าน Claude ถ้าเปิดเว็บธรรมดาจะใช้โหมดออฟไลน์"
+      ],
+      "goodFor": "ขึ้นโมเดลเร็วจากแบบสถาปัตย์/โครงสร้าง, งานประมาณการเบื้องต้น",
+      "offline": { "mode": "proxy" },
+      "version": { "type": "regex", "url": "../ai-structure-3d-builder/index.html", "pattern": "AI Structure 3D Builder v(\\d+(?:\\.\\d+)+)" },
+      "knownVersion": "5.9"
+    },
+    {
+      "id": "plan2boq",
+      "name": "Bobo Plan2BOQ",
+      "short": "Plan2BOQ",
+      "category": "boq",
+      "status": "live",
+      "url": "../plan2boq/",
+      "folder": "plan2boq",
+      "icon": "icons/apps/plan2boq.svg",
+      "accent": ["#06b6d4", "#ec4899"],
+      "standards": ["ถอดแบบ", "BOQ", "3D Model"],
+      "desc": "แบบ → โมเดล 3D → ถอดปริมาณ → BOQ ครบชุด รองรับรูป, PDF และ DWG ทำงานต่อเนื่องเป็น Pipeline เดียว",
+      "tips": [
+        "ลากไฟล์แบบมาวางในช่องอัปโหลด",
+        "ตั้งค่าพื้นฐาน เช่น ความสูงชั้น ขนาดชิ้นส่วนเริ่มต้น",
+        "กด ▶ Run Pipeline แล้วรอทุกขั้นเป็นสีเขียว",
+        "ตรวจปริมาณในตาราง แล้วส่งออก BOQ เป็นไฟล์"
+      ],
+      "goodFor": "ถอดปริมาณคอนกรีต เหล็กเสริม แบบหล่อ ทำ BOQ ประกวดราคา",
+      "offline": { "mode": "proxy" },
+      "version": { "type": "fingerprint", "url": "../plan2boq/index.html" }
+    },
+    { "id": "rcdc", "name": "Bobo RC Design Center (RCDC)", "short": "RCDC", "category": "soon", "status": "drive", "icon": "icons/apps/rcdc.svg", "accent": ["#3b82f6", "#f472b6"], "standards": ["ACI 318", "STAAD / ETABS"], "desc": "ออกแบบชิ้นส่วน คสล. ทั้งหมด (เสา คาน ฐานราก พื้น) จากโมเดล STAAD.Pro / ETABS แบบเดียวกับ RCDC", "knownVersion": "1.6" },
+    { "id": "office", "name": "Bobo Office (ออฟไลน์)", "short": "Bobo Office", "category": "soon", "status": "drive", "icon": "icons/apps/office.svg", "accent": ["#0ea5e9", "#f9a8d4"], "standards": ["งานเอกสาร", "LINE Bot"], "desc": "ผู้ช่วยงานสำนักงานของ Bobo แบบไฟล์เดียวใช้งานออฟไลน์", "knownVersion": "1.54.0" },
+    { "id": "warehouse", "name": "Warehouse Preview", "short": "Warehouse", "category": "soon", "status": "drive", "icon": "icons/apps/warehouse.svg", "accent": ["#2563eb", "#fb7185"], "standards": ["โกดัง/โรงงาน", "3D Preview"], "desc": "ดูตัวอย่างโครงสร้างโกดัง/โรงงานแบบ 3D", "knownVersion": "1.6.1" },
+    { "id": "detailing", "name": "StructDetailing Preview", "short": "StructDetailing", "category": "soon", "status": "drive", "icon": "icons/apps/detailing.svg", "accent": ["#38bdf8", "#e879f9"], "standards": ["AutoCAD", "Detailing"], "desc": "ตัวอย่างหน้าจองานเขียนแบบรายละเอียดโครงสร้าง (คู่กับปลั๊กอิน AutoCAD)", "knownVersion": "1.0.0" },
+    { "id": "bolt", "name": "AISC Bolt Preview", "short": "AISC Bolt", "category": "soon", "status": "drive", "icon": "icons/apps/bolt.svg", "accent": ["#1d4ed8", "#f472b6"], "standards": ["AISC 360-22", "J3"], "desc": "ตรวจสอบจุดต่อสลักเกลียวตาม AISC 360-22", "knownVersion": "1.5.0" },
+    { "id": "steel", "name": "AISC 360-22 ASD Steel Member Design", "short": "Steel ASD", "category": "soon", "status": "repo", "icon": "icons/apps/steel.svg", "accent": ["#0284c7", "#db2777"], "standards": ["AISC 360-22", "ASD"], "desc": "ออกแบบชิ้นส่วนเหล็กรูปพรรณแบบ ASD (มี repo แล้ว แต่ยังไม่ได้เปิดเว็บ)" },
+    { "id": "permit", "name": "แบบ น.๒ / น.๔ (เว็บแอปโต้ตอบ)", "short": "แบบ น.๒/น.๔", "category": "soon", "status": "drive", "icon": "icons/apps/permit.svg", "accent": ["#3b82f6", "#ec4899"], "standards": ["เอกสารขออนุญาต", "กรอกแบบฟอร์ม"], "desc": "กรอกแบบฟอร์ม น.๒ และ น.๔ แบบโต้ตอบ พร้อมรายชื่อผู้ออกแบบ/เจ้าของงาน" }
+  ]
+}

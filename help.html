@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-version" content="1.0.0">
+<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.0.0</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/hub.css?v=1.0.0">
+<script>try{var t=localStorage.getItem('bobo.hub.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+  .doc{max-width:980px;margin:0 auto;padding:22px 20px 60px}
+  .doc h1{font-size:28px;margin:6px 0 4px}
+  .doc h2{font-size:21px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+  .doc h3{font-size:16.5px;margin:18px 0 6px}
+  .doc p,.doc li{font-size:15px}
+  .doc ol.steps{counter-reset:s;list-style:none;padding:0}
+  .doc ol.steps>li{counter-increment:s;position:relative;padding:10px 14px 10px 52px;margin:8px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+  .doc ol.steps>li::before{content:counter(s);position:absolute;left:12px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--grad);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .fig{margin:14px 0 6px;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+  .fig svg{width:100%;height:auto;display:block}
+  .cap{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
+  .toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:14px 0}
+  .toc a{display:block;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);text-decoration:none;font-size:14px}
+  .toc a:hover{border-color:rgba(236,72,153,.45)}
+  .note{padding:12px 14px;border-radius:14px;background:var(--grad-soft);border:1px dashed rgba(236,72,153,.4);font-size:14.5px;margin:12px 0}
+  table.t{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0;background:var(--surface);border-radius:12px;overflow:hidden}
+  table.t th,table.t td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  table.t th{background:var(--grad-soft)}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:rgba(37,99,235,.08);padding:1px 5px;border-radius:5px}
+  pre{background:#0f1b3d;color:#e0e7ff;padding:12px 14px;border-radius:12px;overflow:auto;font-size:13px}
+  .eq{font-family:ui-monospace,Menlo,monospace;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;font-size:14px}
+  .ok{color:var(--ok);font-weight:700}
+  svg text{font-family:'IBM Plex Sans Thai',sans-serif}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div>
+<header class="top"><div class="top-in">
+  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.0.0 · ฉบับ 16 ธ.ค. 2569</small></span></a>
+  <span class="sp"></span><a class="ibtn primary" href="./">← กลับหน้ารวมโปรแกรม</a>
+</div></header>
+
+<div class="doc">
+<h1>📘 คู่มือการใช้งาน (ทีละขั้น)</h1>
+<p>หน้ารวมโปรแกรมนี้ทำหน้าที่เป็น “ประตูเดียว” เข้าสู่ทุกเว็บแอปวิศวกรรมของ Bobo คลิกไอคอนแล้วโปรแกรมเปิดทันที ใช้ได้ทั้งตอนมีเน็ตและไม่มีเน็ต และบอกเองเมื่อโปรแกรมไหนออกเวอร์ชันใหม่</p>
+
+<div class="toc">
+  <a href="#s1">1. ส่วนต่าง ๆ ของหน้ารวม</a><a href="#s2">2. เปิดใช้งานโปรแกรม</a><a href="#s3">3. คำแนะนำ ค้นหา หมวด รายการโปรด</a>
+  <a href="#s4">4. ติดตั้งลงเครื่อง</a><a href="#s5">5. ใช้งานออฟไลน์</a><a href="#s6">6. การอัปเดตอัตโนมัติ</a>
+  <a href="#s7">7. ตัวอย่างใช้งานจริงหน้างาน</a><a href="#s8">8. รายชื่อโปรแกรม</a><a href="#s9">9. ผู้ดูแล: เพิ่ม/อัปเดตโปรแกรม</a>
+  <a href="#s10">10. แก้ปัญหาที่พบบ่อย</a><a href="#changelog">11. ประวัติเวอร์ชัน</a>
+</div>
+
+<h2 id="s1">1. ส่วนต่าง ๆ ของหน้ารวม</h2>
+<div class="fig">
+<svg viewBox="0 0 900 520" role="img" aria-label="ภาพประกอบหน้ารวมพร้อมหมายเลขกำกับ">
+  <defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".55" stop-color="#38bdf8"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs>
+  <rect x="0" y="0" width="900" height="520" rx="18" fill="#f5f8ff"/>
+  <rect x="0" y="0" width="900" height="54" rx="18" fill="#fff"/><rect x="18" y="12" width="30" height="30" rx="9" fill="url(#hg)"/>
+  <text x="58" y="33" font-size="15" font-weight="700" fill="#2563eb">Bobo Engineering Suite</text>
+  <rect x="520" y="14" width="76" height="26" rx="13" fill="#ecfdf5" stroke="#bbf7d0"/><text x="534" y="32" font-size="12" fill="#059669">● ออนไลน์</text>
+  <rect x="604" y="12" width="96" height="30" rx="9" fill="#fff" stroke="#dbe3f5"/><text x="614" y="32" font-size="12">⟳ ตรวจอัปเดต</text>
+  <rect x="706" y="12" width="32" height="30" rx="9" fill="#fff" stroke="#dbe3f5"/><text x="713" y="32" font-size="13">🔔</text>
+  <rect x="744" y="12" width="32" height="30" rx="9" fill="#fff" stroke="#dbe3f5"/><text x="751" y="32" font-size="13">🌓</text>
+  <rect x="782" y="12" width="56" height="30" rx="9" fill="#fff" stroke="#dbe3f5"/><text x="790" y="32" font-size="12">❔ คู่มือ</text>
+  <rect x="844" y="12" width="44" height="30" rx="9" fill="url(#hg)"/><text x="852" y="32" font-size="12" fill="#fff">⬇ ติดตั้ง</text>
+  <rect x="18" y="66" width="864" height="150" rx="20" fill="url(#hg)"/>
+  <text x="40" y="100" font-size="20" font-weight="700" fill="#fff">สวัสดีตอนบ่ายครับ วันนี้จะใช้โปรแกรมไหนดี?</text>
+  <g font-size="12" fill="#fff"><rect x="40" y="114" width="90" height="38" rx="10" fill="#ffffff33"/><text x="50" y="138">4 พร้อมใช้งาน</text>
+  <rect x="138" y="114" width="100" height="38" rx="10" fill="#ffffff33"/><text x="146" y="138">2/4 พร้อมออฟไลน์</text>
+  <rect x="246" y="114" width="90" height="38" rx="10" fill="#ffffff33"/><text x="256" y="138">1 อัปเดตใหม่</text>
+  <rect x="344" y="114" width="150" height="38" rx="10" fill="#ffffff33"/><text x="352" y="138">⬇ เตรียมใช้ออฟไลน์ทั้งหมด</text></g>
+  <rect x="40" y="164" width="820" height="36" rx="12" fill="#fff"/><text x="60" y="187" font-size="13" fill="#8a94b3">🔍 ค้นหา เช่น anchor, BOQ, ACI 318, 3D…</text>
+  <g font-size="12"><rect x="18" y="228" width="80" height="28" rx="14" fill="url(#hg)"/><text x="30" y="247" fill="#fff">✨ ทั้งหมด</text>
+  <rect x="104" y="228" width="104" height="28" rx="14" fill="#fff" stroke="#dbe3f5"/><text x="114" y="247">⭐ รายการโปรด</text>
+  <rect x="214" y="228" width="160" height="28" rx="14" fill="#fff" stroke="#dbe3f5"/><text x="224" y="247">📐 วิเคราะห์โครงสร้าง</text>
+  <rect x="380" y="228" width="150" height="28" rx="14" fill="#fff" stroke="#dbe3f5"/><text x="390" y="247">🔩 ออกแบบเหล็ก</text></g>
+  <g><rect x="18" y="270" width="420" height="232" rx="18" fill="#fff" stroke="#dbe3f5"/><rect x="18" y="270" width="420" height="5" fill="url(#hg)"/>
+  <rect x="36" y="290" width="56" height="56" rx="16" fill="url(#hg)"/><text x="104" y="310" font-size="15" font-weight="700">Anchor &amp; Support Design</text>
+  <rect x="104" y="320" width="56" height="20" rx="6" fill="#eef4ff"/><text x="110" y="335" font-size="11" fill="#2563eb">v2.13.5</text>
+  <rect x="166" y="320" width="92" height="20" rx="10" fill="#ec4899"/><text x="174" y="335" font-size="11" fill="#fff">✨ อัปเดตใหม่</text>
+  <text x="266" y="335" font-size="11" fill="#059669">● ใช้ออฟไลน์ได้</text>
+  <text x="36" y="372" font-size="12" fill="#5b6788">ออกแบบ/ตรวจสอบ Anchor ยึดคอนกรีต และ Support เหล็ก…</text>
+  <rect x="36" y="384" width="120" height="20" rx="10" fill="#eef4ff"/><text x="44" y="398" font-size="11" fill="#2563eb">ACI 318-25 บทที่ 17</text>
+  <rect x="36" y="452" width="250" height="36" rx="11" fill="url(#hg)"/><text x="122" y="475" font-size="13" font-weight="700" fill="#fff">เปิดใช้งาน ➜</text>
+  <rect x="294" y="452" width="36" height="36" rx="11" fill="#fff" stroke="#dbe3f5"/><text x="303" y="476" font-size="15">💡</text>
+  <rect x="336" y="452" width="36" height="36" rx="11" fill="#fff" stroke="#dbe3f5"/><text x="345" y="476" font-size="15">⬇</text>
+  <rect x="378" y="452" width="36" height="36" rx="11" fill="#fff" stroke="#dbe3f5"/><text x="388" y="476" font-size="16">☆</text></g>
+  <rect x="460" y="270" width="422" height="232" rx="18" fill="#fff" stroke="#dbe3f5" opacity=".7"/><text x="560" y="390" font-size="13" fill="#8a94b3">การ์ดโปรแกรมอื่น ๆ …</text>
+  <g font-size="13" font-weight="700" fill="#fff">
+    <circle cx="560" cy="62" r="13" fill="#ec4899"/><text x="555" y="67">1</text>
+    <circle cx="652" cy="62" r="13" fill="#ec4899"/><text x="647" y="67">2</text>
+    <circle cx="722" cy="62" r="13" fill="#ec4899"/><text x="717" y="67">3</text>
+    <circle cx="866" cy="62" r="13" fill="#ec4899"/><text x="861" y="67">4</text>
+    <circle cx="510" cy="132" r="13" fill="#0f1b3d"/><text x="505" y="137">5</text>
+    <circle cx="872" cy="182" r="13" fill="#0f1b3d"/><text x="867" y="187">6</text>
+    <circle cx="546" cy="242" r="13" fill="#ec4899"/><text x="541" y="247">7</text>
+    <circle cx="64" cy="318" r="13" fill="#0f1b3d"/><text x="59" y="323">8</text>
+    <circle cx="196" cy="350" r="13" fill="#0f1b3d"/><text x="191" y="355">9</text>
+    <circle cx="160" cy="440" r="13" fill="#ec4899"/><text x="151" y="445">10</text>
+    <circle cx="312" cy="440" r="13" fill="#ec4899"/><text x="303" y="445">11</text>
+    <circle cx="354" cy="440" r="13" fill="#ec4899"/><text x="345" y="445">12</text>
+    <circle cx="396" cy="440" r="13" fill="#ec4899"/><text x="387" y="445">13</text></g>
+</svg>
+<p class="cap">รูปที่ 1 ส่วนต่าง ๆ ของหน้ารวม (หมายเลขตรงกับตารางด้านล่าง)</p>
+</div>
+<table class="t">
+<tr><th>#</th><th>ส่วน</th><th>ใช้ทำอะไร</th></tr>
+<tr><td>1</td><td>สถานะเน็ต</td><td>เขียว = ออนไลน์, ส้ม = ออฟไลน์ (หน้ารวมยังใช้ได้)</td></tr>
+<tr><td>2</td><td>⟳ ตรวจอัปเดต</td><td>สั่งตรวจเวอร์ชันใหม่ของทุกโปรแกรมทันที</td></tr>
+<tr><td>3</td><td>🔔 ประวัติอัปเดต</td><td>รายการโปรแกรมที่ออกเวอร์ชันใหม่ ตัวเลขสีชมพู = ยังไม่ได้เปิดดู</td></tr>
+<tr><td>4</td><td>⬇ ติดตั้ง</td><td>ติดตั้งหน้ารวมเป็นแอปบนเครื่อง (ปุ่มขึ้นเฉพาะเบราว์เซอร์ที่รองรับ)</td></tr>
+<tr><td>5</td><td>สรุปภาพรวม</td><td>จำนวนโปรแกรมพร้อมใช้ / พร้อมออฟไลน์ / อัปเดตใหม่ และปุ่มเตรียมออฟไลน์ทั้งหมด</td></tr>
+<tr><td>6</td><td>ช่องค้นหา</td><td>พิมพ์ชื่อ มาตรฐาน หรืองานที่ต้องการ (กดปุ่ม <code>/</code> เพื่อไปที่ช่องค้นหา)</td></tr>
+<tr><td>7</td><td>หมวด</td><td>กรองการ์ดตามหมวด หรือดูเฉพาะรายการโปรด</td></tr>
+<tr><td>8</td><td>ไอคอนโปรแกรม</td><td><b>คลิกไอคอนหรือชื่อ = เปิดโปรแกรมทันที</b></td></tr>
+<tr><td>9</td><td>ป้ายเวอร์ชัน</td><td>เวอร์ชันล่าสุดที่อ่านได้จากเว็บจริง, ✨ = มีเวอร์ชันใหม่ที่ยังไม่ได้เปิด, ● = ใช้ออฟไลน์ได้</td></tr>
+<tr><td>10</td><td>เปิดใช้งาน ➜</td><td>เปิดโปรแกรม (กด Ctrl/⌘ ค้างไว้เพื่อเปิดแท็บใหม่)</td></tr>
+<tr><td>11</td><td>💡 คำแนะนำ</td><td>วิธีเริ่มใช้โปรแกรมทีละขั้น และงานที่เหมาะกับโปรแกรมนั้น</td></tr>
+<tr><td>12</td><td>⬇ / ✅ ออฟไลน์</td><td>บันทึกโปรแกรมไว้ใช้ตอนไม่มีเน็ต (✅ = บันทึกแล้ว กดอีกครั้งเพื่ออัปเดตสำเนา)</td></tr>
+<tr><td>13</td><td>☆ / ★</td><td>เพิ่ม/เอาออกจากรายการโปรด</td></tr>
+</table>
+
+<h2 id="s2">2. เปิดใช้งานโปรแกรม</h2>
+<ol class="steps">
+<li>เปิดหน้ารวม (หรือแตะไอคอน <b>Bobo Suite</b> บนเครื่องที่ติดตั้งไว้)</li>
+<li>หาโปรแกรมจากหมวด หรือพิมพ์ในช่องค้นหา เช่น <code>anchor</code>, <code>BOQ</code>, <code>3D</code></li>
+<li>คลิก <b>ไอคอน</b> หรือปุ่ม <b>เปิดใช้งาน ➜</b> โปรแกรมเปิดทันทีในหน้าต่างเดิม กดย้อนกลับเพื่อกลับหน้ารวม</li>
+<li>โปรแกรมที่เพิ่งเปิดจะไปอยู่แถว <b>🕘 ใช้ล่าสุด</b> ด้านบน ครั้งหน้าคลิกได้เร็วขึ้น</li>
+</ol>
+<div class="note">การ์ดในหมวด <b>🛠️ กำลังพัฒนา</b> คือโปรแกรมที่มีไฟล์อยู่ใน Google Drive แต่ยังไม่ได้นำขึ้นเว็บ จึงยังกดเปิดไม่ได้ เมื่อขึ้นเว็บแล้วการ์ดจะเปลี่ยนเป็นพร้อมใช้งานเอง</div>
+
+<h2 id="s3">3. คำแนะนำ ค้นหา หมวด และรายการโปรด</h2>
+<ol class="steps">
+<li>กด <b>💡</b> ที่การ์ด จะเห็นวิธีเริ่มใช้งาน 3–4 ขั้น และ “เหมาะกับ” งานแบบไหน กดอีกครั้งเพื่อซ่อน</li>
+<li>ค้นหาได้หลายคำพร้อมกัน เช่น <code>ACI 318</code> จะเจอทุกโปรแกรมที่ใช้มาตรฐานนี้ กด <code>Esc</code> เพื่อล้างคำค้น</li>
+<li>กด <b>☆</b> เพื่อเก็บเป็นรายการโปรด แล้วกดหมวด <b>⭐ รายการโปรด</b> เพื่อดูเฉพาะตัวที่ใช้บ่อย</li>
+<li>กด <b>🌓</b> สลับโหมดสว่าง/มืด ระบบจำค่าที่เลือกไว้</li>
+</ol>
+
+<h2 id="s4">4. ติดตั้งลงเครื่อง (ใช้เหมือนแอป)</h2>
+<table class="t">
+<tr><th>อุปกรณ์</th><th>ขั้นตอน</th></tr>
+<tr><td>คอมพิวเตอร์ (Chrome / Edge)</td><td>1) กดปุ่ม <b>⬇ ติดตั้ง</b> มุมขวาบน หรือไอคอนติดตั้งในแถบที่อยู่ 2) กด <b>ติดตั้ง</b> 3) จะมีไอคอน Bobo Suite บนเดสก์ท็อป/เมนู Start</td></tr>
+<tr><td>Android (Chrome)</td><td>1) กดปุ่ม <b>⬇ ติดตั้ง</b> หรือเมนู ⋮ → <b>ติดตั้งแอป / เพิ่มลงในหน้าจอหลัก</b> 2) ยืนยัน 3) แตะไอคอนบนหน้าจอหลัก</td></tr>
+<tr><td>iPhone / iPad (Safari)</td><td>1) แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น) 2) เลือก <b>เพิ่มไปยังหน้าจอโฮม</b> 3) แตะ <b>เพิ่ม</b></td></tr>
+</table>
+
+<h2 id="s5">5. ใช้งานออฟไลน์</h2>
+<div class="fig">
+<svg viewBox="0 0 900 200" role="img" aria-label="ลำดับการเตรียมใช้ออฟไลน์">
+  <defs><linearGradient id="hg2" x1="0" x2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#ec4899"/></linearGradient><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ec4899"/></marker></defs>
+  <g font-size="14">
+  <rect x="10" y="40" width="200" height="110" rx="18" fill="#fff" stroke="#dbe3f5"/><text x="30" y="72" font-weight="700" fill="#2563eb">① ตอนมีเน็ต</text><text x="30" y="100">เปิดหน้ารวม 1 ครั้ง</text><text x="30" y="124">กด ⬇ เตรียมออฟไลน์ทั้งหมด</text>
+  <path d="M215 95H255" stroke="#ec4899" stroke-width="3" marker-end="url(#ar)"/>
+  <rect x="260" y="40" width="200" height="110" rx="18" fill="#fff" stroke="#dbe3f5"/><text x="280" y="72" font-weight="700" fill="#2563eb">② บันทึกลงเครื่อง</text><text x="280" y="100">หน้ารวม + โปรแกรม</text><text x="280" y="124">+ ไลบรารี/ฟอนต์ที่ใช้</text>
+  <path d="M465 95H505" stroke="#ec4899" stroke-width="3" marker-end="url(#ar)"/>
+  <rect x="510" y="40" width="180" height="110" rx="18" fill="#fff" stroke="#dbe3f5"/><text x="530" y="72" font-weight="700" fill="#d97706">③ ไม่มีเน็ต</text><text x="530" y="100">สถานะเป็นสีส้ม</text><text x="530" y="124">คลิกไอคอนได้ตามปกติ</text>
+  <path d="M695 95H735" stroke="#ec4899" stroke-width="3" marker-end="url(#ar)"/>
+  <rect x="740" y="40" width="150" height="110" rx="18" fill="url(#hg2)"/><text x="758" y="72" font-weight="700" fill="#fff">④ กลับมามีเน็ต</text><text x="758" y="100" fill="#fff">ตรวจอัปเดตเอง</text><text x="758" y="124" fill="#fff">สำเนาออฟไลน์อัปเดตตาม</text></g>
+</svg>
+<p class="cap">รูปที่ 2 การเตรียมและใช้งานออฟไลน์</p>
+</div>
+<ol class="steps">
+<li>ตอนมีเน็ต เปิดหน้ารวมหนึ่งครั้ง (หน้ารวมจะถูกเก็บไว้ในเครื่องอัตโนมัติ)</li>
+<li>กด <b>⬇ เตรียมใช้ออฟไลน์ทั้งหมด</b> ในแถบสรุป หรือกด <b>⬇</b> ทีละการ์ด รอจนขึ้น ✅ และป้าย <span class="ok">● ใช้ออฟไลน์ได้</span></li>
+<li>เมื่อไม่มีเน็ต เปิดหน้ารวม (หรือไอคอนแอปที่ติดตั้งไว้) แล้วคลิกโปรแกรมได้ตามปกติ</li>
+<li>เมื่อกลับมามีเน็ต ระบบตรวจเวอร์ชันใหม่ให้เอง ถ้าโปรแกรมที่บันทึกไว้มีการปรับปรุง สำเนาในเครื่องจะถูกอัปเดตตามโดยอัตโนมัติ</li>
+</ol>
+<div class="note">Anchor &amp; Support Design และ SA2D มีระบบออฟไลน์ของตัวเอง ส่วน AI Structure 3D Builder และ Plan2BOQ หน้ารวมเก็บสำเนาไว้ให้และเปิดผ่านที่อยู่ <code>run/…</code> ตอนออฟไลน์ ฟีเจอร์ที่ต้องใช้เน็ต (เช่น AI วิเคราะห์แบบ) ยังต้องต่อเน็ต</div>
+
+<h2 id="s6">6. การอัปเดตอัตโนมัติ</h2>
+<div class="fig">
+<svg viewBox="0 0 900 170" role="img" aria-label="ลำดับการแจ้งเตือนเวอร์ชันใหม่">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker></defs>
+  <path d="M30 85H870" stroke="#2563eb" stroke-width="3" marker-end="url(#ar2)"/>
+  <g font-size="13">
+  <circle cx="90" cy="85" r="12" fill="#2563eb"/><text x="40" y="60" font-weight="700">Bobo แก้โปรแกรม</text><text x="40" y="120">Anchor v2.13.4 → v2.13.5</text>
+  <circle cx="320" cy="85" r="12" fill="#38bdf8"/><text x="250" y="60" font-weight="700">หน้ารวมตรวจพบ</text><text x="250" y="120">ตอนเปิดหน้า / ทุก 30 นาที / กด ⟳</text>
+  <circle cx="560" cy="85" r="12" fill="#f472b6"/><text x="490" y="60" font-weight="700">แจ้งเตือน</text><text x="490" y="120">✨ ป้ายอัปเดตใหม่ + 🔔 + ข้อความ</text>
+  <circle cx="790" cy="85" r="12" fill="#ec4899"/><text x="720" y="60" font-weight="700">คุณเปิดโปรแกรม</text><text x="720" y="120">ป้าย ✨ หายไปเอง</text></g>
+</svg>
+<p class="cap">รูปที่ 3 ลำดับการแจ้งเตือนเมื่อโปรแกรมออกเวอร์ชันใหม่</p>
+</div>
+<p>หน้ารวมไม่ได้จำเวอร์ชันไว้ตายตัว แต่ <b>อ่านจากเว็บจริงของแต่ละโปรแกรมทุกครั้ง</b> ด้วย 3 วิธี:</p>
+<table class="t">
+<tr><th>วิธี</th><th>อ่านจาก</th><th>ใช้กับ</th></tr>
+<tr><td>manifest</td><td>ช่อง <code>"version"</code> ใน manifest ของโปรแกรม</td><td>Anchor &amp; Support Design</td></tr>
+<tr><td>เลขในหน้า</td><td><code>&lt;meta name="app-version"&gt;</code> หรือเลข vX.Y ในชื่อหน้า/ตัวโปรแกรม</td><td>AI Structure 3D Builder</td></tr>
+<tr><td>ลายนิ้วมือไฟล์</td><td>รหัสสรุปเนื้อหาไฟล์ ถ้าไฟล์เปลี่ยน = มีการปรับปรุง (แสดงวันที่ปรับปรุง)</td><td>SA2D, Plan2BOQ</td></tr>
+</table>
+<p>หน้ารวมเองก็อัปเดตตัวเองได้: เมื่อมีหน้ารวมเวอร์ชันใหม่ จะขึ้นข้อความ “🎀 Bobo Suite มีเวอร์ชันใหม่” ให้กด <b>โหลดใหม่</b></p>
+
+<h2 id="s7">7. ตัวอย่างใช้งานจริงหน้างาน</h2>
+<p><b>สถานการณ์ (ตัวอย่าง):</b> ตรวจ Support ท่อดับเพลิงที่ยึดใต้คานคอนกรีตในอาคารโรงงาน ซึ่งบริเวณหน้างานสัญญาณเน็ตไม่ดี</p>
+<ol class="steps">
+<li><b>เช้าที่สำนักงาน (มีเน็ต):</b> เปิดหน้ารวม กด <b>⟳ ตรวจอัปเดต</b> → เห็น Anchor &amp; Support Design มีป้าย ✨ อัปเดตใหม่ → กด <b>⬇ เตรียมใช้ออฟไลน์ทั้งหมด</b> รอจนสรุปขึ้น “4/4 พร้อมออฟไลน์”</li>
+<li><b>ที่หน้างาน (ไม่มีเน็ต):</b> แตะไอคอน Bobo Suite สถานะขึ้นสีส้ม “ออฟไลน์” → พิมพ์ <code>anchor</code> ในช่องค้นหา → คลิกไอคอน Anchor &amp; Support Design</li>
+<li><b>คำนวณน้ำหนักลงจุดยึดหนึ่งจุด</b> (ท่อเหล็ก 6" SCH40 มีน้ำเต็ม ระยะห่าง Support 3.00 m เผื่ออุปกรณ์ 15%):
+  <div class="eq">น้ำหนักท่อ w<sub>p</sub> = 28.26 kgf/m · น้ำในท่อ w<sub>w</sub> = π/4 × (0.1541)² × 1000 = 18.65 kgf/m</div>
+  <div class="eq">W = (w<sub>p</sub> + w<sub>w</sub>) × L × 1.15 = (28.26 + 18.65) × 3.00 × 1.15 = 46.91 × 3.45 = <b>161.8 kgf ≈ 162 kgf</b></div>
+</li>
+<li>ในโปรแกรม Anchor เลือกแบบ Support ท่อดับเพลิงยึดใต้คานปูน → ใส่ W = 162 kgf, ขนาด Anchor, ระยะฝัง และระยะขอบตามที่วัดได้หน้างาน → กดคำนวณ → อ่านผล PASS/FAIL ทุกโหมดการวิบัติ (รายการคำนวณละเอียดอยู่ในโปรแกรม)</li>
+<li>กลับสำนักงาน (มีเน็ต): หน้ารวมตรวจอัปเดตให้เองอีกรอบ ถ้าโปรแกรมมีการปรับปรุง สำเนาออฟไลน์ในเครื่องจะอัปเดตตาม</li>
+</ol>
+<div class="note">ตัวเลขในตัวอย่างนี้ใช้สาธิตขั้นตอนการใช้หน้ารวมเท่านั้น งานจริงให้ใช้ค่าที่วัดหน้างานและตรวจทานโดยวิศวกรผู้รับผิดชอบ</div>
+
+<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.0.0)</h2>
+<table class="t">
+<tr><th>โปรแกรม</th><th>หมวด</th><th>สถานะ</th></tr>
+<tr><td>Anchor &amp; Support Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · ออฟไลน์ได้ (ระบบของตัวเอง)</td></tr>
+<tr><td>SA2D วิเคราะห์โครงสร้าง 2D</td><td>วิเคราะห์โครงสร้าง</td><td>พร้อมใช้ · ออฟไลน์ได้ (ระบบของตัวเอง)</td></tr>
+<tr><td>AI Structure 3D Builder</td><td>วิเคราะห์โครงสร้าง &amp; โมเดล 3D</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
+<tr><td>Bobo Plan2BOQ</td><td>ถอดแบบ &amp; BOQ</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
+<tr><td>RCDC, Bobo Office, Warehouse Preview, StructDetailing Preview, AISC Bolt Preview, AISC 360-22 ASD Steel, แบบ น.๒/น.๔</td><td>กำลังพัฒนา</td><td>ยังไม่ขึ้นเว็บ</td></tr>
+</table>
+
+<h2 id="s9">9. สำหรับผู้ดูแล: เพิ่มหรืออัปเดตโปรแกรม</h2>
+<ol class="steps">
+<li>รายชื่อโปรแกรมทั้งหมดอยู่ในไฟล์เดียว <code>apps.json</code> แก้ไฟล์นี้แล้ว push ขึ้น GitHub หน้ารวมจะแสดงโปรแกรมใหม่เองโดยไม่ต้องแก้โค้ด</li>
+<li>เพิ่มโปรแกรมใหม่ = เพิ่มรายการใน <code>apps</code> ใส่ <code>status: "live"</code>, <code>url</code>, <code>folder</code>, <code>category</code>, <code>icon</code>, <code>tips</code>, และวิธีอ่านเวอร์ชันใน <code>version</code></li>
+<li>ให้แต่ละโปรแกรมใส่ <code>&lt;meta name="app-version" content="x.y.z"&gt;</code> หรือช่อง <code>"version"</code> ใน manifest ทุกครั้งที่ bump เวอร์ชัน หน้ารวมจะอ่านเลขได้ตรงที่สุด</li>
+<li>แก้หน้ารวมเอง: bump เลขเวอร์ชันใน <code>js/hub.js</code>, <code>sw.js</code>, <code>index.html</code>, <code>help.html</code>, <code>version.json</code>, <code>manifest.webmanifest</code> (สคริปต์ <code>tools/bump.sh</code> ทำให้ครบ) แล้วรัน <code>node tests/run-tests.js</code> ก่อน push</li>
+</ol>
+<pre>{ "id": "newapp", "name": "ชื่อโปรแกรม", "short": "ชื่อสั้น", "category": "design",
+  "status": "live", "url": "../repo-name/", "folder": "repo-name",
+  "icon": "icons/apps/newapp.svg", "accent": ["#2563eb", "#ec4899"],
+  "standards": ["ACI 318-19"], "desc": "…", "tips": ["…", "…", "…"],
+  "offline": { "mode": "proxy" },
+  "version": { "type": "regex", "url": "../repo-name/index.html", "pattern": "v(\\d+\\.\\d+\\.\\d+)" } }</pre>
+
+<h2 id="s10">10. แก้ปัญหาที่พบบ่อย</h2>
+<table class="t">
+<tr><th>อาการ</th><th>วิธีแก้</th></tr>
+<tr><td>ไม่เห็นปุ่ม ⬇ ติดตั้ง</td><td>บาง browser (เช่น Safari, Firefox) ไม่มีปุ่มนี้ ใช้วิธีในหัวข้อ 4 แทน หรือเครื่องติดตั้งไปแล้ว</td></tr>
+<tr><td>กด ⬇ ออฟไลน์แล้วขึ้น ⚠️</td><td>ตรวจว่าต่อเน็ตอยู่ แล้วกดใหม่ ถ้าเป็น Anchor/SA2D ให้เปิดโปรแกรมนั้นหนึ่งครั้งแล้วกลับมากดอีกรอบ</td></tr>
+<tr><td>ป้าย ✨ ไม่หาย</td><td>ป้ายหายเมื่อเปิดโปรแกรมจากหน้ารวม ถ้าเปิดจากที่อื่นให้คลิกไอคอนในหน้ารวมหนึ่งครั้ง</td></tr>
+<tr><td>“ตรวจได้ไม่ครบ”</td><td>เว็บของโปรแกรมนั้นติดต่อไม่ได้ชั่วคราว ลองกด ⟳ ใหม่ภายหลัง</td></tr>
+<tr><td>หน้ารวมยังเป็นเวอร์ชันเก่า</td><td>กด “โหลดใหม่” ในข้อความแจ้งเตือน หรือปิดแล้วเปิดใหม่ 1 ครั้ง</td></tr>
+</table>
+
+<h2 id="changelog">11. ประวัติเวอร์ชัน</h2>
+<h3>v1.0.0 — 16 ธ.ค. 2569</h3>
+<ul>
+<li>เปิดตัวหน้ารวมโปรแกรม โทนฟ้า-ชมพู การ์ดคลิกแล้วเปิดใช้งานได้ทันที แยก 4 หมวด ค้นหา รายการโปรด ใช้ล่าสุด โหมดมืด</li>
+<li>ตรวจเวอร์ชันใหม่อัตโนมัติจากเว็บจริงของแต่ละโปรแกรม แจ้งเตือน + ป้ายอัปเดตใหม่ + ประวัติ 🔔</li>
+<li>PWA: ใช้ออฟไลน์ได้ ติดตั้งลงเครื่องได้ บันทึกโปรแกรมไว้ใช้ออฟไลน์ และสำเนาออฟไลน์อัปเดตเองเมื่อโปรแกรมเปลี่ยน</li>
+<li>คู่มือฉบับนี้ ทีละขั้นพร้อมภาพประกอบและตัวอย่างหน้างาน</li>
+</ul>
+</div>
+</body>
+</html>
