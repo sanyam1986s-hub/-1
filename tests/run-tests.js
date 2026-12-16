@@ -126,7 +126,22 @@ for (const a of cat.apps.filter(x => x.status === 'live' && x.offline.mode === '
   else t('hosted fingerprint ' + a.id, /^[0-9a-f]{8}$/.test(V.fingerprint(txt)));
   t('hosted has viewport ' + a.id, /name="viewport"/.test(txt));
 }
+/* v1.3.0: scan every .html/.js file of each hosted app (not only index.html), and check offline.files exist */
+for (const a of cat.apps.filter(x => x.status === 'live' && x.offline.mode === 'hub')) {
+  const dir = path.join(ROOT, a.url);
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of walk(dir).filter(f => /\.(html|js|mjs)$/i.test(f))) {
+    const txt = fs.readFileSync(f, 'utf8').replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g, '');
+    const rel = path.relative(ROOT, f);
+    t('hosted file no secrets ' + rel, !SECRET_RX.test(txt), (txt.match(SECRET_RX) || [])[0]);
+    t('hosted file no personal data ' + rel, !PERSON_RX.test(txt), (txt.match(PERSON_RX) || [])[0]);
+  }
+  for (const f of (a.offline.files || [])) t('offline file exists ' + a.id + ' ' + f, !f.includes('..') && fs.existsSync(path.join(dir, f)));
+}
+t('rcslender + sdweb hosted (v1.3.0)', ['rcslender', 'sdweb'].every(id => cat.apps.some(a => a.id === id && a.status === 'live' && a.offline.mode === 'hub')));
+t('sdweb lists its Blazor engine for offline save', (cat.apps.find(a => a.id === 'sdweb').offline.files || []).some(f => /_framework\/dotnet\.js$/.test(f)));
 const swTxt = rd('sw.js');
+t('sw saves offline.files for hosted apps (v1.3.0)', /hubExtraFiles\(/.test(swTxt) && /offline\.files/.test(swTxt));
 t('sw hosted route', /startsWith\(HOSTED\)\) \{ e\.respondWith\(handleHosted/.test(swTxt));
 t('sw hosted no timeout (always newest online)', !/handleHosted[\s\S]*?timeout\(/.test(swTxt.slice(swTxt.indexOf('async function handleHosted'), swTxt.indexOf("self.addEventListener('fetch'"))));
 

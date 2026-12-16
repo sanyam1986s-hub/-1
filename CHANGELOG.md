@@ -1,5 +1,13 @@
 # Bobo Engineering Suite — ประวัติเวอร์ชัน
 
+## v1.3.0 — 16 ธ.ค. 2569
+- ขึ้นเว็บเพิ่ม 2 โปรแกรมจาก Google Drive: ออกแบบเสาชะลูด RC v1.3 (apps/rcslender, engine 84/84) และ StructDetailing Web v1.15 (apps/sdweb, build จากชุด StructDetailing v1.15.1)
+- StructDetailing ปลั๊กอิน v1.16–v1.23.1 ยังไม่มีฉบับเว็บ (ต้อง build ด้วย .NET 10 SDK ที่เครื่องผู้พัฒนา)
+- ชุดทดสอบตรวจคีย์/ข้อมูลส่วนบุคคลทุกไฟล์ .html/.js ของโปรแกรมใน apps/ และตรวจว่าไฟล์ใน offline.files มีอยู่จริง
+- sw.js: บันทึกออฟไลน์รวมไฟล์ใน apps.json offline.files (engine .wasm ที่โหลดด้วยสคริปต์)
+- ตรวจรุ่น: AI3D v5.9 และ Plan2BOQ บนเว็บตรงกับไฟล์ใน Drive (ไฟล์เดียวกันทุกไบต์)
+- คู่มือ: ตัวอย่างที่ 3 เสาชะลูด, ตัวอย่างที่ 4 แปลนฐานราก
+
 ## v1.2.0 — 16 ธ.ค. 2569
 - ขึ้นเว็บ 5 โปรแกรมตามที่คุณเลือก (เก็บไว้ในหน้ารวมเองที่ apps/<id>/): RCDC v1.6, AISC 360-22 ASD Steel, Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0, AISC Bolt Preview v1.5.0 ไฟล์ตรงกับรุ่นล่าสุดใน Google Drive / GitHub
 - ตรวจก่อนขึ้น: ไม่มีคีย์ API, token, ชื่อบุคคล, เบอร์โทร, อีเมล, เลขประจำตัว, ชื่อบริษัทลูกค้า หรือที่อยู่ภายใน (ชุดทดสอบตรวจซ้ำทุกครั้ง)

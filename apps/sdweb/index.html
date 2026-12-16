@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StructDetailing Web</title>
+<style>
+/* VOICE: a drafting office tool — calm, exact, dense like a CAD workspace.
+   IDEA: the drawing board: dark slate desk, white structural sheet, amber "send" lamp.
+   PICTURE: the live structural plan / drawing set itself fills the middle.
+   COLOUR+TYPE: slate #1d2630 desk, paper #fbfbf7, amber #ffb020 accent, selection green/pink; Sarabun + IBM Plex Sans Thai.
+   LAYOUT: top bar, tabs, three panes (tools | plan | member panel); stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#141a21);--pane:light-dark(#ffffff,#1d2630);--ink:light-dark(#18212b,#e6ebf0);--mut:light-dark(#5b6876,#94a3b3);--line:light-dark(#d5dbe2,#2d3a47);--acc:#ffb020;--accInk:#1b1300;--paper:light-dark(#fbfbf7,#0f151b);--cad:#1e2329;--blue:#2f7de1;--bad:#d64545;--ok:#1f9d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans Thai","Sarabun",Tahoma,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;min-height:34px}
+button:hover{border-color:var(--blue)} button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
+button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+input,select{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:5px 7px;min-height:32px;width:100%}
+input.bad{border-color:var(--bad)}
+h3{font-size:13px;margin:12px 0 6px;color:var(--mut);font-weight:700}
+small,.mut{color:var(--mut);font-size:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+#top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#1d2630;color:#e6ebf0;border-bottom:3px solid var(--acc)}
+#top b{font-size:15px;margin-right:6px} #top b i{color:var(--acc);font-style:normal}
+#top button{background:#26323e;border-color:#3a4a5a;color:#e6ebf0;min-height:32px;padding:4px 9px}
+#top button.pri{background:var(--acc);color:var(--accInk)}
+#top .sp{flex:1}
+#tabs{display:flex;gap:2px;padding:6px 10px 0;background:var(--bg);overflow-x:auto}
+#tabs button{border-radius:6px 6px 0 0;border-bottom:none;font-weight:600;white-space:nowrap}
+#tabs button.on{background:var(--pane);color:var(--ink);border-color:var(--line);box-shadow:inset 0 3px 0 var(--acc)}
+#main{height:calc(100% - 92px);background:var(--pane);border-top:1px solid var(--line)}
+.view{display:none;height:100%}.view.on{display:grid}
+#status{position:fixed;left:0;right:0;bottom:0;height:24px;padding:3px 10px;font-size:12px;background:#1d2630;color:#cfd8e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;font-size:16px}
+</style>
+<div id="boot"><div>กำลังโหลดเครื่องมือเขียนแบบ… <small id="bootMsg"></small></div></div>
+<style>
+/* v1.15.0 SDB window — the same frame as the AutoCAD plugin (MainWindow): menu bar, 2 toolbar rows, Model Explorer,
+   view tabs (Plan View – … / 3-D View / ＋ View), plan editor with side panel strip, status bar. Menus come from Core SdbLayout. */
+[hidden]{display:none!important}
+:root{color-scheme:light;--bg:#f0f0f0;--pane:#ffffff;--ink:#111;--mut:#5b6876;--line:#c8ced6;--paper:#fff}
+body{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) 24px;height:100vh;font-family:"Segoe UI","IBM Plex Sans Thai",Tahoma,sans-serif;font-size:13px}
+#sdbTitle{display:flex;align-items:center;gap:8px;padding:3px 10px;background:#fff;border-bottom:1px solid #ddd;font-size:12.5px}
+#sdbTitle b{font-weight:600}#sdbTitle .sp{flex:1}#sdbTitle i{font-style:normal;color:#8a5a00;background:#fff3d6;border:1px solid #f0d090;border-radius:3px;padding:0 5px}
+#sdbMenu{display:flex;background:#f0f0f0;padding:1px 2px;user-select:none;flex-wrap:wrap}
+#sdbMenu>div{position:relative}#sdbMenu>div>span{display:block;padding:3px 8px;cursor:default;border:1px solid transparent}
+#sdbMenu>div.open>span,#sdbMenu>div>span:hover{background:#cce4f7;border-color:#99c9ef}
+.sdbDrop{display:none;position:absolute;left:0;top:100%;background:#f2f2f2;border:1px solid #999;min-width:320px;z-index:40;box-shadow:2px 3px 6px rgba(0,0,0,.25);padding:2px}
+#sdbMenu>div.open>.sdbDrop{display:block}
+.sdbDrop>div{position:relative;display:flex;justify-content:space-between;gap:30px;padding:3px 20px 3px 28px;white-space:nowrap;cursor:default}
+.sdbDrop>div:hover{background:#cce4f7}.sdbDrop>div>i{font-style:normal;color:#444}.sdbDrop>div.sep{height:1px;padding:0;margin:3px 2px 3px 26px;background:#ccc}
+.sdbDrop>div:hover>.sdbDrop{display:block;left:100%;top:-3px}
+#sdbTool{background:#f0f0f0;border-bottom:1px solid #ccc;padding:1px 3px}
+#sdbTool .bar{display:inline-flex;align-items:center;gap:1px;margin:1px 6px 1px 0;padding:1px 3px;border-left:3px double #c8c8c8}
+#sdbTool button{min-height:26px;min-width:28px;padding:0 3px;border:1px solid transparent;border-radius:2px;background:transparent;font-size:15px;line-height:1;font-family:"Segoe UI Symbol","Segoe UI Emoji",sans-serif}
+#sdbTool button:hover{background:#cce4f7;border-color:#99c9ef}#sdbTool button.wide{font-size:13px;font-weight:700;color:#c06000;padding:0 8px;margin:0 4px}
+#sdbTool button.on{background:#cce4f7;border-color:#3399ff}#sdbTool .vs{width:1px;height:20px;background:#c8c8c8;margin:0 3px}
+#sdbBody{display:grid;grid-template-columns:var(--expW,230px) minmax(0,1fr);min-height:0;background:#f0f0f0}
+#sdbExp{display:grid;grid-template-rows:minmax(0,1fr) auto;margin:2px 0 2px 2px;background:#fff;border:1px solid #c8ced6;min-height:0}
+#sdbExp .pg{overflow:auto;padding:2px 4px}#sdbExp h4{margin:2px 2px 4px;font-size:13px}
+#sdbExp details{margin-left:12px}#sdbExp>.pg>details{margin-left:0}#sdbExp summary{cursor:default;white-space:nowrap;padding:1px 0}
+#sdbExp .it{margin-left:24px;padding:1px 4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sdbExp .it:hover,#sdbExp summary:hover{background:#e5f3ff}
+#sdbExp .it.on{background:#cce8ff}
+#sdbExpTabs{display:flex;border-top:1px solid #c8ced6;background:#f0f0f0}#sdbExpTabs button{min-height:22px;padding:1px 10px;border:1px solid transparent;border-radius:0;background:transparent;font-size:12px}
+#sdbExpTabs button.on{background:#fff;color:#111;border-color:#c8ced6;border-top-color:#fff;margin-top:-1px}
+#sdbExp .db{display:block;width:100%;text-align:left;margin:3px 0;min-height:26px;padding:2px 8px;background:#f7f7f7;border:1px solid #bbb;border-radius:2px}
+#sdbCenter{display:grid;grid-template-rows:auto minmax(0,1fr);margin:2px;min-height:0}
+#sdbViews{display:flex;gap:0;align-items:flex-end;overflow-x:auto;padding-left:2px}
+#sdbViews button{min-height:24px;padding:2px 10px;border:1px solid #c8ced6;border-bottom:none;border-radius:3px 3px 0 0;background:#e8e8e8;font-weight:600;font-size:12.5px;white-space:nowrap;margin-right:-1px}
+#sdbViews button.on{background:#fff;color:#111;border-color:#c8ced6;position:relative;top:1px;box-shadow:inset 0 2px 0 #3399ff}
+#sdbViews button .x{margin-left:6px;color:#888;font-weight:400}#sdbViews button .x:hover{color:#d00}
+#sdbViews button.plus{color:steelblue;background:#f4f4f4}
+#sdbHost{position:relative;background:#fff;border:1px solid #c8ced6;min-height:0;overflow:hidden}
+#sdbHost>.view{height:100%}#vModel{height:100%!important}
+#sdbStat{display:flex;align-items:center;background:#f0f0f0;border-top:1px solid #c0c0c0;font-size:12px;min-width:0}
+#sdbStat #status{position:static;flex:1;background:transparent;color:#111;height:auto;padding:0 8px}
+#sdbStat .bx{border-left:1px solid #c0c0c0;padding:0 8px;white-space:nowrap}#sdbStat select{width:auto;min-height:20px;padding:0 4px;font-size:12px;margin:0 4px}
+#plusMenu{position:fixed;z-index:45;background:#f2f2f2;border:1px solid #999;box-shadow:2px 3px 6px rgba(0,0,0,.25);padding:2px;display:none}
+#plusMenu.on{display:block}#plusMenu div{padding:3px 20px;cursor:default;white-space:nowrap}#plusMenu div:hover{background:#cce4f7}
+#side .xtra{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;overflow:hidden}#side .xtra>.sc{overflow:auto;padding:6px 8px}
+#side #connBody{height:100%!important}#side #outSide{border:0}
+#sideTabs{flex-wrap:wrap}
+#v3d{grid-template-rows:auto minmax(0,1fr) 22px}
+#v3dBar{display:flex;gap:2px;align-items:center;flex-wrap:wrap;padding:2px 4px;background:#e8eef5}#v3dBar button{min-height:24px;padding:0 7px;border-radius:2px;background:#f7f9fc;font-size:12px}
+#v3dBar select{width:auto;min-height:22px;padding:0 4px}#v3dCv{position:relative;overflow:hidden;background:#fff;cursor:grab;touch-action:none}#v3dCv svg{position:absolute;inset:0;width:100%;height:100%}
+#v3dSt{font-size:12px;color:#666;padding:2px 6px}
+button{min-height:28px;border-radius:3px;padding:3px 8px;background:#fdfdfd;border-color:#adadad}button:hover{background:#e5f1fb;border-color:#0078d7}button.on,button.on:hover{background:#2f7de1;color:#fff;border-color:#2f7de1}
+input,select{min-height:26px;border-radius:2px;padding:2px 5px}
+#vPlan{grid-template-columns:270px minmax(0,1fr) 6px var(--sideW,500px)}
+@media(max-width:900px){#sdbBody{grid-template-columns:minmax(0,1fr)}#sdbExp{display:none}}
+</style>
+<div id="sdbTitle"><b id="sdbName">StructDetailing</b><span class="mut">– Model</span><span class="sp"></span><i>Web</i><small id="sdbVer"></small></div>
+<div id="sdbMenu"></div>
+<div id="sdbTool"></div>
+<div id="sdbBody">
+  <div id="sdbExp"><div class="pg" id="sdbExpModel"></div><div class="pg" id="sdbExpDisp" hidden></div>
+    <div id="sdbExpTabs"><button data-e="m" class="on">Model</button><button data-e="d">Display</button></div></div>
+  <div id="sdbCenter"><div id="sdbViews"></div><div id="sdbHost"></div></div>
+</div>
+<div id="sdbPark" hidden></div>
+<div id="plusMenu"></div>
+<div id="top" hidden>
+  <b>StructDetailing <i>Web</i> <small id="ver"></small></b>
+  <button id="bNew">📄 ใหม่</button><button id="bSample">🧪 ตัวอย่าง</button><button id="bWh">🏭 โกดัง</button>
+  <button id="bEtabs" title="เลือกไฟล์ .e2k (+ ไฟล์ผลออกแบบ ETABS .csv ถ้ามี) → ออกแบบตามกฎหมายไทย → ผัง+ชิ้นส่วน">🏢 ETABS .e2k</button><input id="fEtabs" type="file" accept=".e2k,.$et,.csv" multiple hidden>
+  <select id="sEtEx" title="ตัวอย่าง ETABS (กฎหมายไทย)" style="width:auto;min-height:32px"><option value="">🇹🇭 ตัวอย่าง ETABS…</option><option value="CR-APT5">อาคารห้องพัก 5 ชั้น เชียงราย</option><option value="KK-WAREHOUSE">โกดัง 30x50 ขอนแก่น</option><option value="KK-OFFICE">สำนักงาน 2 ชั้น ขอนแก่น</option></select>
+  <button id="bOpen">📂 เปิด .sdproj</button><input id="fOpen" type="file" accept=".sdproj,.json" hidden>
+  <button id="bSave">💾 บันทึก .sdproj</button><button id="bUndo" title="Ctrl+Z">↶ ย้อน</button>
+  <span class="sp"></span>
+  <button id="bSheets">🗂 กรอบแบบ</button><button id="bDxf" class="pri">⬇ ส่งออก DXF (เปิดใน AutoCAD)</button>
+</div>
+<div id="tabs" hidden><button data-v="vSet">0 ตั้งค่า</button><button data-v="vPlan" class="on">1 ผังโครงสร้าง + ชิ้นส่วน</button><button data-v="vConn">2 จุดต่อเหล็ก / บันได / ผนัง</button><button data-v="vRep">4 รายการคำนวณ ETABS</button><button data-v="vOut">3 ชุดแบบ & กรอบแบบ</button><button data-v="vModel">5 🏢 Model (ETABS-style 2D/3D)</button></div>
+
+<style>
+#vSet{grid-template-columns:minmax(0,1fr);overflow:auto;padding:10px 14px 40px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:4px 18px}
+.fg{grid-column:1/-1;margin:10px 0 2px;font-weight:700;color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:3px}
+.fr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px;align-items:center}
+.fr label{font-size:13px}.fr label small{margin-left:4px}
+.fr input[type=checkbox]{width:20px;min-height:20px}
+</style>
+<section id="vSet" class="view"><div id="setForm" class="form"></div></section>
+
+<style>
+#vPlan{grid-template-columns:300px minmax(0,1fr) 6px var(--sideW,520px)}
+#tools{overflow:auto;padding:8px 10px 40px;border-right:1px solid var(--line)}
+.row{display:flex;gap:4px;flex-wrap:wrap;margin:3px 0}.row>*{flex:1 1 auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+.grid3 button,.grid2 button{font-size:12px;padding:4px}
+.seg{display:flex;flex-wrap:wrap;gap:3px}.seg button{flex:1 1 auto;font-size:12px;padding:4px 6px}
+#planList{max-height:96px;overflow:auto;border:1px solid var(--line);border-radius:5px}
+#planList div{padding:3px 7px;cursor:pointer}#planList div.on{background:var(--blue);color:#fff}
+#canvasWrap{position:relative;background:var(--cad);overflow:hidden;touch-action:none}
+#canvasWrap svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+#hint{position:absolute;left:8px;top:6px;right:8px;font-size:12px;color:#9fb0c0;pointer-events:none}
+#splitter{background:var(--line);cursor:col-resize}
+#side{display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid var(--line);overflow:hidden}
+#sideTabs{display:flex;gap:2px;padding:6px 6px 0;overflow-x:auto}#sideTabs button{font-size:12px;padding:4px 8px;white-space:nowrap}
+.mp{display:grid;grid-template-rows:minmax(0,46%) minmax(0,1fr);overflow:hidden;height:100%}
+.mpTop{display:grid;grid-template-columns:130px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px;padding:6px;border-bottom:1px solid var(--line);min-height:0;overflow:hidden}
+.mpList{overflow:auto;border:1px solid var(--line);border-radius:5px}.mpList div{padding:4px 7px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mpList div.on{background:var(--blue);color:#fff}.mpList div.on small{color:#dbe8ff}
+.mpForm{overflow:auto}.mpForm .form{grid-template-columns:minmax(0,1fr)}
+.mpPrev{position:relative;background:var(--cad);overflow:hidden}.mpPrev svg{position:absolute;inset:0;width:100%;height:100%}
+#ov .hov{fill:none;stroke:#00c853;stroke-width:3;vector-effect:non-scaling-stroke}
+#ov .sel{fill:none;stroke-width:4;vector-effect:non-scaling-stroke;animation:blink .84s steps(1) infinite}
+#ov .band{fill:rgba(47,125,225,.08);stroke:#2f7de1;stroke-width:1;vector-effect:non-scaling-stroke}
+#ov .band.cross{fill:rgba(0,200,83,.08);stroke:#00c853;stroke-dasharray:6 4}
+#ov .rub{fill:none;stroke:#ff2bd6;stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+@keyframes blink{0%{stroke:#00e676}50%{stroke:#ff2bd6}}
+.dim #base{opacity:.35}
+@media(max-width:900px){#vPlan{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 60vh auto;overflow:auto}#splitter{display:none}#tools{border:0}#side{min-height:70vh}}
+</style>
+<section id="vPlan" class="view on">
+  <div id="tools">
+    <h3>ผังในโครงการ</h3>
+    <div id="planList"></div>
+    <div class="grid3"><button id="pAdd">+ ผังใหม่</button><button id="pDup">⧉ คัดลอก</button><button id="pDel">✕ ลบ</button></div>
+    <div class="fr"><label>ชื่อผัง</label><input id="pName"></div>
+    <div class="fr"><label>ชนิด</label><select id="pKind"><option>Foundation</option><option>Floor</option></select></div>
+    <div class="fr"><label>ระดับ</label><input id="pLevel"></div>
+    <div class="fr"><label>Grid X (mm)</label><input id="pSx"></div>
+    <div class="fr"><label>Grid Y (mm)</label><input id="pSy"></div>
+    <small>เช่น 4000,4000,5000 หรือ 3x4000</small>
+    <h3>ชิ้นส่วน</h3>
+    <div class="seg" id="modes"></div>
+    <div class="fr"><label>Type/Mark</label><select id="markBox"></select></div>
+    <div class="seg"><button id="aPlace" class="on">วาง</button><button id="aSelect">เลือก/แก้ไข</button></div>
+    <div class="seg"><button id="posGrid" class="on">ตาม Grid</button><button id="posFree">อิสระ (นอก Grid)</button></div>
+    <div class="fr"><label>snap (mm)</label><input id="snap" value="50" inputmode="decimal"></div>
+    <div class="grid2"><button id="fillAll">วาง Mark นี้ทุกจุด</button><button id="clearKind">ล้างชนิดนี้</button></div>
+    <h3>การเลือก</h3>
+    <label class="mut"><input type="checkbox" id="onlyKind" style="width:auto;min-height:auto"> เลือกเฉพาะหมวดที่เลือกข้างบน</label>
+    <div class="grid3"><button id="sKind">เลือกทั้งหมวด</button><button id="sMark">เลือกตาม Type</button><button id="sAll">เลือกทั้งหมด</button></div>
+    <div class="grid3"><button id="sChange">เปลี่ยนเป็น Type</button><button id="sEdit">✏ แก้หน้าตัด</button><button id="sDel">🗑 ลบ (Del)</button></div>
+    <div class="grid2"><button id="tCopy">⧉ คัดลอก (Copy)</button><button id="tMove">✥ ย้าย (Move)</button></div>
+    <div class="fr"><label>กลุ่ม (Group)</label><input id="group" placeholder="เช่น BOILER BUILDING"></div>
+    <div class="grid2"><button id="gSet">กำหนดกลุ่ม</button><button id="gSel">เลือกทั้งกลุ่ม</button></div>
+    <div id="selInfo" class="mut"></div>
+    <h3>เส้น Grid</h3>
+    <div class="grid3"><button id="gX">+ แนวตั้ง 1,2…</button><button id="gY">+ แนวนอน A,B…</button><button id="gDel">− ลบเส้น</button></div>
+    <small>คลิก = เลือก/วาง • Ctrl+คลิก = เพิ่ม • ลากซ้าย→ขวา = อยู่ในกรอบ • ขวา→ซ้าย = แตะกรอบ • คลิกขวา = ลบ • ดับเบิลคลิก = แก้หน้าตัด • ล้อเมาส์ = ซูม • ปุ่มกลาง/Shift+ลาก = เลื่อน • Esc = ยกเลิก</small>
+  </div>
+  <div id="canvasWrap"><div id="hint"></div></div>
+  <div id="splitter"></div>
+  <div id="side"><div id="sideTabs"></div><div id="sideBody"></div></div>
+</section>
+
+<section id="vConn" class="view" style="grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)"><div class="seg" id="connKinds" style="padding:6px;max-width:720px"><button data-k="Connections" class="on">จุดต่อเหล็ก</button><button data-k="Stairs">บันได (Stair)</button><button data-k="Walls">ผนัง/ปล่องลิฟต์ (Wall)</button><button data-k="ContinuousBeams">คานต่อเนื่อง (CB)</button></div><div id="connBody" style="height:calc(100vh - 150px);min-height:300px"></div></section>
+<section id="vRep" class="view" style="grid-template-columns:minmax(0,1fr)"><div style="padding:10px;overflow:hidden;height:100%;box-sizing:border-box"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button id="bCalcPrint" style="font-weight:bold">📘 พิมพ์รายการคำนวณ → PDF</button><button id="bCalcHtml">⬇ รูปเล่มรายการคำนวณ (.html)</button><button id="bRepMd">⬇ สรุป (.md)</button><button id="bE2k">⬇ ไฟล์ ETABS (.e2k)</button><button id="bRedesign" class="pri" title="หน้าตัดที่แก้ในแท็บ 1 → เขียนกลับเข้าโมเดล ETABS → ออกแบบใหม่ + รายการคำนวณ + ไฟล์ _REDESIGN.e2k สำหรับ Run บน ETABS">🔁 Redesign ↔ ETABS</button></div><iframe id="calcFrame" style="width:100%;height:calc(100% - 44px);border:1px solid #ccc;background:#fff;display:none"></iframe><pre id="repBody" style="white-space:pre-wrap;font-size:12.5px;line-height:1.45">ยังไม่มีรายการคำนวณ – นำเข้าไฟล์ ETABS (.e2k) หรือเลือกตัวอย่าง ETABS ด้านบน</pre></div></section>
+
+<style>
+#vOut{grid-template-columns:400px minmax(0,1fr)}
+#outSide{overflow:auto;padding:8px 10px 40px;border-right:1px solid var(--line)}
+#outPrev{position:relative;background:var(--cad);overflow:hidden}#outPrev svg{position:absolute;inset:0;width:100%;height:100%}
+table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left}td input{min-height:26px;padding:2px 4px}
+#warn{font-size:12px;margin:6px 0}
+@media(max-width:900px){#vOut{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 60vh;overflow:auto}}
+</style>
+<section id="vOut" class="view">
+  <div id="outSide">
+    <h3>กรอบแบบ (Sheet)</h3>
+    <div id="sheetForm" class="form" style="grid-template-columns:minmax(0,1fr)"></div>
+    <div class="grid3"><button id="oAuto">⚙ จัด Auto</button><button id="oLock">📌 ล็อกผล → เลือกเอง</button><button id="oNone">🚫 ไม่ใช้กรอบ</button></div>
+    <div id="warn"></div>
+    <h3>แบบในชุด (ช่อง "แผ่น" เว้นว่าง = อัตโนมัติ)</h3>
+    <table><thead><tr><th>แผ่น</th><th>ผล</th><th>หมวด</th><th>ชื่อแบบ</th><th>1:</th></tr></thead><tbody id="dwgRows"></tbody></table>
+  </div>
+  <div id="outPrev"></div>
+</section>
+
+<style>
+#vModel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 0 minmax(0,1fr) 24px;height:calc(100vh - 112px);position:relative;font-family:"Segoe UI",Tahoma,sans-serif}
+#mMenu{display:flex;gap:0;background:#f3f3f3;border-bottom:1px solid #ccc;color:#111;font-size:13px;flex-wrap:wrap}
+#mMenu>div{position:relative}#mMenu>div>span{display:block;padding:4px 10px;cursor:default}#mMenu>div:hover>span{background:#cce4f7}
+.mDrop{display:none;position:absolute;left:0;top:100%;background:#f9f9f9;border:1px solid #999;min-width:300px;z-index:20;box-shadow:2px 3px 8px rgba(0,0,0,.25);padding:2px 0}
+#mMenu>div:hover>.mDrop{display:block}.mDrop>div{position:relative;padding:3px 26px 3px 26px;white-space:nowrap;display:flex;justify-content:space-between;gap:24px}
+.mDrop>div:hover{background:#cce4f7}.mDrop>div.dis{color:#888}.mDrop>div.sep{height:1px;background:#ccc;margin:3px 4px;padding:0}.mDrop>div>i{color:#555;font-style:normal}
+.mDrop>div:hover>.mDrop{display:block;left:100%;top:-3px}
+#mTool{display:flex;gap:2px;padding:3px 6px;background:#eef2f7;border-bottom:1px solid #ccd;flex-wrap:wrap;position:relative;align-items:center}
+#mTool .stp{display:flex;flex-direction:column;align-items:center;min-width:64px;min-height:44px;padding:2px 6px;line-height:1.1;font-size:11px;background:#f7f9fc;color:#123;border:1px solid #c5ccd6;border-radius:6px 6px 0 0}
+#mTool .stp b{font-size:17px;font-weight:400}#mTool .stp.open{background:#fff;border-color:#2f7de1;border-bottom-color:#fff;box-shadow:inset 0 3px 0 #2f7de1}
+#mTool .cur{margin-left:auto;font-size:12px;color:#123c78;padding:0 8px}
+#mFly{position:absolute;left:6px;right:6px;top:0;z-index:25;background:#fff;border:1px solid #2f7de1;border-radius:0 6px 6px 6px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:6px;display:none;flex-wrap:wrap;gap:4px}
+#mFly.on{display:flex}#mFly button{display:flex;flex-direction:column;align-items:center;min-width:78px;min-height:52px;padding:3px 6px;font-size:11.5px;line-height:1.15;background:#f7f9fc;color:#111;border:1px solid #d0d6de;border-radius:5px}
+#mFly button b{font-size:19px;font-weight:400}#mFly button:hover{background:#e3effd;border-color:#2f7de1}#mFly button.on{background:#2f7de1;color:#fff}
+#mFly .hd{width:100%;font-weight:700;color:#123c78;font-size:12.5px;display:flex;justify-content:space-between}#mFly .hd span{cursor:pointer;color:#888}#mTool button{min-height:28px;padding:2px 7px;background:#f7f9fc;color:#111;border-color:#c5ccd6;border-radius:3px}
+#mTool button.on{background:#2f7de1;color:#fff}
+#mWork{display:grid;grid-template-columns:240px minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden;background:#fff;color:#111}
+#mExp{overflow:auto;border-right:1px solid #ccd;font-size:12.5px;padding:4px 6px}#mExp b{display:block;background:#dfe6ee;margin:-4px -6px 4px;padding:4px 6px}
+#mExp details{margin-left:10px}#mExp summary{cursor:pointer}#mExp div.it{margin-left:22px;cursor:pointer;color:#123c78}
+#mVt{display:flex;flex-direction:column;gap:1px;background:#eef2f7;border-right:1px solid #ccd}#mVt button{min-height:28px;padding:0;background:#f7f9fc;color:#111;border-radius:2px;border-color:#c5ccd6}#mVt button.on{background:#2f7de1;color:#fff}
+.mPane{display:grid;grid-template-rows:24px minmax(0,1fr);border:1px solid #c0c8d2;min-height:0}.mPane.act{border-color:#2f9be1}
+.mPane>div:first-child{background:#dfe6ee;font-size:12px;padding:3px 8px;display:flex;gap:6px;align-items:center}.mPane select{min-height:20px;padding:0 4px;width:auto;font-size:12px;background:#fff;color:#111}
+.mPane .cv{position:relative;overflow:hidden;cursor:crosshair;touch-action:none}.mPane .cv svg{position:absolute;inset:0;width:100%;height:100%}
+#mStat{display:flex;gap:16px;align-items:center;background:#e9edf2;color:#111;font-size:12px;padding:2px 8px;border-top:1px solid #ccd}#mStat select{min-height:18px;padding:0 4px;width:auto;font-size:12px;background:#fff;color:#111}
+#mStart{position:absolute;inset:0;background:#f4f6f9;z-index:10;display:grid;grid-template-rows:auto 1fr;color:#111}
+#mStart header{background:#1c3f6e;color:#fff;padding:16px 24px}#mStart header h2{margin:0;font-size:28px;font-weight:600}#mStart header p{margin:2px 0 0;color:#cfe0f5}
+#mStart main{display:grid;grid-template-columns:300px 1fr 300px;gap:24px;padding:24px;overflow:auto}#mStart main button{display:block;width:100%;text-align:left;margin-bottom:10px;padding:10px 14px;background:#fff;color:#111}
+#mStart main button b{display:block;font-size:16px}#mStart main button small{color:#666}
+.mDlg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;place-items:center;z-index:30}.mDlg.on{display:grid}
+.mDlg>div{background:#fff;color:#111;border-radius:6px;width:min(900px,96vw);max-height:94vh;overflow:auto;padding:12px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4);font-size:13px}
+.mDlg fieldset{border:1px solid #bbb;border-radius:4px;margin:6px 0;padding:6px 10px}.mDlg legend{font-weight:600}
+.mDlg .r{display:grid;grid-template-columns:300px 1fr;gap:6px;align-items:center;margin:2px 0}.mDlg input,.mDlg select{background:#fff;color:#111;min-height:26px;padding:2px 6px}
+.mGal{display:flex;flex-wrap:wrap;gap:6px}.mGal>div{width:118px;border:1px solid #bbb;border-radius:4px;padding:4px;text-align:center;font-size:11px;cursor:pointer;background:#fff}.mGal>div.on{background:#fff59d;border-color:#d4b106}
+.mGal svg{width:110px;height:56px;background:#fff}
+.mDlg .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.mDlg .foot button{background:#f0f0f0;color:#111}.mDlg .foot button.pri{background:#2f7de1;color:#fff;border-color:#2f7de1}
+#mTbl table{font-size:12px}#mTbl td,#mTbl th{border:1px solid #ddd;padding:2px 6px}
+@media(max-width:1000px){#mWork{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}#mExp{display:none}}
+</style>
+<section id="vModel" class="view">
+  <div id="mMenu"></div>
+  <div id="mTool"></div><div id="mFlyHost" style="position:relative;height:0"><div id="mFly"></div></div>
+  <div id="mWork"><div id="mExp"></div>
+    <div class="mPane act" id="mP1"><div><b class="tt">Plan View</b><select class="vk"><option value="plan">Plan</option><option value="elev">Elevation</option><option value="3d">3-D</option></select><select class="vs"></select></div><div class="cv"></div></div>
+    <div class="mPane" id="mP2"><div><b class="tt">3-D View</b><select class="vk"><option value="plan">Plan</option><option value="elev">Elevation</option><option value="3d" selected>3-D</option></select><select class="vs"></select></div><div class="cv"></div></div>
+  </div>
+  <div id="mStat"><span id="mT1"></span><span id="mXY" style="min-width:230px"></span><span id="mMsg" style="flex:1;color:#123c78"></span><select id="mStories"><option>One Story</option><option>All Stories</option></select><select><option>Global</option></select><select><option>Metric MKS (kgf, m)</option></select></div>
+  <div id="mStart"><header><h2>StructDetailing Model</h2><p>Building modeler ETABS-style · วิเคราะห์ ออกแบบ (กฎกระทรวง 2566, ACI 318-19, AISC 360-22) → แบบรายละเอียด + รายการคำนวณ</p></header>
+    <main><div><h3 style="color:#111;font-size:20px">Start</h3><button data-c="new"><b>New Model</b><small>Model Initialization → New Model Quick Templates</small></button><button data-c="open"><b>Open Model</b><small>ETABS .e2k text file</small></button><button data-c="examples"><b>Thai Examples</b><small>เชียงราย 5 ชั้น · ขอนแก่น โกดัง/สำนักงาน</small></button></div>
+    <div><h3 style="color:#111;font-size:20px">Recent Models</h3><div id="mRecent" class="mut">(เปิดหรือบันทึกโมเดลแล้วจะแสดงที่นี่)</div></div>
+    <div><h3 style="color:#111;font-size:20px">Resources</h3><button data-c="help"><b>Documentation</b><small>คู่มือ + ขั้นตอนใช้งาน</small></button><button data-c="drawtruss"><b>Truss Wizard</b><small>Roof Truss 10 รูปแบบ (Howe, Warren, Bowstring …)</small></button></div></main></div>
+  <input id="mFile" type="file" accept=".e2k" hidden>
+</section>
+<div class="mDlg" id="mDlg"><div id="mDlgBox"></div></div>
+
+<style>
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:8}
+#dlg.on{display:grid}#dlgBox{background:var(--pane);border-radius:10px;width:min(1100px,96vw);height:min(760px,92vh);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#dlgHead{padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line)}#dlgFoot{padding:8px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
+#dlgBody{display:grid;grid-template-columns:380px minmax(0,1fr);overflow:hidden}#dlgForm{overflow:auto;padding:8px 10px}
+@media(max-width:700px){#dlgBody{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}}
+</style>
+<div id="dlg"><div id="dlgBox"><div id="dlgHead"></div><div id="dlgBody"><div id="dlgForm"></div><div class="mpPrev" id="dlgPrev"></div></div>
+<div id="dlgFoot"><button id="dlgCancel">ยกเลิก</button><button id="dlgOk" class="pri">💾 บันทึก</button></div></div></div>
+<section id="v3d" class="view"><div id="v3dBar"><b id="v3dTitle" style="margin:0 6px">3-D View</b><select id="v3dMode"></select><button data-y="3d" title="3-D View">3D</button><button data-y="xy" title="Plan view (ดูจากด้านบน)">XY</button><button data-y="xz" title="Elevation XZ (ด้านหน้า)">XZ</button><button data-y="yz" title="Elevation YZ (ด้านข้าง)">YZ</button><button data-y="l" title="Rotate –15°">⟲</button><button data-y="r" title="Rotate +15°">⟳</button><button data-y="fit" title="Restore Full View">⛶</button></div><div id="v3dCv"></div><div id="v3dSt">ลากซ้าย = หมุน • ปุ่มกลาง/Shift+ลาก = เลื่อน • ล้อเมาส์ = ซูม</div></section>
+<div id="sdbStat"><span id="status">พร้อม</span><span class="bx" id="sdbStatPlan"></span></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

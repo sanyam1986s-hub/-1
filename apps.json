@@ -215,6 +215,42 @@
       }
     },
     {
+      "id": "rcslender",
+      "name": "ออกแบบเสาชะลูด RC (Slender Column)",
+      "short": "RC Slender",
+      "category": "rc",
+      "status": "live",
+      "icon": "icons/apps/rcslender.svg",
+      "accent": [
+        "#0ea5e9",
+        "#f472b6"
+      ],
+      "standards": [
+        "ACI 318-19/25",
+        "กฎกระทรวง 2566",
+        "Moment magnification"
+      ],
+      "desc": "ออกแบบเสา คสล. ชะลูดจากโครงข้อแข็ง 2D ทั้งแกน X และ Y ด้วยวิธีขยายโมเมนต์ (ψ→k, Q, δs, δns) ตรวจ P-M และแรงสองแกน มี Autodesign เลือกขนาดเสาและเหล็กที่ถูกสุด พร้อมรายการคำนวณทีละขั้น",
+      "knownVersion": "1.3",
+      "tips": [
+        "กด โหลดตัวอย่างหนังสือ เพื่อลองกับเสา C1 30×70 ซม. 8-DB20 ก่อน แล้วกด คำนวณ",
+        "ใส่ความสูงชั้น grid คานและน้ำหนักบรรทุกของแต่ละ Frame X/Y แล้วเลือกมาตรฐาน Load combination",
+        "ดูกรณีวิกฤตและอัตราส่วน D/C ในตารางสรุป แถวที่เกิน 1.00 คือไม่ผ่าน",
+        "ใช้ Autodesign หาเหล็กหรือขนาดเสาที่ถูกสุด แล้วกด รัน Self-test เพื่อตรวจ engine (84 รายการ)"
+      ],
+      "goodFor": "เสาสูงหรือเสาที่ไม่มีคานยึด เสายื่น เสาโรงงาน ตรวจผลชะลูดและแรงสองแกน",
+      "version": {
+        "type": "regex",
+        "url": "apps/rcslender/index.html",
+        "pattern": "v(\\d+(?:\\.\\d+)+) ·"
+      },
+      "url": "apps/rcslender/",
+      "folder": "apps/rcslender",
+      "offline": {
+        "mode": "hub"
+      }
+    },
+    {
       "id": "warehouse",
       "name": "Warehouse Preview (โกดัง 30x48 ม.)",
       "short": "Warehouse",
@@ -284,6 +320,64 @@
       "folder": "apps/detailing",
       "offline": {
         "mode": "hub"
+      }
+    },
+    {
+      "id": "sdweb",
+      "name": "StructDetailing Web (หน้าต่าง SDB บนเว็บ)",
+      "short": "SD Web",
+      "category": "drawing",
+      "status": "live",
+      "icon": "icons/apps/sdweb.svg",
+      "accent": [
+        "#6366f1",
+        "#f472b6"
+      ],
+      "standards": [
+        "ACI 318-19",
+        "ฐานราก เสา คาน พื้น",
+        "โครงถัก"
+      ],
+      "desc": "StructDetailing ฉบับเว็บ: หน้าต่าง SDB แบบเดียวกับปลั๊กอิน AutoCAD วางฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น และโครงถักบนแปลน นำเข้า ETABS .e2k ออกแบบและทำตารางเหล็กเสริม ใช้ engine C# ตัวเดียวกับปลั๊กอิน (WebAssembly ทำงานในเครื่อง)",
+      "knownVersion": "1.15.0",
+      "tips": [
+        "เปิดครั้งแรกตอนต่อเน็ต รอโหลด engine สักครู่ (ประมาณ 7 MB) ครั้งต่อไปจะเร็วขึ้นและใช้ออฟไลน์ได้",
+        "เมนู Import เลือก Sample Model หรือ Warehouse Model เพื่อลองก่อน หรือนำเข้า ETABS .e2k ของงานจริง",
+        "เลือกแท็บชนิดชิ้นส่วน (ฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น โครงถัก) แล้ววางหรือแก้บนแปลน",
+        "งานบันทึกไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ ใช้ Save As เพื่อเก็บเป็นไฟล์"
+      ],
+      "goodFor": "ทำแปลนและตารางเหล็กเสริมฐานราก เสา คาน พื้น จากโมเดล ETABS โดยไม่ต้องเปิด AutoCAD",
+      "version": {
+        "type": "fingerprint",
+        "url": "apps/sdweb/index.html"
+      },
+      "url": "apps/sdweb/",
+      "folder": "apps/sdweb",
+      "offline": {
+        "mode": "hub",
+        "files": [
+          "app.js",
+          "_framework/StructDetailing.Core.2sthevyq9k.wasm",
+          "_framework/StructDetailing.Web.comgup0lsb.wasm",
+          "_framework/System.Collections.Concurrent.qapg7sxi1h.wasm",
+          "_framework/System.Collections.t45bpbl6fd.wasm",
+          "_framework/System.Console.sfeu9rvm1z.wasm",
+          "_framework/System.IO.Pipelines.mpr9yuumcl.wasm",
+          "_framework/System.Linq.7gjvpibheg.wasm",
+          "_framework/System.Memory.cotgkm665b.wasm",
+          "_framework/System.Private.CoreLib.a88ooo1mzg.wasm",
+          "_framework/System.Private.Uri.qbv1q1117j.wasm",
+          "_framework/System.Runtime.InteropServices.JavaScript.syuxyz5v6a.wasm",
+          "_framework/System.Runtime.z3o0qif1ck.wasm",
+          "_framework/System.Security.Cryptography.q4nyekbx9n.wasm",
+          "_framework/System.Text.Encodings.Web.kd8pjw8jwj.wasm",
+          "_framework/System.Text.Json.wdt13xu5qm.wasm",
+          "_framework/System.Text.RegularExpressions.c7z16wx4ki.wasm",
+          "_framework/dotnet.js",
+          "_framework/dotnet.native.3bptkeu1pi.wasm",
+          "_framework/dotnet.native.6ilbvndvcf.js",
+          "_framework/dotnet.runtime.v2rwe8u38b.js"
+        ]
       }
     },
     {

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ออกแบบเสาชะลูด RC</title>
+<meta name="claude:search" content="Web app for designing many slender reinforced concrete columns from 2D frame models in two directions, with automatic rebar and section sizing. Enter grid spans, storey heights, beams, load cases and code-based load combinations, then get moment magnification, biaxial checks, a P-M interaction diagram and a step-by-step calculation with ACI clause numbers. Looks like an engineering drawing sheet with a frame elevation, section sketch and interaction charts. Similar to spColumn or a column design calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#13262f);--sea:light-dark(#bfe3ee,#173847);
+--ink:light-dark(#13242e,#e4eef0);--mute:light-dark(#4d5f68,#9fb3ba);--line:light-dark(#d8dccb,#284652);
+--brown:light-dark(#a8551b,#e08a4c);--mag:light-dark(#d6127e,#ff4fae);--ok:light-dark(#11795a,#4fd1a1);--bad:light-dark(#c4211b,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,"IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1{font:800 clamp(26px,4vw,40px)/1.05 Overpass,"IBM Plex Sans Thai",sans-serif;margin:0}
+h2{font:700 21px/1.2 Overpass,"IBM Plex Sans Thai",sans-serif;margin:0 0 10px}
+h3{font-size:17px;margin:18px 0 6px;color:var(--brown)}
+header{background:var(--sea);padding:18px 16px 14px}
+.wrap{max-width:1240px;margin:0 auto}
+.hd{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.hd p{margin:4px 0 0;color:var(--mute);max-width:640px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,input,button,textarea{font:inherit;font-size:16px;color:var(--ink)}
+select{max-width:100%}
+label>select{display:block;width:100%}
+input[type=text]{width:100%}
+select,input[type=number],input[type=text],textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 8px;min-height:40px}
+input[type=number]{width:100%}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--panel);cursor:pointer;font-weight:600}
+button.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:1px}
+main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:16px;padding:16px}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.tabs button{min-height:38px;padding:0 10px;font-size:14px;border-color:var(--line)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}
+label{display:block;font-size:13px;color:var(--mute)}
+label.ck{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);min-height:40px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;vertical-align:top}
+th{color:var(--mute);font-weight:600;background:color-mix(in srgb,var(--sea) 45%,transparent)}
+td:first-child,th:first-child{text-align:left}
+.in td input{min-height:34px;padding:4px 5px;font-size:15px;min-width:58px}
+.in td input[type=checkbox]{min-width:0;width:20px;height:20px}
+.note{font-size:13px;color:var(--mute)}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center}
+.big{font:800 52px/1 Overpass,sans-serif}
+.st{font-size:13px;white-space:nowrap}.st td:nth-child(2),.st td:nth-child(6){white-space:normal;min-width:140px}
+.pass{color:var(--ok)}.fail{color:var(--bad)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.figs{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Overpass,"IBM Plex Sans Thai",sans-serif;fill:var(--ink)}
+.rbar{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-left:6px;background:var(--ok)}
+.rbar.f{background:var(--bad)}
+tr.gov td{background:color-mix(in srgb,var(--mag) 14%,transparent)}
+.rep{font-size:15px}
+.rep .eq{background:color-mix(in srgb,var(--sea) 35%,transparent);border-left:3px solid var(--brown);padding:6px 10px;margin:4px 0;font-family:"IBM Plex Sans Thai",Overpass,sans-serif;overflow-x:auto}
+.rep .cl{color:var(--brown);font-size:13px;font-weight:600}
+.ok,.ng{font-weight:700}.ok{color:var(--ok)}.ng{color:var(--bad)}
+.warn{color:var(--bad);font-size:14px}
+#err{color:var(--bad);font-weight:600}
+section+section{margin-top:16px}
+.pill{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600}
+#report>b{display:block;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:38px;padding:0 12px;font-size:14px;border-color:var(--line)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips button.ok{border-left:6px solid var(--ok)}.chips button.ng{border-left:6px solid var(--bad)}
+.chips label.ck{min-height:32px;font-size:14px;margin-right:6px}
+#planTbl tr[data-colsel]:hover td{background:color-mix(in srgb,var(--sea) 40%,transparent)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.opt{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:4px;font-size:14px}
+.opt.on{border:2px solid var(--mag)}.oph{font-size:16px}
+.tag{display:inline-block;background:var(--sea);border-radius:99px;padding:0 8px;font-size:12px;color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.alist tr[data-aopt]{cursor:pointer}.alist td{vertical-align:middle}
+.pop{position:fixed;inset:0;background:rgb(0 0 0 / .45);display:grid;place-items:center;padding:12px;z-index:50}
+.pop[hidden]{display:none}
+.popbox{background:var(--panel);color:var(--ink);border-radius:12px;max-width:760px;width:100%;max-height:calc(100vh - 24px);overflow:auto;padding:16px}
+.poph{display:flex;justify-content:space-between;align-items:center}.poph h2{margin:0}
+.popg{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:14px;align-items:start;margin-top:10px}
+@media(max-width:600px){.popg{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:981px){aside.card{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap hd">
+  <div><h1>ออกแบบเสาชะลูด RC — 2D frame ทั้ง 2 แกน</h1><span class="pill" title="เวอร์ชันโปรแกรม">v1.3 · 2026-12-15</span>
+  <p>Moment magnification method (δns, δs, Q, k จาก ψ) + biaxial + P-M diagram + load combination ตามกฎกระทรวง/วสท./ACI 318-08, 318-19, 318-25 — ขั้นตอนเดียวกับหนังสือ Slender Column v2</p></div>
+  <div class="bar">
+    <label>มาตรฐาน<br><select id="code"></select></label>
+    <label class="ck" id="svcWrap"><input type="checkbox" id="svcW" checked> W ที่ป้อน = ระดับใช้งาน (×1.6)</label>
+    <button class="pri" id="runBtn">คำนวณ</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <aside class="card" id="inputs">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="tabBody"></div>
+    <p class="note">ตัวอย่าง = อาคารในหนังสือ v2: Frame X 2 ช่วง × 3 ชั้น บนแนว y0, เสา C1 (x1) แกน Y เป็น cantilever 9 ม. และ C2 (x0) ไม่มี frame Y. ค่าที่ป้อนจะถูกจำไว้ในเบราว์เซอร์นี้</p>
+  </aside>
+
+  <div>
+    <section class="card"><h2>แปลนและสรุปเสาทุกต้น</h2><div id="plan"></div><div class="scroll" id="planTbl"></div></section>
+    <section class="card" id="sumCard"><div id="err"></div><div id="verdict"></div></section>
+    <section class="card" id="autoCard" hidden><h2>ผล Autodesign</h2><p class="note">เลือกรูปแบบเพื่อแสดงเฉพาะรายการของรูปแบบนั้น · เรียงจากราคาถูกสุด (คอนกรีต + เหล็ก + แบบหล่อ ต่อเมตร)</p><div id="autoBody"></div></section>
+    <section class="card"><h2>รูปด้าน frame และหน้าตัดเสา</h2><div class="figs"><div id="figX"></div><div id="figY"></div></div><div class="figs" style="margin-top:12px"><div id="figSec"></div><div id="figTake"></div></div></section>
+    <section class="card"><h2>P-M interaction diagram</h2><div class="figs"><div id="pmX"></div><div id="pmY"></div></div><div class="figs" style="margin-top:12px"><div id="cont"></div><div id="contNote" class="note"></div></div></section>
+    <section class="card"><h2>สรุปทุก load combination × ทุกชั้น</h2><div class="scroll" id="sumTbl"></div></section>
+    <section class="card rep"><h2>รายการคำนวณทีละขั้น</h2>
+      <div class="bar"><label>Combination<br><select id="selC"></select></label><label>ชั้น<br><select id="selS"></select></label><button id="govBtn">ไปที่กรณีวิกฤต</button></div>
+      <div id="report"></div></section>
+    <section class="card"><h2>บันทึก / โหลดข้อมูล (JSON)</h2>
+      <div class="bar"><button id="cpBtn">Copy JSON</button><button id="ldBtn">โหลดจากช่องนี้</button><button id="exBtn">โหลดตัวอย่างหนังสือ</button><span id="cpMsg" class="note"></span></div>
+      <textarea id="json" rows="5" style="width:100%;margin-top:8px"></textarea></section>
+    <section class="card" id="stCard"><h2>Self-test (ทดสอบ engine)</h2>
+      <p class="note">ตรวจ engine กับค่าในหนังสือ v1/v2, hand calc (สูตรปิด), alignment chart, φ, load combination และ Autodesign — ไม่แตะข้อมูลที่ป้อนไว้</p>
+      <div class="bar"><button class="pri" id="stBtn">รัน Self-test</button><span id="stMsg" class="note"></span></div>
+      <div class="scroll" id="stBody"></div></section>
+  </div>
+</main>
+<div id="pop" class="pop" hidden><div class="popbox" role="dialog" aria-modal="true" aria-labelledby="popTitle">
+  <div class="poph"><h2 id="popTitle">หน้าตัด</h2><button id="popClose" aria-label="ปิด">×</button></div>
+  <div id="popForm"></div><div id="popRes"></div>
+  <div class="bar" style="margin-top:10px"><button class="pri" id="popApply">นำไปใช้กับเสานี้</button><span class="note">แก้ค่าด้านบนแล้วผลตรวจจะอัปเดตเอง</span></div>
+</div></div>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tests.js"></script>
+</body>
+</html>
