@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="1.4.3">
-<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.4.3</title>
+<meta name="app-version" content="1.4.4">
+<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.4.4</title>
 <meta name="theme-color" content="#2563eb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/hub.css?v=1.4.3">
+<link rel="stylesheet" href="css/hub.css?v=1.4.4">
 <script>try{var t=localStorage.getItem('bobo.hub.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
   .doc{max-width:980px;margin:0 auto;padding:22px 20px 60px}
@@ -40,7 +40,7 @@
 <body>
 <div class="blob b1"></div><div class="blob b2"></div>
 <header class="top"><div class="top-in">
-  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.4.3 · ฉบับ 17 ธ.ค. 2569</small></span></a>
+  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.4.4 · ฉบับ 17 ธ.ค. 2569</small></span></a>
   <span class="sp"></span><a class="ibtn primary" href="./">← กลับหน้ารวมโปรแกรม</a>
 </div></header>
 
@@ -252,7 +252,7 @@
 </ol>
 <p><b>ตัวอย่างที่ 6 (v1.3.3, ตรวจซ้ำใน v1.3.7): ตรวจเสาอาคาร 2 ชั้นด้วย RCDC</b></p>
 <ol class="steps">
-<li>ที่หน้ารวม พิมพ์ <code>rcdc</code> → คลิกไอคอน <b>RCDC</b> ดูหัวโปรแกรมต้องขึ้น <b>v2.7.1 · 2026-12-18</b> (ถ้ายังเป็นรุ่นเก่า กด Ctrl+F5 หนึ่งครั้ง)</li>
+<li>ที่หน้ารวม พิมพ์ <code>rcdc</code> → คลิกไอคอน <b>RCDC</b> ดูหัวโปรแกรมต้องขึ้น <b>v2.7.2 · 2026-12-18</b> (ถ้ายังเป็นรุ่นเก่า กด Ctrl+F5 หนึ่งครั้ง)</li>
 <li>เปิดตัวอย่างในตัวโปรแกรม: ถ้าขึ้นหน้า <b>New</b> ให้เลือก <b>Use the built-in sample model (2-storey RC frame)</b> → กด <b>Create Project</b> (หรือเมนู File → Open → <b>Sample_2storey — ACI 318-19</b>) โปรแกรมออกแบบให้ทันที แถบสถานะล่างขึ้น “Design All completed — Column/Beam/Footing/Slab” หน่วย kgf · cm · ksc มาตรฐาน ACI 318-19 (ถ้าเคยเปิดงานไว้ RCDC จะเปิดงานล่าสุดที่บันทึกในเบราว์เซอร์ขึ้นมาก่อน ตัวเลขจะไม่ตรงกับคู่มือ ให้เปิดตัวอย่างใหม่ตามขั้นนี้)</li>
 <li>ช่อง <b>Design Element</b> เลือก <b>Column &amp; Wall</b> ตารางแสดงเสา C1–C12 ชั้นละ 12 ต้น 2 ช่วง (0–3.5 ม. และ 3.5–7 ม.) รวม <b>24 ท่อน ผ่านทั้งหมด</b> ทุกต้นขนาด 40×40 ซม. fc′240 : SD40 เหล็กยืน 8-DB16 (3×3) ปลอก RB9 @ 25 ซม.</li>
 <li>ตรวจค่า Pt ที่ตารางแสดง:
@@ -315,7 +315,7 @@
 </ol>
 <div class="note">รุ่น v2.5.x เขียนแบบเป็นหน่วย mm (เช่น ฐาน 1400 × 1400 × 300 และ DB16@200) แต่รายการคำนวณยังเป็น kgf · cm · ksc เหมือนเดิม ระดับ (+3.000) ยังเป็นเมตร ตารางผลเสามีช่อง Flexure Mz, My และ Shear Vy, Vz แยกทิศเพิ่มมา (เช่น เสา C1 ช่วง 0–3.5 ม.: 0.162, 0.058, 0.082, 0.025)<br>ตัวอย่างนี้ตรงกับบทที่ 15 ในคู่มือ RCDC ตรวจกับหน้าเว็บจริงจากตัวอย่างที่เปิดใหม่แล้ว</div>
 
-<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.4.3)</h2>
+<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.4.4)</h2>
 <table class="t">
 <tr><th>โปรแกรม</th><th>หมวด</th><th>สถานะ</th></tr>
 <tr><td>Anchor &amp; Support Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · ออฟไลน์ได้ (ระบบของตัวเอง)</td></tr>
@@ -323,7 +323,7 @@
 <tr><td>AI Structure 3D Builder</td><td>วิเคราะห์โครงสร้าง &amp; โมเดล 3D</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
 <tr><td>Bobo Plan2BOQ</td><td>ถอดแบบ &amp; BOQ</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
 <tr><td>AISC 360-22 ASD Steel Member Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/steel) · ออฟไลน์ได้</td></tr>
-<tr><td>Bobo RC Design Center (RCDC) v2.7.1 (อัปเดต v1.4.3)</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcdc) · ออฟไลน์ได้</td></tr>
+<tr><td>Bobo RC Design Center (RCDC) v2.7.2 (อัปเดต v1.4.4)</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcdc) · ออฟไลน์ได้</td></tr>
 <tr><td>ออกแบบเสาชะลูด RC v1.3 (ใหม่ v1.3.0)</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcslender) · ออฟไลน์ได้</td></tr>
 <tr><td>StructDetailing Web v1.23.1 (อัปเดต v1.3.2)</td><td>แบบรายละเอียด &amp; จุดต่อ</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/sdweb) · ออฟไลน์ได้หลังเปิดครั้งแรก · รุ่นเดียวกับปลั๊กอินล่าสุดใน Drive</td></tr>
 <tr><td>Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0 (ปลั๊กอินล่าสุด v1.23.1), AISC Bolt Preview v1.5.0</td><td>แบบรายละเอียด &amp; จุดต่อ</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/…) · ออฟไลน์ได้</td></tr>
@@ -416,6 +416,8 @@
 <div class="note">เปิดตั้งค่า “ลดการเคลื่อนไหว” (Reduce motion) ในเครื่องไว้ หน้ารวมจะปิดเอฟเฟกต์เคลื่อนไหวทั้งหมดให้เอง</div>
 
 <h2 id="changelog">12. ประวัติเวอร์ชัน</h2>
+<h3>v1.4.4 — 18 ธ.ค. 2569</h3>
+<ul><li>RCDC อัปเดตเป็น v2.7.2 (รุ่นล่าสุดใน Google Drive 18 ธ.ค.): ผังเสาและผังพื้นแสดงคาน เพิ่มแปลนโครงสร้างรวม (Framing Plan) พื้น คาน เสา พร้อมบันทึก DXF จัดกลุ่มคานตามแนว และจัดกลุ่มเสา/พื้นตาม Mark คู่มือ RCDC เพิ่มบทที่ 18 ไฟล์ตรวจแล้วไม่มีคีย์ API อีเมล เบอร์โทร หรือข้อมูลลูกค้า (รูป 112 รูปเท่าเดิม ไม่มีรูปใหม่) ไฟล์บนเว็บตรงกับไฟล์ใน Drive ทุกไบต์</li></ul>
 <h3>v1.4.3 — 18 ธ.ค. 2569</h3>
 <ul><li>RCDC อัปเดตเป็น v2.7.1 (รุ่นล่าสุดใน Google Drive 18 ธ.ค.): แบบฐานรากแผ่ใช้รูปแบบ F1/F2 ทุกหน้า และตั้งค่าวัสดุรองพื้นใต้ฐานรากได้ใน Footing Editor ไฟล์ตรวจแล้วไม่มีคีย์ API อีเมล เบอร์โทร หรือข้อมูลลูกค้า (รูป 112 รูปเท่าเดิม ไม่มีรูปใหม่) ไฟล์บนเว็บตรงกับไฟล์ใน Drive ทุกไบต์</li></ul>
 <h3>v1.4.2 — 18 ธ.ค. 2569</h3>
