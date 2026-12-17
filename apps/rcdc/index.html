@@ -139,6 +139,11 @@ table.g td.multi{line-height:1.15;white-space:pre}
 .fs{border:1px solid #dcdcdc;padding:6px 10px 8px;margin:0 0 8px}.fs legend{padding:0 4px}
 .f2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 18px}
 .fr{display:grid;grid-template-columns:1fr 110px 28px;gap:6px;align-items:center;margin:3px 0}
+/* v2.5.1 Drawing Set dialog: list (scrolls) + fixed settings column, no overlap; stacks on narrow windows */
+.dsg{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:4px 14px;align-items:start}.dsg .fs{min-width:0}.dsw{overflow:auto;max-height:62vh}
+.dsg #ds_tab th,.dsg #ds_tab td:last-child,.dsg #ds_tab td:nth-child(4){white-space:nowrap}.dsg #ds_tab td.l{min-width:170px}.dsg #ds_tab button{padding:0 4px}
+.dsr .fr{grid-template-columns:minmax(0,1fr) 190px 0}.dsr .fr label{white-space:normal;line-height:1.2}.dsr .fr select,.dsr .fr input,.dsr .fr button{width:100%;box-sizing:border-box}
+@media (max-width:900px){.dsg{grid-template-columns:1fr}}
 .fr input,.fr select{border:1px solid #bbb;padding:2px 4px;height:22px;background:#fff;text-align:right}.fr select{text-align:left}
 .ck{display:flex;gap:6px;align-items:center;margin:4px 0}.ck.dis{color:#999}
 .tree{list-style:none;margin:0;padding:4px;border:1px solid #aaa;background:#fff;max-height:300px;min-width:300px;overflow:auto}
@@ -180,7 +185,7 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.5.0';
+RC.VERSION = '2.5.1';
 RC.BUILD_DATE = '2026-12-18';
 
 /* ---------- unit conversion: STAAD unit words -> cm / kgf ---------- */
@@ -5268,7 +5273,7 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>v1.8.1 เหล็กต่อเนื่องที่หัวเสา</b>: คานที่ต่อกันที่เสาเดียวกัน (แม้คนละเบอร์) จะใช้เหล็กบน/ล่างชุดเดียวกันทั้งสองฝั่ง — ใช้ฝั่งที่มากกว่าเป็นหลัก; แก้ฝั่งหนึ่งใน Section Editor แล้วกดบันทึก ช่วงข้างเคียงเปลี่ยนตามอัตโนมัติ (เฉพาะ main bar) และตรวจกำลังใหม่ ถ้าไม่ผ่าน (เช่น εt < 0.004) ดูสาเหตุใน Reports → Failure Diagnostics' },
         { x: '<b>Section Editor v1.8</b> ① เหล็กชั้น 1 ② + เหล็กชั้น 2 (เพิ่ม/ลด layer เอง) ③ ชนิดปลอก 2 / 3 / 4 ขา ④ จัดปลอกอัตโนมัติ (ระยะตามแรงออกแบบ ปัดลง 2.5 cm ไม่เกิน s,max) ⑤ ระยะปลอกที่ได้ — แล้วกดตรวจสอบหน้าตัด / บันทึก', i: 'V16_section_layers' }
       ] },
-    { id: 'v25', t: '15. ใหม่ใน v2.5.0 — แบบหน่วย mm, เส้นบอกระยะมาตรฐาน, แบบพื้นบน+ล่าง, Footing Editor, Ratio แยกทิศ', p: 'รอบนี้ปรับแบบทุกแผ่นให้เป็นหน่วย mm และเส้นบอกระยะแบบมาตรฐาน, ปรับแบบพื้นตามตัวอย่างงานจริง, เพิ่มหน้าแก้ไขฐานรากแบบดับเบิลคลิก, เปลี่ยนขนาดปลอกแล้วจัดระยะ/จำนวนขาให้เอง และเพิ่ม Ratio ดัด/เฉือนแยกทิศในตารางผลทุกชิ้นส่วน',
+    { id: 'v25', t: '15. ใหม่ใน v2.5.0 / v2.5.1 — แบบหน่วย mm, เส้นบอกระยะมาตรฐาน, แบบพื้นบน+ล่าง, Footing Editor, Ratio แยกทิศ', p: 'รอบนี้ปรับแบบทุกแผ่นให้เป็นหน่วย mm และเส้นบอกระยะแบบมาตรฐาน, ปรับแบบพื้นตามตัวอย่างงานจริง, เพิ่มหน้าแก้ไขฐานรากแบบดับเบิลคลิก, เปลี่ยนขนาดปลอกแล้วจัดระยะ/จำนวนขาให้เอง และเพิ่ม Ratio ดัด/เฉือนแยกทิศในตารางผลทุกชิ้นส่วน',
       s: [
         { x: '<b>1) แบบทุกแผ่นเป็น mm</b> ① ขนาดหน้าตัด เช่น คาน 25×55 cm เขียนเป็น <b>(250x550)</b> ② ระยะในรูป (ระยะเหล็ก, L/4, L/2, ความหนาพื้น t = 120) เป็น mm ③ ระยะเหล็ก @ เป็น mm เช่น DB12@200 ④ ระดับ (+3.000) ยังเป็นเมตรตามมาตรฐานแบบ ⑤ รายการคำนวณ (Calc report) ยังใช้ kgf · cm · ksc เหมือนเดิม' },
         { x: '<b>2) เส้นบอกระยะ (Dimension) แบบมาตรฐาน</b> ① เส้นช่วย (extension line) เว้นห่างจากวัตถุเล็กน้อยและยื่นเลยเส้นบอกระยะ ② ปลายเป็นขีดเฉียง 45° (oblique tick) ③ ตัวเลขอยู่เหนือเส้น แนวตั้งหมุน 90° ④ DXF: เส้นอยู่ Layer <code>DIM</code> สี 16, ตัวเลขอยู่ Layer <code>DIMTXT</code> สี 6 (Magenta) ⑤ ช่วงคานมีทั้งระยะ <b>C/C</b> (ศูนย์กลางเสา) และ <b>CLEAR</b> (ผิวถึงผิว)' },
@@ -5277,7 +5282,8 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>5) Footing Editor</b> — ดับเบิลคลิกฐานรากในตารางผลหรือ Layout (หรือ Footing → Footing Editor) ① ซ้าย: รูป PLAN + SECTION อัปเดตทันที ② B, L, h (cm) — เว้นว่าง = Auto ③ เหล็กล่างแนว B และแนว L: เลือกขนาด (เปลี่ยนขนาดแล้วระยะ @ จัดให้เอง) หรือใส่ระยะเอง ④ ตารางตรวจสอบ: แรงดันดิน q ≤ qa, ดัดสองทิศ Mu ≤ φMn, เฉือนทางเดียว, เฉือนทะลุ, แรงแบกทาน พร้อม PASS/FAIL ⑤ Save = เก็บค่าและออกแบบใหม่ (ฐานรากที่แก้เองจะไม่ถูก Auto Group ล้างค่า) · Auto = ล้างค่าที่แก้ · Calc Report = รายการคำนวณเต็ม ⑥ ถ้าใส่ระยะเกิน s,max = min(3h, 45 cm) โปรแกรมขึ้น FAIL พร้อมข้อความ' },
         { x: '<b>ตัวอย่างจริง Footing Editor</b> (ไฟล์ตัวอย่าง sample.std, ฐานราก F-C1 เสา 40×40 cm, fc′ = 240 ksc, fy = 4000 ksc, covering 7.5 cm, qa = 10 t/m²): Auto ได้ 1.40×1.40×0.30 m, DB12 8 เส้น @200 ทั้งสองทิศ. แก้แนว L เป็น <b>DB16 @20 cm</b>:<br>As = 8 × 2.011 = 16.088 cm² (n = (140 − 2×7.5 − 1.6)/20 = 6.17 → 7 ช่อง + 1 = 8 เส้น); As,min = 0.0018 × 140 × 30 = 7.56 cm² ✓<br>a = As·fy/(0.85·fc′·b) = 16.088 × 4000/(0.85 × 240 × 140) = 64,352/28,560 = 2.253 cm<br>φMn = 0.9 × 16.088 × 4000 × (20.1 − 2.253/2) = 57,917 × 18.973 = 1,098,878 kg·cm = 10.99 t·m<br>Mu = 1.78 t·m → Ratio = 1.78/10.99 = <b>0.162 ≤ 1.0 PASS</b><br>แรงดันดิน q max = 8.61 t/m² ≤ qa = 10 t/m² → 0.861 <b>PASS</b>; เฉือนทางเดียว 0.456, เฉือนทะลุ 0.201 <b>PASS</b>' },
         { x: '<b>6) Ratio แยกชนิดและทิศในตารางผล</b> ① เสา: Flexure (biaxial) + <b>Flexure Mz, Flexure My</b> (แกนเดียว |M|/φMn) + <b>Shear Vy, Shear Vz</b> ② คาน: Flexure Ratio M3 (มากสุดของ ขอบ/กลาง/ขอบ บน-ล่าง) + Shear Ratio V2 (มากสุด 3 โซน) ③ พื้น: Flexure Short, Flexure Long, Shear ④ ฐานราก: Flexure L, Flexure B, One-way Shear, Punching ⑤ ฐานเสาเข็ม: Flexure L, Flexure B, One-way Shear, Punching ⑥ ช่องที่เกิน 1.0 เป็นสีแดง. ตัวอย่าง (sample.std เสาต้นแรก): Mz 0.162, My 0.058, Vy 0.082, Vz 0.025 — ค่าแกนเดียวต้องไม่เกินค่า biaxial เสมอ' },
-        { x: '<b>7) รูปตัดยาวคาน</b> ไม่แสดงข้อความ ANCHORAGE (ldh) ที่ปลายคานแล้ว เพื่อไม่ให้ทับเหล็กและเส้นบอกระยะ — ค่า ldh ยังอยู่ในรายการคำนวณ' }
+        { x: '<b>7) รูปตัดยาวคาน</b> ไม่แสดงข้อความ ANCHORAGE (ldh) ที่ปลายคานแล้ว เพื่อไม่ให้ทับเหล็กและเส้นบอกระยะ — ค่า ldh ยังอยู่ในรายการคำนวณ' },
+        { x: '<b>8) v2.5.1 — หน้าต่างชุดแบบรวม (Drawing Set)</b> เมนู Reports → ชุดแบบรวม ① ซ้าย: รายการแบบ ติ๊ก ✓ เลือก, ปุ่ม ▲▼ จัดลำดับ, ช่องสถานะ <b>พร้อม</b> / <b>ยังไม่ออกแบบ</b> (ถ้ารายการยาวเลื่อนดูในกรอบได้) ② ขวา: ตั้งค่าแผ่นงาน — กระดาษ, ภาษาในแบบ, กรอบแบบ, ข้อมูลกรอบ (โครงการ / ผู้ออกแบบ), สเกล, เลขแผ่น (คำนำหน้า + เริ่มเลข), รูปต่อแผ่น, จัดเรียงแผ่นต่อแถว ③ กด <b>สร้างชุดแบบ (Build)</b>. ตัวอย่างจริง: sample.std → Design All → เลือกทั้งหมด, A1, English, Auto (เริ่ม 1:10), คำนำหน้า S-, เริ่ม 1, รูปต่อแผ่น 2, 2 แผ่นต่อแถว → ได้ 35 แผ่น: สารบัญแบบ S-00 + แบบ 34 รูป S-01 … S-34 (รายการที่สถานะ ยังไม่ออกแบบ เช่น ฐานเสาเข็ม ถังน้ำ เหล็กรูปพรรณ ไม่มีแผ่นออกมา). ในเวอร์ชันนี้แก้ปัญหาป้ายชื่อของตั้งค่าแผ่นงานทับตารางรายการแบบเมื่อหน้าต่างแคบ' },
       ] },
     { id: 'faq', t: '16. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
@@ -6969,12 +6975,12 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     var c = dsetCfg();
     function avail(k) { var it = DSET_ITEMS.filter(function (q) { return q[0] === k; })[0], m = it[2]; return !m || Object.keys(st.res[m] || {}).length > 0; }
     function render() {
-      var h = '<div class="f2"><fieldset class="fs"><legend>รายการแบบ (เลือก / จัดลำดับ)</legend><table class="g" id="ds_tab"><tr><th>✓</th><th>แบบ</th><th>โหมด</th><th>สถานะ</th><th>ลำดับ</th></tr>' +
-        c.items.map(function (it, i) { var q = DSET_ITEMS.filter(function (x) { return x[0] === it.k; })[0]; if (!q) return ''; var ok = avail(it.k); return '<tr data-i="' + i + '"><td><input type="checkbox" class="ds_on"' + (it.on ? ' checked' : '') + '></td><td class="l">' + q[1] + '</td><td>' + (q[2] ? MODS[q[2]] || q[2] : '-') + '</td><td class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'พร้อม' : 'ยังไม่ออกแบบ') + '</td><td><button class="ds_up">▲</button><button class="ds_dn">▼</button></td></tr>'; }).join('') + '</table>' +
+      var h = '<div class="dsg"><fieldset class="fs dsl"><legend>รายการแบบ (เลือก / จัดลำดับ)</legend><div class="dsw"><table class="g" id="ds_tab"><tr><th>✓</th><th>แบบ</th><th>โหมด</th><th>สถานะ</th><th>ลำดับ</th></tr>' +
+        c.items.map(function (it, i) { var q = DSET_ITEMS.filter(function (x) { return x[0] === it.k; })[0]; if (!q) return ''; var ok = avail(it.k); return '<tr data-i="' + i + '"><td><input type="checkbox" class="ds_on"' + (it.on ? ' checked' : '') + '></td><td class="l">' + q[1] + '</td><td>' + (q[2] ? MODS[q[2]] || q[2] : '-') + '</td><td class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'พร้อม' : 'ยังไม่ออกแบบ') + '</td><td><button class="ds_up">▲</button><button class="ds_dn">▼</button></td></tr>'; }).join('') + '</table></div>' +
         '<p><button id="ds_all">เลือกทั้งหมด</button> <button id="ds_none">ไม่เลือก</button></p></fieldset>' +
-        '<fieldset class="fs"><legend>ตั้งค่าแผ่นงาน</legend>' +
+        '<fieldset class="fs dsr"><legend>ตั้งค่าแผ่นงาน</legend>' +
         '<div class="fr"><label>กระดาษ</label><select id="ds_paper">' + Object.keys(RC.PAPER).map(function (k) { return '<option' + (k === c.paper ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select><span></span></div>' +
-        '<div class="fr"><label>ภาษาในแบบ / Drawing language</label><select id="ds_lang"><option value="en"' + ((st.ST.draw.lang || 'en') === 'en' ? ' selected' : '') + '>English</option><option value="th"' + (st.ST.draw.lang === 'th' ? ' selected' : '') + '>ไทย + English</option></select></div>' +
+        '<div class="fr"><label>ภาษาในแบบ / Drawing language</label><select id="ds_lang"><option value="en"' + ((st.ST.draw.lang || 'en') === 'en' ? ' selected' : '') + '>English</option><option value="th"' + (st.ST.draw.lang === 'th' ? ' selected' : '') + '>ไทย + English</option></select><span></span></div>' +
         '<div class="fr"><label>กรอบแบบ</label><select id="ds_frame"><option value="company"' + ((st.ST.draw.frame || 'company') === 'company' ? ' selected' : '') + '>กรอบบริษัท (StructDetailing Title Block)</option><option value="simple"' + (st.ST.draw.frame === 'simple' ? ' selected' : '') + '>กรอบอย่างง่าย</option></select><span></span></div>' +
         '<div class="fr"><label>ข้อมูลกรอบ</label><button id="ds_tb" type="button">โครงการ / ผู้ออกแบบ…</button><span></span></div>' +
         '<div class="fr"><label>สเกล</label><select id="ds_scale"><option value="auto">Auto (เริ่ม 1:10)</option>' + RC.SCALES.map(function (k) { return '<option value="' + k + '"' + (String(k) === String(c.scale) ? ' selected' : '') + '>1:' + k + '</option>'; }).join('') + '</select><span></span></div>' +

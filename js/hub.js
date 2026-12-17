@@ -6,7 +6,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  const HUB_VERSION = '1.3.9';
+  const HUB_VERSION = '1.4.0';
   const V = window.BoboVersion;
   const $ = s => document.querySelector(s);
   const KEY = 'bobo.hub.state';
