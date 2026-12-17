@@ -74,7 +74,7 @@
         "url": "../anchor-app/manifest.webmanifest",
         "field": "version"
       },
-      "knownVersion": "2.14.8"
+      "knownVersion": "2.15.3"
     },
     {
       "id": "steel",
@@ -195,8 +195,8 @@
         "STAAD / ETABS",
         "kgf-cm-ksc"
       ],
-      "desc": "ออกแบบชิ้นส่วน คสล. ครบชุด (เสา คาน ฐานราก ฐานเข็ม พื้น ถังน้ำ) จากโมเดล STAAD.Pro .std หรือ ETABS .e2k แสดงรายการคำนวณทีละขั้น พร้อมตารางเหล็กเสริมและพิมพ์รายงาน",
-      "knownVersion": "1.6",
+      "desc": "ออกแบบชิ้นส่วน คสล. ครบชุด (เสา คาน ฐานราก ฐานเข็ม พื้น ถังน้ำ) จากโมเดล STAAD.Pro .std หรือ ETABS .e2k แสดงรายการคำนวณทีละขั้น พร้อมตารางเหล็กเสริมและพิมพ์รายงาน รุ่น v2.4 มีชุดแบบรวมพร้อมกรอบแบบบริษัท และรูปตัดตามยาวคานแสดงเสาที่จุดรองรับพร้อมเส้นตัด",
+      "knownVersion": "2.4.4",
       "tips": [
         "กด Sample Projects เพื่อลองกับโมเดลตัวอย่างก่อน หรือ Import STAAD .std / ETABS .e2k ของงานจริง",
         "เลือกชิ้นส่วน (เสา คาน ฐานราก พื้น) จากแผงซ้าย ตรวจค่า fc', fy และระยะหุ้มในหน้า Design Input",
@@ -205,8 +205,9 @@
       ],
       "goodFor": "ออกแบบอาคาร คสล. ทั้งหลังต่อจากผลวิเคราะห์ STAAD/ETABS, ตรวจแบบเสา-คาน-ฐานราก",
       "version": {
-        "type": "fingerprint",
-        "url": "apps/rcdc/index.html"
+        "type": "regex",
+        "url": "apps/rcdc/index.html",
+        "pattern": "VERSION = '(\\d+(?:\\.\\d+)+)'"
       },
       "url": "apps/rcdc/",
       "folder": "apps/rcdc",

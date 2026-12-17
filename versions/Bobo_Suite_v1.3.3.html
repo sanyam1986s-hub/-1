@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="app-version" content="1.3.3">
+<title>Bobo Engineering Suite v1.3.3 — ศูนย์รวมโปรแกรมวิศวกรรมโครงสร้าง</title>
+<meta name="description" content="ศูนย์รวมเว็บแอปวิศวกรรมโครงสร้างของ Bobo คลิกไอคอนแล้วใช้งานได้ทันที ใช้ได้ทั้งออนไลน์และออฟไลน์ อัปเดตเวอร์ชันอัตโนมัติ">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="https://sanyam1986s-hub.github.io/-1/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="https://sanyam1986s-hub.github.io/-1/icons/favicon-64.png">
+<link rel="icon" type="image/svg+xml" href="https://sanyam1986s-hub.github.io/-1/icons/logo.svg">
+<link rel="apple-touch-icon" href="https://sanyam1986s-hub.github.io/-1/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bobo Suite">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+[hidden]{display:none!important}
+/* ==========================================================================
+ * Bobo Hub — hub.css  (theme: sky blue × pink, light + dark)
+ * ========================================================================== */
+:root{
+  --blue:#2563eb; --sky:#38bdf8; --pink:#ec4899; --rose:#f472b6; --violet:#8b5cf6;
+  --grad:linear-gradient(135deg,#2563eb 0%,#38bdf8 45%,#f472b6 80%,#ec4899 100%);
+  --grad-soft:linear-gradient(135deg,rgba(56,189,248,.16),rgba(244,114,182,.16));
+  --bg:#f5f8ff; --bg2:#fff5fb; --surface:rgba(255,255,255,.78); --surface-solid:#fff;
+  --line:rgba(37,99,235,.12); --text:#0f1b3d; --muted:#5b6788; --faint:#8a94b3;
+  --ok:#059669; --warn:#d97706; --bad:#dc2626;
+  --shadow:0 10px 30px -12px rgba(37,99,235,.28),0 4px 12px -6px rgba(236,72,153,.18);
+  --shadow-lg:0 24px 60px -20px rgba(37,99,235,.38),0 10px 30px -14px rgba(236,72,153,.32);
+  --r:20px; --r-sm:12px;
+  --font:'IBM Plex Sans Thai','Sarabun','Noto Sans Thai','Segoe UI',system-ui,-apple-system,sans-serif;
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --bg:#0b1023; --bg2:#1a0f24; --surface:rgba(20,27,56,.72); --surface-solid:#151c3b;
+  --line:rgba(148,163,255,.16); --text:#eef2ff; --muted:#aab4d6; --faint:#7d87ab;
+  --shadow:0 10px 30px -12px rgba(0,0,0,.6),0 4px 14px -6px rgba(236,72,153,.25);
+  --shadow-lg:0 24px 60px -20px rgba(0,0,0,.7),0 10px 30px -14px rgba(236,72,153,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--hh,62px) + 70px)}
+body{font-family:var(--font);color:var(--text);background:linear-gradient(160deg,var(--bg) 0%,var(--bg2) 100%) fixed;min-height:100vh;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* soft background blobs */
+.blob{position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none}
+.blob.b1{width:520px;height:520px;background:#93c5fd;top:-160px;left:-140px}
+.blob.b2{width:460px;height:460px;background:#f9a8d4;top:30%;right:-160px}
+.blob.b3{width:380px;height:380px;background:#c4b5fd;bottom:-160px;left:25%;opacity:.35}
+html[data-theme="dark"] .blob{opacity:.22}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:30;backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
+.top-in{max-width:1240px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;min-width:0}
+.brand img{width:42px;height:42px;border-radius:13px;box-shadow:var(--shadow)}
+.brand b{display:block;font-size:17px;letter-spacing:.2px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.brand small{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(5,150,105,.18)}
+.pill.off .dot{background:var(--warn);box-shadow:0 0 0 3px rgba(217,119,6,.2)}
+.ibtn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;min-width:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;font-size:14px;text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
+.ibtn:hover{transform:translateY(-1px);box-shadow:var(--shadow);border-color:rgba(236,72,153,.35)}
+.ibtn.primary{background:var(--grad);color:#fff;border:0}
+.ibtn .badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--pink);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--bg)}
+.ibtn .lbl{display:inline}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- hero ---------- */
+main{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
+.hero{position:relative;overflow:hidden;border-radius:28px;padding:30px 30px 26px;background:var(--grad);color:#fff;box-shadow:var(--shadow-lg)}
+.hero::after{content:"";position:absolute;inset:0;background:radial-gradient(600px 240px at 85% -10%,rgba(255,255,255,.35),transparent 60%),radial-gradient(400px 200px at 0% 120%,rgba(255,255,255,.22),transparent 60%);pointer-events:none}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center}
+.hero h1{margin:0 0 6px;font-size:clamp(22px,3.2vw,32px);line-height:1.25;font-weight:700}
+.hero p{margin:0;opacity:.95;font-size:15px;max-width:640px}
+.hero .mascot{width:132px;height:132px;filter:drop-shadow(0 12px 24px rgba(0,0,0,.18))}
+.stats{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.stat{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);border-radius:14px;padding:8px 14px;backdrop-filter:blur(6px);font-size:13px}
+.stat b{font-size:20px;display:block;line-height:1.1}
+.search{position:relative;z-index:1;margin-top:18px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.95);border-radius:16px;padding:6px 8px 6px 16px;box-shadow:0 10px 30px -10px rgba(15,27,61,.35)}
+.search input{flex:1;border:0;outline:0;background:transparent;font:inherit;font-size:15.5px;color:#0f1b3d;padding:8px 0}
+.search kbd{font:12px/1 ui-monospace,monospace;color:#5b6788;border:1px solid #dbe3f5;border-radius:6px;padding:4px 6px}
+.search svg{flex:none;color:#2563eb}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:18px 2px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;font-size:14px;transition:all .15s;white-space:nowrap}
+.chip:hover{border-color:rgba(236,72,153,.45)}
+.chip.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:var(--shadow)}
+.chip .n{font-size:11.5px;opacity:.75;background:rgba(127,127,127,.15);border-radius:999px;padding:1px 7px}
+.chip.on .n{background:rgba(255,255,255,.25);opacity:1}
+
+/* ---------- sections ---------- */
+.sec{margin-top:26px}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.sec-h h2{margin:0;font-size:19px}
+.sec-h p{margin:0;color:var(--muted);font-size:13.5px}
+.recent{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.rc{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-decoration:none;box-shadow:var(--shadow);font-size:14px}
+.rc img{width:34px;height:34px;border-radius:10px}
+.rc small{display:block;color:var(--muted);font-size:11.5px}
+
+/* ---------- cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:18px}
+.card{position:relative;display:flex;flex-direction:column;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .2s,box-shadow .2s;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--a1),var(--a2))}
+.card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+.card.soon{opacity:.86}
+.card.soon:hover{transform:none}
+.launch{display:flex;gap:14px;align-items:flex-start;padding:18px 18px 10px;text-decoration:none;color:inherit;cursor:pointer;outline:none}
+.launch:focus-visible{box-shadow:inset 0 0 0 3px rgba(236,72,153,.55);border-radius:var(--r)}
+.ic{position:relative;flex:none;width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,var(--a1),var(--a2));display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px -10px var(--a1)}
+.ic img{width:44px;height:44px}
+.card:hover .ic{transform:rotate(-4deg) scale(1.04);transition:transform .2s}
+.ttl{min-width:0;flex:1}
+.ttl h3{margin:0;font-size:16.5px;line-height:1.3}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.ver{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;border-radius:7px;background:var(--grad-soft);color:var(--blue);border:1px solid var(--line)}
+html[data-theme="dark"] .ver{color:#93c5fd}
+.new{font-size:11.5px;font-weight:700;color:#fff;background:var(--pink);padding:3px 8px;border-radius:999px;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(236,72,153,.5)}50%{box-shadow:0 0 0 6px rgba(236,72,153,0)}}
+.off-ok{font-size:11.5px;color:var(--ok);font-weight:600}
+.dim{font-size:11.5px;color:var(--faint)}
+.desc{margin:0 18px;color:var(--muted);font-size:13.8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 18px 0}
+.tag{font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(37,99,235,.08);color:var(--blue);border:1px solid rgba(37,99,235,.14)}
+.tag:nth-child(2n){background:rgba(236,72,153,.08);color:#be185d;border-color:rgba(236,72,153,.18)}
+html[data-theme="dark"] .tag{color:#bfdbfe}
+html[data-theme="dark"] .tag:nth-child(2n){color:#fbcfe8}
+.tips{margin:12px 18px 0;padding:12px 14px;border-radius:14px;background:var(--grad-soft);border:1px dashed rgba(236,72,153,.35);font-size:13.4px;display:none}
+.tips.show{display:block;animation:fade .2s}
+.tips ol{margin:6px 0 4px;padding-left:20px}
+.tips li{margin:3px 0}
+.tips .good{margin-top:6px;color:var(--muted)}
+@keyframes fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.foot{margin-top:auto;display:flex;align-items:center;gap:8px;padding:14px 18px 16px}
+.go{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:12px;background:var(--grad);color:#fff;font-weight:600;text-decoration:none;font-size:14.5px;border:0;cursor:pointer;box-shadow:0 8px 18px -10px rgba(236,72,153,.8)}
+.go:hover{filter:brightness(1.06)}
+.go[aria-disabled="true"]{background:rgba(127,127,127,.18);color:var(--muted);box-shadow:none;cursor:default}
+.sbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface-solid);color:var(--text);cursor:pointer;font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+.sbtn:hover{border-color:rgba(236,72,153,.45)}
+.sbtn.on{color:#f59e0b}
+.sbtn[disabled]{opacity:.45;cursor:default}
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+
+/* ---------- panel / toast / modal ---------- */
+.toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 32px))}
+.toast{background:var(--surface-solid);border:1px solid var(--line);border-left:5px solid var(--pink);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow-lg);font-size:14px;animation:fade .2s}
+.toast b{display:block;margin-bottom:2px}
+.toast .act{margin-top:8px;display:flex;gap:8px}
+.toast button{border:0;border-radius:9px;padding:6px 12px;background:var(--grad);color:#fff;cursor:pointer;font-size:13px}
+.toast button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.drawer{position:fixed;top:64px;right:16px;z-index:50;width:min(400px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--surface-solid);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);padding:14px 16px;display:none}
+.drawer.show{display:block;animation:fade .15s}
+.drawer h4{margin:0 0 8px;font-size:15px}
+.log{list-style:none;margin:0;padding:0}
+.log li{padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+.log li:first-child{border-top:0}
+.log small{color:var(--muted)}
+footer{max-width:1240px;margin:0 auto;padding:20px 20px 40px;color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
+footer a{color:var(--blue)}
+html[data-theme="dark"] footer a{color:#93c5fd}
+
+@media (max-width:760px){
+  .hero{padding:22px 18px}
+  .hero-grid{grid-template-columns:1fr}
+  .hero .mascot{display:none}
+  .ibtn .lbl{display:none}
+  .brand small{display:none}
+  .pill .txt{display:none}
+  .top-in{padding:8px 12px;gap:8px}
+  main{padding:14px 12px 50px}
+  .grid{grid-template-columns:1fr}
+}
+
+/* ==========================================================================
+ * v1.1.0 design layer — sticky glass header, guided scrolling, motion
+ * (logic for these lives in js/fx.js; data/logic in js/hub.js is unchanged)
+ * ========================================================================== */
+/* subtle dot-grid canvas behind everything */
+.bg-dots{position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background-image:radial-gradient(rgba(37,99,235,.13) 1px,transparent 1.2px);background-size:22px 22px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 40%,transparent 100%)}
+html[data-theme="dark"] .bg-dots{background-image:radial-gradient(rgba(148,163,255,.14) 1px,transparent 1.2px)}
+.blob{animation:drift 22s ease-in-out infinite alternate}
+.blob.b2{animation-duration:26s;animation-delay:-6s}.blob.b3{animation-duration:30s;animation-delay:-12s}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,30px) scale(1.08)}100%{transform:translate(-30px,50px) scale(.96)}}
+
+/* ---------- sticky header: glass, shrinks after scrolling, gradient hairline ---------- */
+.top{transition:background .25s,box-shadow .25s,border-color .25s;border-bottom-color:transparent}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--grad);opacity:.35}
+.top-in{transition:padding .25s}
+.brand img{transition:width .25s,height .25s,border-radius .25s,transform .4s}
+.brand:hover img{transform:rotate(-8deg) scale(1.06)}
+.brand small{transition:opacity .2s,max-height .25s;max-height:20px;overflow:hidden}
+.top.scrolled{background:color-mix(in srgb,var(--bg) 82%,transparent);box-shadow:0 10px 30px -18px rgba(37,99,235,.45)}
+.top.scrolled .top-in{padding-top:6px;padding-bottom:6px}
+.top.scrolled .brand img{width:34px;height:34px;border-radius:11px}
+.top.scrolled .brand small{opacity:0;max-height:0}
+.top.scrolled .ibtn{height:34px;min-width:34px}
+/* reading progress bar along the bottom of the header */
+.progress{position:absolute;left:0;right:0;bottom:-1px;height:3px;pointer-events:none}
+.progress span{display:block;height:100%;background:var(--grad);transform-origin:0 50%;transform:scaleX(var(--p,0));border-radius:0 3px 3px 0;box-shadow:0 0 10px rgba(236,72,153,.55)}
+@supports (animation-timeline: scroll()){
+  .progress span{animation:prog linear both;animation-timeline:scroll(root)}
+  @keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+}
+.ibtn{transition:transform .15s,box-shadow .15s,border-color .15s,height .25s,min-width .25s}
+.ibtn:active{transform:scale(.96)}
+
+/* ---------- hero: living gradient, eyebrow, floating mascot ---------- */
+.hero{background-size:180% 180%;animation:aurora 14s ease-in-out infinite alternate}
+@keyframes aurora{0%{background-position:0% 40%}100%{background-position:100% 60%}}
+.hero::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(255,255,255,.18) 80%,transparent 90%);animation:sweep 12s linear infinite;pointer-events:none}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);margin-bottom:10px;backdrop-filter:blur(6px)}
+.hero h1{text-shadow:0 2px 18px rgba(15,27,61,.18);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.hero p{animation:rise .6s .08s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.hero .mascot{animation:float 5s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(2deg)}}
+.stat{transition:transform .2s,background .2s}
+.stat:hover{transform:translateY(-2px);background:rgba(255,255,255,.26)}
+.stat b{font-variant-numeric:tabular-nums}
+.search{transition:box-shadow .2s,transform .2s}
+.search:focus-within{box-shadow:0 0 0 4px rgba(255,255,255,.45),0 16px 40px -12px rgba(15,27,61,.45);transform:translateY(-1px)}
+
+/* ---------- sticky category bar under the header ---------- */
+.chipbar{position:sticky;top:var(--hh,62px);z-index:20;margin:0 -20px;padding:0 20px;transition:background .25s,box-shadow .25s}
+.chipbar.stuck{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(1.5) blur(14px);-webkit-backdrop-filter:saturate(1.5) blur(14px);box-shadow:0 12px 24px -20px rgba(37,99,235,.55)}
+.chipbar .chips{padding:12px 2px 10px}
+.chip{position:relative;transition:background .2s,color .2s,border-color .2s,transform .15s,box-shadow .2s}
+.chip:hover{transform:translateY(-1px)}
+.chip.spy:not(.on){border-color:rgba(236,72,153,.55);color:var(--pink);background:color-mix(in srgb,var(--pink) 8%,var(--surface))}
+html[data-theme="dark"] .chip.spy:not(.on){color:#f9a8d4}
+
+/* ---------- section headings with gradient accent ---------- */
+.sec-h h2{position:relative;padding-left:14px}
+.sec-h h2::before{content:"";position:absolute;left:0;top:.18em;bottom:.18em;width:5px;border-radius:4px;background:var(--grad)}
+
+/* ---------- cards: reveal on scroll, 3D tilt, spotlight, shine ---------- */
+.reveal{opacity:0;transform:translateY(22px) scale(.98)}
+.reveal.in{opacity:1;transform:none;transition:opacity .55s cubic-bezier(.2,.8,.2,1) var(--d,0ms),transform .55s cubic-bezier(.2,.8,.2,1) var(--d,0ms)}
+.card{transform-style:preserve-3d}
+.card.tilting{transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0)) translateY(-4px);transition:transform .08s linear,box-shadow .2s}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--a2) 22%,transparent),transparent 45%)}
+.card:hover::after{opacity:1}
+.card:hover{border-color:color-mix(in srgb,var(--a2) 40%,var(--line))}
+.ic{overflow:hidden}
+.ic::after{content:"";position:absolute;top:-60%;left:-60%;width:50%;height:220%;transform:rotate(25deg) translateX(-160%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)}
+.card:hover .ic::after{transform:rotate(25deg) translateX(420%);transition:transform .9s ease}
+.go{position:relative;overflow:hidden;transition:filter .15s,transform .15s,box-shadow .2s}
+.go:hover{transform:translateY(-1px);box-shadow:0 12px 24px -10px rgba(236,72,153,.9)}
+.go:active{transform:scale(.98)}
+.sbtn{transition:transform .15s,border-color .15s,background .15s}
+.sbtn:hover{transform:translateY(-1px)}
+.rc{transition:transform .2s,box-shadow .2s}
+.rc:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.toast{animation:toastIn .35s cubic-bezier(.2,.9,.25,1.2)}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ---------- back to top with progress ring ---------- */
+.to-top{position:fixed;left:16px;bottom:16px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;cursor:pointer;padding:3px;
+  background:conic-gradient(var(--pink) calc(var(--p,0)*360deg),color-mix(in srgb,var(--blue) 18%,transparent) 0);
+  box-shadow:var(--shadow-lg);opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .25s,transform .25s}
+.to-top span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:var(--surface-solid);color:var(--blue);font-size:20px;font-weight:700}
+.to-top.show{opacity:1;transform:none;pointer-events:auto}
+.to-top:hover span{color:var(--pink)}
+
+html{transition:background-color .3s}
+body,.card,.chip,.ibtn,.sbtn,.toast,.drawer{transition-property:background-color,color,border-color,box-shadow,transform,opacity}
+
+@media (max-width:760px){
+  .chipbar{margin:0 -12px;padding:0 12px}
+  .to-top{width:44px;height:44px;left:12px;bottom:12px}
+  .card.tilting{transform:none}
+}
+
+/* ---------- usage line + stars on cards ---------- */
+.usebar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:10px 18px 0;font-size:12.5px;color:var(--muted)}
+.stars{display:inline-flex;gap:1px}
+.star{border:0;background:none;padding:0 1px;font-size:16px;line-height:1;cursor:pointer;color:color-mix(in srgb,var(--faint) 55%,transparent);transition:transform .12s,color .12s}
+.star.on{color:#f59e0b;text-shadow:0 0 8px rgba(245,158,11,.35)}
+.stars:hover .star{color:#fbbf24}
+.stars .star:hover~.star{color:color-mix(in srgb,var(--faint) 55%,transparent)}
+.star:hover{transform:scale(1.25)}
+.stars.big .star{font-size:22px}
+.uses{white-space:nowrap}
+.sbtn.cm{position:relative}
+.sbtn.cm i{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;border-radius:9px;background:var(--blue);color:#fff;font:700 10.5px/17px var(--font);font-style:normal;padding:0 4px}
+
+/* ---------- tip of the moment ---------- */
+.tip{position:relative;z-index:1;display:flex;align-items:center;gap:8px;margin-top:12px;padding:8px 8px 8px 12px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);font-size:13.5px;backdrop-filter:blur(6px);min-height:40px}
+.tip:empty{display:none}
+.tip.swap{animation:rise .45s cubic-bezier(.2,.8,.2,1)}
+.tip-k{font-weight:700;white-space:nowrap}
+.tip-a{border:0;border-radius:999px;padding:2px 9px;background:rgba(255,255,255,.9);color:var(--blue);font:600 12px/1.6 var(--font);cursor:pointer;white-space:nowrap}
+.tip-t{flex:1;min-width:0}
+.tip-n{border:0;width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.22);color:#fff;font-size:18px;cursor:pointer;flex:none}
+
+/* ---------- sheet dialogs (app detail, stats) ---------- */
+.sheet{width:min(560px,calc(100vw - 24px));max-height:min(86vh,820px);border:1px solid var(--line);border-radius:24px;padding:22px 22px 18px;background:var(--surface-solid);color:var(--text);box-shadow:var(--shadow-lg);overflow:auto}
+.sheet[open]{animation:sheetIn .3s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes sheetIn{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+.sheet::backdrop{background:rgba(15,27,61,.42);backdrop-filter:blur(4px)}
+.sheet .x{position:sticky;top:0;float:right;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;z-index:2}
+.sheet h3{margin:0 0 4px;font-size:18px}
+.sheet h4{margin:18px 0 8px;font-size:15px}
+.sh-head{display:flex;gap:14px;align-items:center;margin-right:40px}
+.sh-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.kpi{border-radius:14px;padding:10px;background:var(--grad-soft);border:1px solid var(--line);font-size:12px;color:var(--muted);text-align:center}
+.kpi b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}
+.spark{display:flex;align-items:flex-end;gap:3px;height:46px;margin-top:10px;padding:6px;border-radius:12px;background:color-mix(in srgb,var(--blue) 5%,transparent)}
+.spark span{flex:1;border-radius:4px 4px 2px 2px;background:var(--grad);min-height:4px}
+.sh-tips{margin:0;padding-left:20px;font-size:14px}.sh-tips li{margin:4px 0}
+.cm-form textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);color:var(--text);resize:vertical}
+.cm-form textarea:focus{outline:2px solid color-mix(in srgb,var(--pink) 45%,transparent)}
+.cm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.cm-row .go{flex:none;padding:0 16px}
+.cm-list{list-style:none;margin:10px 0 0;padding:0}
+.cm-list li{padding:10px 12px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px;font-size:14px;background:var(--surface)}
+.cm-list p{margin:0 0 4px;white-space:pre-wrap;word-break:break-word}
+.cm-list small{color:var(--faint)}
+.link{border:0;background:none;color:var(--bad);cursor:pointer;font:inherit;padding:0}
+.small{font-size:12px}
+.go.wide{display:flex;margin-top:14px}
+.rank{list-style:none;margin:0;padding:0}
+.rank-btn{display:grid;grid-template-columns:30px 120px 1fr 34px;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;padding:6px 4px;border-radius:10px;cursor:pointer;text-align:left}
+.rank-btn:hover{background:var(--grad-soft)}
+.rank-btn img{width:30px;height:30px;border-radius:9px;padding:4px}
+.rank-btn .nm{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-btn .nm small{color:#f59e0b}
+.rank-btn .bar{height:8px;border-radius:5px;background:color-mix(in srgb,var(--blue) 10%,transparent);overflow:hidden}
+.rank-btn .bar i{display:block;height:100%;background:var(--grad);border-radius:5px}
+.rank-btn b{text-align:right;font-variant-numeric:tabular-nums}
+label.ibtn{cursor:pointer}
+@media (max-width:760px){
+  .sh-grid{grid-template-columns:repeat(2,1fr)}
+  .rank-btn{grid-template-columns:28px 90px 1fr 30px}
+  .tip-t{font-size:12.5px}
+  .sheet{border-radius:20px 20px 0 0;margin-bottom:0;width:100vw;max-width:100vw}
+}
+
+/* motion off when the user asks for it (OS setting): same layout, no movement */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+}
+
+</style>
+<script>/* apply saved theme before paint */try{var t=localStorage.getItem('bobo.hub.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<div class="bg-dots" aria-hidden="true"></div>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="./" aria-label="Bobo Engineering Suite หน้าแรก">
+      <img src="https://sanyam1986s-hub.github.io/-1/icons/logo.svg" alt="" width="42" height="42">
+      <span><b>Bobo Engineering Suite</b><small>ศูนย์รวมโปรแกรมวิศวกรรมโครงสร้าง</small></span>
+    </a>
+    <span class="sp"></span>
+    <span class="pill" id="net" title="สถานะการเชื่อมต่อ"><span class="dot"></span><span class="txt">ออนไลน์</span></span>
+    <button class="ibtn" id="btnCheck" title="ตรวจหาเวอร์ชันใหม่ของทุกโปรแกรม"><span id="icCheck">⟳</span><span class="lbl">ตรวจอัปเดต</span></button>
+    <button class="ibtn" id="btnStats" title="สถิติการใช้งาน ดาว และความคิดเห็น">📊<span class="lbl">สถิติ</span></button>
+    <button class="ibtn" id="btnLog" title="ประวัติการอัปเดต" aria-haspopup="true">🔔<span class="badge" id="logBadge" hidden>0</span></button>
+    <button class="ibtn" id="btnTheme" title="สลับโหมดสว่าง/มืด">🌓</button>
+    <a class="ibtn" id="btnHelp" href="https://sanyam1986s-hub.github.io/-1/help.html" title="คู่มือการใช้งาน">❔<span class="lbl">คู่มือ</span></a>
+    <button class="ibtn primary" id="btnInstall" hidden title="ติดตั้งลงเครื่อง ใช้แบบแอปได้แม้ไม่มีเน็ต">⬇<span class="lbl">ติดตั้ง</span></button>
+  </div>
+  <div class="progress" aria-hidden="true"><span></span></div>
+</header>
+
+<div class="drawer" id="drawer" role="dialog" aria-label="ประวัติการอัปเดต">
+  <h4>🔔 อัปเดตล่าสุดของโปรแกรม</h4>
+  <ul class="log" id="logList"></ul>
+</div>
+
+<main>
+  <section class="hero" aria-label="ยินดีต้อนรับ">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow">✦ Bobo Engineering Suite</span>
+        <h1 id="greet">สวัสดีครับ วันนี้จะใช้โปรแกรมไหนดี?</h1>
+        <p>รวมทุกเว็บแอปวิศวกรรมโครงสร้างของ Bobo ไว้ในที่เดียว คลิกไอคอนแล้วใช้งานได้ทันที ใช้ได้ทั้งออนไลน์และออฟไลน์ และแจ้งเตือนเองเมื่อโปรแกรมไหนมีเวอร์ชันใหม่</p>
+      </div>
+      <img class="mascot" src="https://sanyam1986s-hub.github.io/-1/icons/mascot.svg" alt="Bobo">
+    </div>
+    <div class="stats" id="stats"></div>
+    <label class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="sr">ค้นหาโปรแกรม</span>
+      <input id="q" type="search" placeholder="ค้นหา เช่น anchor, BOQ, ACI 318, 3D…" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+    <div class="tip" id="tip" aria-live="polite"></div>
+  </section>
+
+  <div class="chipbar"><nav class="chips" id="chips" aria-label="หมวดโปรแกรม"></nav></div>
+  <section class="sec" id="recentSec" hidden>
+    <div class="sec-h"><h2>🕘 ใช้ล่าสุด</h2></div>
+    <div class="recent" id="recent"></div>
+  </section>
+  <div id="sections"></div>
+</main>
+
+<footer>
+  <span>Bobo Engineering Suite <b id="hubVer">v1.3.3</b> · <span id="lastCheck">ยังไม่ได้ตรวจอัปเดต</span></span>
+  <span><a href="https://sanyam1986s-hub.github.io/-1/help.html">📘 คู่มือการใช้งาน</a> · <a href="https://sanyam1986s-hub.github.io/-1/help.html#changelog">ประวัติเวอร์ชัน</a> · ใช้เพื่องานวิศวกรรม ผลคำนวณต้องตรวจทานโดยวิศวกรผู้รับผิดชอบ</span>
+</footer>
+
+<dialog class="sheet" id="sheet" aria-label="รายละเอียดโปรแกรม">
+  <button class="x" type="button" data-close="sheet" aria-label="ปิด">✕</button>
+  <div id="sheetBody"></div>
+</dialog>
+<dialog class="sheet" id="statsDlg" aria-label="สถิติการใช้งาน">
+  <button class="x" type="button" data-close="statsDlg" aria-label="ปิด">✕</button>
+  <h3>📊 สถิติการใช้งานบนเครื่องนี้</h3>
+  <div id="statsBody"></div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<button class="to-top" id="toTop" type="button" title="กลับขึ้นด้านบน" aria-label="กลับขึ้นด้านบน"><span>↑</span></button>
+
+<script>
+/* ==========================================================================
+ * Bobo Hub — version-core.js
+ * Pure logic (no DOM): parse/compare versions, pull a version out of an
+ * app's page or manifest, and decide whether an app has a new update.
+ * Works in the browser (window.BoboVersion) and in Node (module.exports)
+ * so the same code is unit-tested in tests/run-tests.js.
+ * ========================================================================== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.BoboVersion = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /** "v2.13.4" | "2.13" | "5.9" -> [2,13,4] ; returns null when not a version */
+  function parseVersion(v) {
+    if (v == null) return null;
+    const m = String(v).trim().match(/^v?(\d+(?:\.\d+){0,3})/i);
+    if (!m) return null;
+    return m[1].split('.').map(n => parseInt(n, 10));
+  }
+
+  /** Compare two versions. Returns 1 (a>b), -1 (a<b), 0 (equal), null (cannot compare). */
+  function compareVersions(a, b) {
+    const pa = parseVersion(a), pb = parseVersion(b);
+    if (!pa || !pb) return null;
+    const n = Math.max(pa.length, pb.length);
+    for (let i = 0; i < n; i++) {
+      const x = pa[i] || 0, y = pb[i] || 0;
+      if (x > y) return 1;
+      if (x < y) return -1;
+    }
+    return 0;
+  }
+
+  /** Normalise to "2.13.4" (no leading v). */
+  function cleanVersion(v) {
+    const p = parseVersion(v);
+    return p ? p.join('.') : null;
+  }
+
+  /**
+   * Find a version in a page's HTML.
+   * Order: explicit regex from apps.json -> <meta name="app-version"> -> version in <title>.
+   */
+  function versionFromHtml(html, pattern) {
+    if (!html) return null;
+    if (pattern) {
+      try {
+        const m = html.match(new RegExp(pattern));
+        if (m && m[1]) return cleanVersion(m[1]);
+      } catch (e) { /* bad pattern: fall through */ }
+    }
+    const meta = html.match(/<meta[^>]+name=["']app-version["'][^>]*content=["']([^"']+)["']/i) ||
+                 html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*name=["']app-version["']/i);
+    if (meta) return cleanVersion(meta[1]);
+    const title = html.match(/<title>([^<]*)<\/title>/i);
+    if (title) {
+      const t = title[1].match(/\bv(\d+(?:\.\d+){1,3})\b/i);
+      if (t) return cleanVersion(t[1]);
+    }
+    return null;
+  }
+
+  /** Version field from a web-app manifest (JSON text or object). */
+  function versionFromManifest(json, field) {
+    try {
+      const o = typeof json === 'string' ? JSON.parse(json) : json;
+      const v = o && o[field || 'version'];
+      return v ? cleanVersion(v) : null;
+    } catch (e) { return null; }
+  }
+
+  /** Small, fast, stable fingerprint of a text (FNV-1a 32-bit, hex). */
+  function fingerprint(text) {
+    let h = 0x811c9dc5;
+    const s = String(text || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+
+  /**
+   * Decide what changed between what the user last saw and what was detected now.
+   * seen / now = { version: "2.13.4"|null, hash: "ab12cd34"|null }
+   * Returns { isNew: bool, kind: 'first'|'version'|'content'|'same' }
+   */
+  function diffState(seen, now) {
+    if (!now || (!now.version && !now.hash)) return { isNew: false, kind: 'same' };
+    if (!seen || (!seen.version && !seen.hash)) return { isNew: false, kind: 'first' };
+    if (now.version && seen.version) {
+      const c = compareVersions(now.version, seen.version);
+      if (c === 1) return { isNew: true, kind: 'version' };
+      if (c === 0) {
+        // same number: only call it new if the page itself changed AND we have no number change
+        return { isNew: false, kind: 'same' };
+      }
+      return { isNew: false, kind: 'same' }; // rolled back -> not "new"
+    }
+    if (now.hash && seen.hash && now.hash !== seen.hash) return { isNew: true, kind: 'content' };
+    return { isNew: false, kind: 'same' };
+  }
+
+  /** Thai short date from an HTTP date / ISO string: "16 ธ.ค. 2569" */
+  function thaiDate(d) {
+    const dt = d instanceof Date ? d : new Date(d);
+    if (isNaN(dt)) return '';
+    const m = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    return dt.getDate() + ' ' + m[dt.getMonth()] + ' ' + (dt.getFullYear() + 543);
+  }
+
+  /** Find local assets (same folder) and allow-listed CDN assets referenced by an app's HTML. */
+  const CDN_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'esm.sh'];
+  function assetsFromHtml(html) {
+    const local = new Set(), cdn = new Set();
+    const re = /<(?:script|link|img)\b[^>]*?\b(?:src|href)=["']([^"'#?]+(?:\?[^"'#]*)?)["']/gi;
+    let m;
+    while ((m = re.exec(html || ''))) {
+      const u = m[1];
+      if (u.includes('${') || u.includes("'+") || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('mailto:')) continue;
+      if (/^https?:\/\//i.test(u)) {
+        try { if (CDN_HOSTS.includes(new URL(u).hostname)) cdn.add(u); } catch (e) {}
+      } else if (!u.startsWith('/') && !u.startsWith('..') && !/^[a-z]+:/i.test(u)) {
+        if (/\.(js|css|json|webmanifest|png|svg|jpg|jpeg|webp|ico|woff2?)$/i.test(u.split('?')[0])) local.add(u);
+      }
+    }
+    return { local: [...local], cdn: [...cdn] };
+  }
+
+  return { parseVersion, compareVersions, cleanVersion, versionFromHtml, versionFromManifest,
+           fingerprint, diffState, thaiDate, assetsFromHtml, CDN_HOSTS };
+});
+
+</script>
+<script>window.BOBO_APPS={"schema": 1, "updated": "2026-12-16", "categories": [{"id": "analysis", "name": "วิเคราะห์โครงสร้าง & โมเดล 3D", "icon": "📐", "desc": "วิเคราะห์โครงข้อแข็ง 2D และสร้างโมเดล 3D จากแบบด้วย AI"}, {"id": "design", "name": "ออกแบบเหล็ก & จุดยึด", "icon": "🔩", "desc": "Anchor to Concrete, Support เหล็ก, ชิ้นส่วนเหล็กรูปพรรณ ASD ตามมาตรฐาน ACI / AISC"}, {"id": "rc", "name": "ออกแบบคอนกรีตเสริมเหล็ก", "icon": "🏗️", "desc": "ออกแบบเสา คาน ฐานราก พื้น ถังน้ำ จากโมเดล STAAD.Pro / ETABS ตาม ACI 318"}, {"id": "drawing", "name": "แบบรายละเอียด & จุดต่อ", "icon": "🗂️", "desc": "ดูตัวอย่างแบบรายละเอียดโครงสร้าง แบบโกดัง และจุดต่อสลักเกลียว AISC แบบซูม/เลื่อนได้"}, {"id": "boq", "name": "ถอดแบบ & BOQ", "icon": "📊", "desc": "อ่านแบบ ถอดปริมาณวัสดุ และทำ BOQ อัตโนมัติ"}, {"id": "soon", "name": "กำลังพัฒนา / ยังไม่ขึ้นเว็บ", "icon": "🛠️", "desc": "โปรแกรมที่ยังไม่ได้นำขึ้นเว็บ (มีเหตุผลแจ้งในการ์ด)"}], "apps": [{"id": "anchor", "name": "Anchor & Support Design", "short": "Anchor Design", "category": "design", "status": "live", "url": "https://sanyam1986s-hub.github.io/anchor-app/", "folder": "anchor-app", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/anchor.svg", "accent": ["#2563eb", "#ec4899"], "standards": ["ACI 318-25 บทที่ 17", "AISC 360-22", "วสท."], "desc": "ออกแบบ/ตรวจสอบ Anchor ยึดคอนกรีต และ Support เหล็กพร้อมจุดต่อ มีแบบมาตรฐาน S-01…S-14 รายการคำนวณละเอียดทีละสมการ ภาพ 2D/3D และส่งออกรายงาน", "tips": ["เลือกชนิด Support จากแกลเลอรี (เช่น ท่อดับเพลิงยึดใต้คานปูน) แล้วกรอกน้ำหนักท่อ/อุปกรณ์", "ใส่ขนาด Anchor, ระยะฝัง hef และระยะขอบ แล้วกด คำนวณ จะได้ผล PASS/FAIL ทุกโหมดการวิบัติ", "ถ้า FAIL ให้ดูบรรทัดสีแดงในรายการคำนวณ แล้วปรับขนาด/ระยะ หรือกด ออกแบบอัตโนมัติ", "กดปุ่ม Help ในโปรแกรมเพื่อดูคู่มือทีละขั้นพร้อมตัวอย่างจริง"], "goodFor": "งานติดตั้งท่อ/ราง/อุปกรณ์ยึดคอนกรีต, ตรวจแบบ Support หน้างาน", "offline": {"mode": "own-sw"}, "version": {"type": "manifest", "url": "https://sanyam1986s-hub.github.io/anchor-app/manifest.webmanifest", "field": "version"}, "knownVersion": "2.15.3"}, {"id": "steel", "name": "AISC 360-22 ASD Steel Member Design", "short": "Steel ASD", "category": "design", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/steel.svg", "accent": ["#0284c7", "#db2777"], "standards": ["AISC 360-22", "ASD", "AISI S100-16"], "desc": "ออกแบบชิ้นส่วนเหล็กรูปพรรณแบบ ASD ครบทุกสภาวะ (แรงดึง แรงอัด แรงดัด แรงเฉือน แรงรวม H1.1 และ P-Delta) 6 ตระกูลหน้าตัด แสดงขั้นตอนคำนวณพร้อมรูปตัด หน่วย kgf-cm-ksc", "tips": ["เลือกตระกูลหน้าตัด (H, C, L, LC, ท่อ ฯลฯ) จากการ์ดหน้าแรก", "ในหน้าต่างออกแบบ เลือกแท็บสภาวะ (แรงดึง/อัด/ดัด/เฉือน/รวม) กรอกแรงและความยาว แล้วกด คำนวณ", "ดูผล ผ่าน/ไม่ผ่าน และค่า Ω ในแต่ละขั้น ถ้าไม่ผ่านให้เปลี่ยนหน้าตัดแล้วคำนวณใหม่", "กด 🖨 พิมพ์ PDF หรือส่ง LINE เพื่อแนบรายการคำนวณ"], "goodFor": "ตรวจหน้าตัดเหล็ก คาน เสา แป โครงถัก งานหลังคาและโรงงาน", "version": {"type": "fingerprint", "url": "https://sanyam1986s-hub.github.io/s/steel/index.html"}, "url": "https://sanyam1986s-hub.github.io/s/steel/", "folder": "apps/steel", "offline": {"mode": "hub"}}, {"id": "sa2d", "name": "SA2D วิเคราะห์โครงสร้าง 2D", "short": "SA2D", "category": "analysis", "status": "live", "url": "https://sanyam1986s-hub.github.io/BO2D/", "folder": "BO2D", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/sa2d.svg", "accent": ["#0ea5e9", "#a855f7"], "standards": ["Matrix Stiffness", "สไตล์ Multiframe"], "desc": "วิเคราะห์โครงข้อแข็ง/โครงถัก 2D หาแรงภายใน โมเมนต์ แรงเฉือน การโก่งตัว และแรงปฏิกิริยา พร้อมกราฟ BMD/SFD", "tips": ["วาดจุดต่อ (Node) และชิ้นส่วน (Member) หรือเลือกโครงสร้างตัวอย่างจากเมนู", "กำหนดหน้าตัด วัสดุ จุดรองรับ และน้ำหนักบรรทุก แยกตาม Load Case", "กด Run Analysis แล้วดูผลแรงภายในและการโก่งตัว เทียบค่ายอมให้ L/360", "ตรวจผลรวมแรงปฏิกิริยาให้เท่ากับน้ำหนักรวมทุกครั้งก่อนนำไปออกแบบ"], "goodFor": "คาน โครงข้อแข็ง โครงหลังคา งานตรวจสอบเร็วหน้างาน", "offline": {"mode": "proxy"}, "version": {"type": "fingerprint", "url": "https://sanyam1986s-hub.github.io/BO2D/index.html"}}, {"id": "ai3d", "name": "AI Structure 3D Builder", "short": "AI 3D Builder", "category": "analysis", "status": "live", "url": "https://sanyam1986s-hub.github.io/ai-structure-3d-builder/", "folder": "ai-structure-3d-builder", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/ai3d.svg", "accent": ["#6366f1", "#f472b6"], "standards": ["STAAD .std", "ETABS .e2k", "AutoCAD"], "desc": "อ่านแบบจากรูป/PDF/DXF แล้วสร้างโมเดลโครงสร้าง 3D (เหล็ก + คสล.) กำหนดขนาดเบื้องต้น ตารางวัสดุ และส่งออกไป STAAD/ETABS", "tips": ["อัปโหลดแบบ (รูป, PDF หรือ DXF) ทีละแผ่นหรือทั้งชุด", "ตรวจกริดและระดับชั้นที่อ่านได้ แก้ไขชนิดชิ้นส่วนจาก dropdown ถ้าอ่านผิด", "ดูโมเดล 3D แล้วส่งออก .std หรือ .e2k ไปวิเคราะห์ต่อ", "ฟีเจอร์ AI ทำงานเต็มที่เมื่อเปิดผ่าน Claude ถ้าเปิดเว็บธรรมดาจะใช้โหมดออฟไลน์"], "goodFor": "ขึ้นโมเดลเร็วจากแบบสถาปัตย์/โครงสร้าง, งานประมาณการเบื้องต้น", "offline": {"mode": "proxy"}, "version": {"type": "regex", "url": "https://sanyam1986s-hub.github.io/ai-structure-3d-builder/index.html", "pattern": "AI Structure 3D Builder v(\\d+(?:\\.\\d+)+)"}, "knownVersion": "5.9"}, {"id": "rcdc", "name": "Bobo RC Design Center (RCDC)", "short": "RCDC", "category": "rc", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/rcdc.svg", "accent": ["#3b82f6", "#f472b6"], "standards": ["ACI 318-19", "STAAD / ETABS", "kgf-cm-ksc"], "desc": "ออกแบบชิ้นส่วน คสล. ครบชุด (เสา คาน ฐานราก ฐานเข็ม พื้น ถังน้ำ) จากโมเดล STAAD.Pro .std หรือ ETABS .e2k แสดงรายการคำนวณทีละขั้น พร้อมตารางเหล็กเสริมและพิมพ์รายงาน รุ่น v2.4 มีชุดแบบรวมพร้อมกรอบแบบบริษัท และรูปตัดตามยาวคานแสดงเสาที่จุดรองรับพร้อมเส้นตัด", "knownVersion": "2.4.4", "tips": ["กด Sample Projects เพื่อลองกับโมเดลตัวอย่างก่อน หรือ Import STAAD .std / ETABS .e2k ของงานจริง", "เลือกชิ้นส่วน (เสา คาน ฐานราก พื้น) จากแผงซ้าย ตรวจค่า fc', fy และระยะหุ้มในหน้า Design Input", "ดูผลใน Design Output: แถวสีแดงคือไม่ผ่าน ปรับขนาดหน้าตัดหรือเหล็กเสริมแล้วคำนวณใหม่", "ใช้ Use STAAD combinations ถ้าต้องการใช้ Load Combination จากโมเดล แล้วกด Print เพื่อออกรายงาน"], "goodFor": "ออกแบบอาคาร คสล. ทั้งหลังต่อจากผลวิเคราะห์ STAAD/ETABS, ตรวจแบบเสา-คาน-ฐานราก", "version": {"type": "regex", "url": "https://sanyam1986s-hub.github.io/s/rcdc/index.html", "pattern": "VERSION = '(\\d+(?:\\.\\d+)+)'"}, "url": "https://sanyam1986s-hub.github.io/s/rcdc/", "folder": "apps/rcdc", "offline": {"mode": "hub"}}, {"id": "rcslender", "name": "ออกแบบเสาชะลูด RC (Slender Column)", "short": "RC Slender", "category": "rc", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/rcslender.svg", "accent": ["#0ea5e9", "#f472b6"], "standards": ["ACI 318-19/25", "กฎกระทรวง 2566", "Moment magnification"], "desc": "ออกแบบเสา คสล. ชะลูดจากโครงข้อแข็ง 2D ทั้งแกน X และ Y ด้วยวิธีขยายโมเมนต์ (ψ→k, Q, δs, δns) ตรวจ P-M และแรงสองแกน มี Autodesign เลือกขนาดเสาและเหล็กที่ถูกสุด พร้อมรายการคำนวณทีละขั้น", "knownVersion": "1.3", "tips": ["กด โหลดตัวอย่างหนังสือ เพื่อลองกับเสา C1 30×70 ซม. 8-DB20 ก่อน แล้วกด คำนวณ", "ใส่ความสูงชั้น grid คานและน้ำหนักบรรทุกของแต่ละ Frame X/Y แล้วเลือกมาตรฐาน Load combination", "ดูกรณีวิกฤตและอัตราส่วน D/C ในตารางสรุป แถวที่เกิน 1.00 คือไม่ผ่าน", "ใช้ Autodesign หาเหล็กหรือขนาดเสาที่ถูกสุด แล้วกด รัน Self-test เพื่อตรวจ engine (84 รายการ)"], "goodFor": "เสาสูงหรือเสาที่ไม่มีคานยึด เสายื่น เสาโรงงาน ตรวจผลชะลูดและแรงสองแกน", "version": {"type": "regex", "url": "https://sanyam1986s-hub.github.io/s/rcslender/index.html", "pattern": "v(\\d+(?:\\.\\d+)+) ·"}, "url": "https://sanyam1986s-hub.github.io/s/rcslender/", "folder": "apps/rcslender", "offline": {"mode": "hub"}}, {"id": "warehouse", "name": "Warehouse Preview (โกดัง 30x48 ม.)", "short": "Warehouse", "category": "drawing", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/warehouse.svg", "accent": ["#2563eb", "#fb7185"], "standards": ["StructDetailing", "โครงถัก 30 ม.", "แบบชุด"], "desc": "ดูตัวอย่างแบบโครงสร้างโกดัง 30x48 ม. โครงถักช่วง 30 ม. ครบชุด (แปลนฐานราก คานคอดิน โครงหลังคา รูปตัด) จากปลั๊กอิน StructDetailing ซูมและเลื่อนดูได้ทุกแผ่น", "knownVersion": "1.6.1", "tips": ["ลากเมาส์เพื่อเลื่อนแบบ หมุนล้อ (scroll) เพื่อซูม", "ดับเบิลคลิกเพื่อให้แบบพอดีจอ (fit)", "บนมือถือใช้สองนิ้วซูมและลากเลื่อน", "ใช้ดูรูปแบบแบบชุดก่อนสั่งเขียนจริงใน AutoCAD ด้วยปลั๊กอิน StructDetailing"], "goodFor": "นำเสนอแบบโกดัง/โรงงาน, ตรวจรูปแบบแบบชุดก่อนพิมพ์", "version": {"type": "regex", "url": "https://sanyam1986s-hub.github.io/s/warehouse/index.html", "pattern": "StructDetailing v(\\d+(?:\\.\\d+)+)"}, "url": "https://sanyam1986s-hub.github.io/s/warehouse/", "folder": "apps/warehouse", "offline": {"mode": "hub"}}, {"id": "detailing", "name": "StructDetailing Preview (แบบชุดตัวอย่าง)", "short": "StructDetailing", "category": "drawing", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/detailing.svg", "accent": ["#38bdf8", "#e879f9"], "standards": ["AutoCAD", "Detailing", "แปลน/รูปตัด"], "desc": "ตัวอย่างแบบชุดโครงสร้างโรงงาน (แปลนฐานราก แปลนคาน ตารางเสา-คาน รายละเอียดเหล็กเสริม) ที่ปลั๊กอิน StructDetailing สำหรับ AutoCAD เขียนให้อัตโนมัติ (หน้าตัวอย่างนี้ v1.0.0 ส่วนตัวปลั๊กอินล่าสุดใน Drive คือ v1.23.1 วันที่ 16 ธ.ค. 2569)", "knownVersion": "1.0.0", "tips": ["ลากเมาส์เพื่อเลื่อน หมุนล้อเพื่อซูม ดับเบิลคลิกเพื่อ fit", "ไล่ดูทีละแผ่น: แปลนฐานราก → แปลนคานชั้น 2 → รายละเอียด", "ใช้เทียบรูปแบบตัวอักษร เส้น และสเกล กับมาตรฐานแบบของบริษัท", "ถ้าต้องการแบบจริงให้สั่งงานผ่านปลั๊กอินใน AutoCAD 2025"], "goodFor": "ดูตัวอย่างงานเขียนแบบอัตโนมัติ, สอนน้องเขียนแบบโครงสร้าง", "version": {"type": "regex", "url": "https://sanyam1986s-hub.github.io/s/detailing/index.html", "pattern": "StructDetailing v(\\d+(?:\\.\\d+)+)"}, "url": "https://sanyam1986s-hub.github.io/s/detailing/", "folder": "apps/detailing", "offline": {"mode": "hub"}}, {"id": "sdweb", "name": "StructDetailing Web (หน้าต่าง SDB บนเว็บ)", "short": "SD Web", "category": "drawing", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/sdweb.svg", "accent": ["#6366f1", "#f472b6"], "standards": ["ACI 318-19", "ฐานราก เสา คาน พื้น", "โครงถัก"], "desc": "StructDetailing ฉบับเว็บ: หน้าต่าง SDB แบบเดียวกับปลั๊กอิน AutoCAD วางฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น และโครงถักบนแปลน นำเข้า ETABS .e2k ออกแบบและทำตารางเหล็กเสริม รุ่นนี้เพิ่มโหมด Workflow (สถาปัตย์ → ตรวจผนัง → โครงสร้าง → ชุดแบบ) โหมดวาดแบบอิสระ และแผง Bobo AI อ่าน DXF/แปลน ใช้ engine C# ตัวเดียวกับปลั๊กอิน (WebAssembly ทำงานในเครื่อง)", "knownVersion": "1.23.1", "tips": ["เปิดครั้งแรกตอนต่อเน็ต รอโหลด engine สักครู่ (ประมาณ 7 MB) ครั้งต่อไปจะเร็วขึ้นและใช้ออฟไลน์ได้", "เมนู Import เลือก Sample Model หรือ Warehouse Model เพื่อลองก่อน หรือนำเข้า ETABS .e2k ของงานจริง", "เลือกแท็บชนิดชิ้นส่วน (ฐานรากแผ่ ฐานรากเข็ม เสา คาน พื้น โครงถัก) แล้ววางหรือแก้บนแปลน", "งานบันทึกไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ ใช้ Save As เพื่อเก็บเป็นไฟล์", "แผง Bobo AI ใช้ได้เลยโดยไม่ต้องมีคีย์ ถ้าอยากให้ Claude ช่วยอ่านแบบ ให้ใส่คีย์ API ของตัวเองในแผงนั้น คีย์เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น"], "goodFor": "ทำแปลนและตารางเหล็กเสริมฐานราก เสา คาน พื้น จากโมเดล ETABS โดยไม่ต้องเปิด AutoCAD", "version": {"type": "fingerprint", "url": "https://sanyam1986s-hub.github.io/s/sdweb/index.html"}, "url": "https://sanyam1986s-hub.github.io/s/sdweb/", "folder": "apps/sdweb", "offline": {"mode": "hub", "files": ["app.js", "_framework/StructDetailing.Core.ir3no2k25y.wasm", "_framework/StructDetailing.Web.ny02gazgww.wasm", "_framework/System.Collections.Concurrent.dsu8flvlpn.wasm", "_framework/System.Collections.xn81974lw3.wasm", "_framework/System.Console.2ctw5wjw0l.wasm", "_framework/System.IO.Pipelines.vuwndiig77.wasm", "_framework/System.Linq.cv8v8q0c9o.wasm", "_framework/System.Memory.qqp7w9yadl.wasm", "_framework/System.Private.CoreLib.vbydycqr8s.wasm", "_framework/System.Private.Uri.8udx5omnve.wasm", "_framework/System.Runtime.InteropServices.JavaScript.0saddjyxyb.wasm", "_framework/System.Runtime.ljjt55ln7j.wasm", "_framework/System.Security.Cryptography.v4sklm9inp.wasm", "_framework/System.Text.Encodings.Web.y435nfoe4w.wasm", "_framework/System.Text.Json.jeg276wt0v.wasm", "_framework/System.Text.RegularExpressions.egmk0nblgk.wasm", "_framework/dotnet.js", "_framework/dotnet.native.bbiwzaak48.js", "_framework/dotnet.native.brtyf2p7t5.wasm", "_framework/dotnet.runtime.l54crp4aof.js"]}}, {"id": "bolt", "name": "AISC Bolt Preview (จุดต่อสลักเกลียว)", "short": "AISC Bolt", "category": "drawing", "status": "live", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/bolt.svg", "accent": ["#1d4ed8", "#f472b6"], "standards": ["AISC 360-22", "J3", "Fin plate / End plate"], "desc": "แบบจุดต่อเหล็กด้วยสลักเกลียวที่จัดระยะอัตโนมัติตาม AISC 360-22 (Fin plate รับแรงเฉือน, Extended end plate รับโมเมนต์) พร้อมตารางตรวจระยะขอบ ระยะห่าง และกำลัง φRn อ้างอิงข้อ J3", "knownVersion": "1.5.0", "tips": ["ซูมเข้าไปที่ตารางข้างแต่ละจุดต่อเพื่อดูการตรวจตามข้อ J3.3, J3.4M, J3.6", "ตรวจว่าระยะขอบ ≥ ค่าต่ำสุด และระยะห่าง ≥ 2.67d ทุกบรรทัดเป็น OK", "ใช้เป็นแบบมาตรฐานจุดต่อ J101 (Fin plate) และ J102 (End plate) ในแบบชุด", "ลากเพื่อเลื่อน ดับเบิลคลิกเพื่อ fit"], "goodFor": "ตรวจ/นำเสนอจุดต่อเหล็ก คาน-เสา, ทำแบบมาตรฐานจุดต่อ", "version": {"type": "regex", "url": "https://sanyam1986s-hub.github.io/s/bolt/index.html", "pattern": "StructDetailing v(\\d+(?:\\.\\d+)+)"}, "url": "https://sanyam1986s-hub.github.io/s/bolt/", "folder": "apps/bolt", "offline": {"mode": "hub"}}, {"id": "plan2boq", "name": "Bobo Plan2BOQ", "short": "Plan2BOQ", "category": "boq", "status": "live", "url": "https://sanyam1986s-hub.github.io/plan2boq/", "folder": "plan2boq", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/plan2boq.svg", "accent": ["#06b6d4", "#ec4899"], "standards": ["ถอดแบบ", "BOQ", "3D Model"], "desc": "แบบ → โมเดล 3D → ถอดปริมาณ → BOQ ครบชุด รองรับรูป, PDF และ DWG ทำงานต่อเนื่องเป็น Pipeline เดียว", "tips": ["ลากไฟล์แบบมาวางในช่องอัปโหลด", "ตั้งค่าพื้นฐาน เช่น ความสูงชั้น ขนาดชิ้นส่วนเริ่มต้น", "กด ▶ Run Pipeline แล้วรอทุกขั้นเป็นสีเขียว", "ตรวจปริมาณในตาราง แล้วส่งออก BOQ เป็นไฟล์"], "goodFor": "ถอดปริมาณคอนกรีต เหล็กเสริม แบบหล่อ ทำ BOQ ประกวดราคา", "offline": {"mode": "proxy"}, "version": {"type": "fingerprint", "url": "https://sanyam1986s-hub.github.io/plan2boq/index.html"}}, {"id": "office", "name": "Bobo Office (ออฟไลน์)", "short": "Bobo Office", "category": "soon", "status": "drive", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/office.svg", "accent": ["#0ea5e9", "#f9a8d4"], "standards": ["งานเอกสาร", "LINE Bot"], "desc": "ผู้ช่วยงานสำนักงานของ Bobo แบบไฟล์เดียวใช้งานออฟไลน์ (ยังไม่ขึ้นเว็บ: ในไฟล์มีโค้ดระบบบอท LINE ภายใน)", "knownVersion": "1.54.0", "driveLatest": {"file": "Bobo_Office_Offline_v1.54.0.html", "date": "2026-11-25T18:31:00+07:00"}}, {"id": "permit", "name": "แบบ น.๒ / น.๔ (เว็บแอปโต้ตอบ)", "short": "แบบ น.๒/น.๔", "category": "soon", "status": "drive", "icon": "https://sanyam1986s-hub.github.io/-1/icons/apps/permit.svg", "accent": ["#3b82f6", "#ec4899"], "standards": ["เอกสารขออนุญาต", "กรอกแบบฟอร์ม"], "desc": "กรอกแบบฟอร์ม น.๒ และ น.๔ แบบโต้ตอบ (ไม่ขึ้นเว็บสาธารณะ เพราะในไฟล์มีชื่อ เบอร์โทร เลขประจำตัว และชื่อบริษัทเจ้าของงาน เปิดจากไฟล์ใน Drive แทน)", "driveLatest": {"file": "แบบ น.๒ และ น.๔ (คลังใบงาน-ก๊อปปี้-อัปเดต).html", "date": "2026-12-10T22:49:00+07:00"}}]};</script>
+<script>
+/* ==========================================================================
+ * Bobo Hub — hub.js  (UI + data flow)
+ * Data   : apps.json (catalogue)  -> state in localStorage 'bobo.hub.state'
+ * Logic  : js/version-core.js (pure functions, unit-tested)
+ * Offline: sw.js (hub shell + proxied copies under run/<folder>/ + hosted apps under apps/<id>/)
+ * ========================================================================== */
+(function () {
+  'use strict';
+  const HUB_VERSION = '1.3.3';
+  const V = window.BoboVersion;
+  const $ = s => document.querySelector(s);
+  const KEY = 'bobo.hub.state';
+  const CHECK_EVERY_MS = 30 * 60 * 1000;   // auto check while open
+  const STALE_MS = 15 * 60 * 1000;         // re-check when tab returns after this long
+
+  /* ---------------- state ---------------- */
+  const S = load();
+  function load() {
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    return Object.assign({ seen: {}, detected: {}, fav: [], recent: [], log: [], notified: {}, lastCheck: 0, logRead: 0, offline: {}, usage: {}, rating: {}, notes: {} }, s);
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  let CATS = [], APPS = [], filter = 'all', query = '';
+
+  /* ---------------- helpers ---------------- */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const abs = u => new URL(u, location.href).href;
+  const live = a => a.status === 'live';
+  function verOf(a) {
+    const d = S.detected[a.id];
+    return (d && d.version) || a.knownVersion || null;
+  }
+  /* ---- per-device usage log, star ratings, comments (v1.1.0) ---- */
+  const MAX_NOTE = 500;
+  function useOf(id) { return S.usage[id] || { n: 0, last: 0, first: 0, days: {} }; }
+  function logUse(id) {
+    const u = useOf(id), d = new Date().toISOString().slice(0, 10);
+    u.n++; u.last = Date.now(); u.first = u.first || u.last;
+    u.days = u.days || {}; u.days[d] = (u.days[d] || 0) + 1;
+    const keys = Object.keys(u.days).sort(); while (keys.length > 60) delete u.days[keys.shift()];  // keep 60 days
+    S.usage[id] = u;
+  }
+  function stars(id, big) {
+    const r = S.rating[id] || 0;
+    let h = '<span class="stars' + (big ? ' big' : '') + '" role="radiogroup" aria-label="ให้ดาว">';
+    for (let i = 1; i <= 5; i++) h += '<button type="button" class="star' + (i <= r ? ' on' : '') + '" data-rate="' + esc(id) + ':' + i + '" role="radio" aria-checked="' + (i === r) + '" title="ให้ ' + i + ' ดาว">★</button>';
+    return h + '</span>';
+  }
+  function isNew(a) {
+    const d = S.detected[a.id], seen = S.seen[a.id];
+    return !!(d && seen && V.diffState(seen, d).isNew);
+  }
+  function timeAgo(t) {
+    if (!t) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'เมื่อสักครู่';
+    if (m < 60) return m + ' นาทีที่แล้ว';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + ' ชั่วโมงที่แล้ว';
+    return V.thaiDate(new Date(t));
+  }
+  async function fetchText(url, ms) {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), ms || 9000);
+    try {
+      const r = await fetch(url, { cache: 'no-store', signal: ctl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return { text: await r.text(), modified: r.headers.get('last-modified') };
+    } finally { clearTimeout(to); }
+  }
+
+  /* ---------------- toasts ---------------- */
+  function toast(title, body, actions, ms) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = '<b>' + esc(title) + '</b>' + (body ? '<div>' + body + '</div>' : '');
+    if (actions && actions.length) {
+      const row = document.createElement('div'); row.className = 'act';
+      actions.forEach(a => {
+        const b = document.createElement('button'); b.textContent = a.label; if (a.ghost) b.className = 'ghost';
+        b.onclick = () => { el.remove(); a.run && a.run(); }; row.appendChild(b);
+      });
+      el.appendChild(row);
+    }
+    $('#toasts').appendChild(el);
+    if (ms !== 0) setTimeout(() => el.remove(), ms || 6500);
+    return el;
+  }
+
+  /* ---------------- render ---------------- */
+  function matches(a) {
+    if (filter === 'fav' && !S.fav.includes(a.id)) return false;
+    if (filter !== 'all' && filter !== 'fav' && a.category !== filter) return false;
+    if (!query) return true;
+    const cat = CATS.find(c => c.id === a.category) || {};
+    const hay = [a.name, a.short, a.desc, (a.standards || []).join(' '), (a.tips || []).join(' '), a.goodFor, cat.name].join(' ').toLowerCase();
+    return query.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+  }
+
+  function renderStats() {
+    const liveApps = APPS.filter(live);
+    const off = liveApps.filter(a => S.offline[a.id]).length;
+    const upd = liveApps.filter(isNew).length;
+    const soon = APPS.length - liveApps.length;
+    $('#stats').innerHTML =
+      '<div class="stat"><b>' + liveApps.length + '</b>พร้อมใช้งาน</div>' +
+      '<div class="stat"><b>' + off + '/' + liveApps.length + '</b>พร้อมออฟไลน์</div>' +
+      '<div class="stat"><b>' + upd + '</b>อัปเดตใหม่</div>' +
+      '<div class="stat"><b>' + soon + '</b>กำลังพัฒนา</div>' +
+      '<button class="stat" id="btnAllOff" style="cursor:pointer;color:#fff;font:inherit;text-align:left"><b>⬇</b>เตรียมใช้ออฟไลน์ทั้งหมด</button>';
+    $('#btnAllOff').onclick = saveAllOffline;
+  }
+
+  function renderChips() {
+    const n = id => APPS.filter(a => id === 'all' ? true : id === 'fav' ? S.fav.includes(a.id) : a.category === id).length;
+    const items = [{ id: 'all', icon: '✨', name: 'ทั้งหมด' }, { id: 'fav', icon: '⭐', name: 'รายการโปรด' }].concat(CATS);
+    $('#chips').innerHTML = items.map(c =>
+      '<button class="chip' + (filter === c.id ? ' on' : '') + '" data-f="' + esc(c.id) + '">' + c.icon + ' ' + esc(c.name) + ' <span class="n">' + n(c.id) + '</span></button>').join('');
+  }
+
+  function renderRecent() {
+    const list = S.recent.map(r => APPS.find(a => a.id === r.id)).filter(a => a && live(a)).slice(0, 6);
+    $('#recentSec').hidden = !list.length || !!query || filter !== 'all';
+    $('#recent').innerHTML = list.map(a =>
+      '<a class="rc" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '"><img src="' + esc(a.icon) + '" alt="" style="background:linear-gradient(135deg,' + a.accent[0] + ',' + a.accent[1] + ');padding:5px">' +
+      '<span>' + esc(a.short) + '<small>' + (verOf(a) ? 'v' + esc(verOf(a)) : 'เปิดใช้งาน') + '</small></span></a>').join('');
+  }
+
+  function card(a) {
+    const v = verOf(a), d = S.detected[a.id] || {};
+    const fav = S.fav.includes(a.id);
+    const style = '--a1:' + a.accent[0] + ';--a2:' + a.accent[1];
+    const badges = [];
+    if (v) badges.push('<span class="ver">v' + esc(v) + '</span>');
+    if (live(a) && isNew(a)) badges.push('<span class="new">✨ อัปเดตใหม่</span>');
+    if (live(a)) badges.push(S.offline[a.id] ? '<span class="off-ok">● ใช้ออฟไลน์ได้</span>' : '<span class="dim">○ ต้องต่อเน็ต</span>');
+    if (!live(a)) badges.push('<span class="dim">' + (a.status === 'repo' ? 'มีโค้ดใน GitHub · ยังไม่เปิดเว็บ' : 'ไฟล์อยู่ใน Google Drive · ยังไม่ขึ้นเว็บ') + '</span>');
+    // v1.1.3: cards not on the web yet show the newest file recorded in Google Drive (apps.json driveLatest)
+    const dl = !live(a) && a.driveLatest;
+    const when = d.modified ? '<div class="dim" style="margin-top:4px">อัปเดตล่าสุด ' + esc(V.thaiDate(d.modified)) + '</div>'
+      : dl ? '<div class="dim drive-latest" style="margin-top:4px" title="' + esc(dl.file) + '">ไฟล์ล่าสุดใน Drive ' + esc(V.thaiDate(new Date(dl.date))) + '</div>' : '';
+    const u = useOf(a.id), nn = (S.notes[a.id] || []).length;
+    const useLine = live(a) ? '<div class="usebar">' + stars(a.id) +
+      '<span class="uses" title="จำนวนครั้งที่เปิดบนเครื่องนี้">' + (u.n ? '▶ เปิดแล้ว ' + u.n + ' ครั้ง · ' + esc(timeAgo(u.last)) : '▶ ยังไม่เคยเปิดบนเครื่องนี้') + '</span></div>' : '';
+    const head =
+      '<div class="ic"><img src="' + esc(a.icon) + '" alt=""></div>' +
+      '<div class="ttl"><h3>' + esc(a.name) + '</h3><div class="meta">' + badges.join('') + '</div>' + when + '</div>';
+    const tips = a.tips ? '<div class="tips" id="tips-' + esc(a.id) + '"><b>💡 เริ่มใช้งานใน ' + a.tips.length + ' ขั้น</b><ol>' +
+      a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' + (a.goodFor ? '<div class="good">เหมาะกับ: ' + esc(a.goodFor) + '</div>' : '') + '</div>' : '';
+    const tags = '<div class="tags">' + (a.standards || []).map(s => '<span class="tag">' + esc(s) + '</span>').join('') + '</div>';
+    if (live(a)) {
+      return '<article class="card" style="' + style + '" data-id="' + esc(a.id) + '">' +
+        '<a class="launch" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '" title="คลิกเพื่อเปิด ' + esc(a.name) + '">' + head + '</a>' +
+        '<p class="desc">' + esc(a.desc) + '</p>' + useLine + tags + tips +
+        '<div class="foot"><a class="go" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '">เปิดใช้งาน ➜</a>' +
+        '<button class="sbtn" data-tips="' + esc(a.id) + '" title="คำแนะนำการใช้งาน">💡</button>' +
+        '<button class="sbtn cm" data-sheet="' + esc(a.id) + '" title="รายละเอียด คู่มือย่อ ดาว และความคิดเห็น">💬' + (nn ? '<i>' + nn + '</i>' : '') + '</button>' +
+        '<button class="sbtn" data-off="' + esc(a.id) + '" title="' + (S.offline[a.id] ? 'อัปเดตสำเนาออฟไลน์' : 'บันทึกไว้ใช้ออฟไลน์') + '">' + (S.offline[a.id] ? '✅' : '⬇') + '</button>' +
+        '<button class="sbtn' + (fav ? ' on' : '') + '" data-fav="' + esc(a.id) + '" title="รายการโปรด">' + (fav ? '★' : '☆') + '</button></div></article>';
+    }
+    return '<article class="card soon" style="' + style + '" data-id="' + esc(a.id) + '">' +
+      '<div class="launch" tabindex="-1">' + head + '</div><p class="desc">' + esc(a.desc) + '</p>' + tags +
+      '<div class="foot"><span class="go" aria-disabled="true">🛠️ ยังไม่ขึ้นเว็บ</span>' +
+      '<button class="sbtn' + (fav ? ' on' : '') + '" data-fav="' + esc(a.id) + '" title="รายการโปรด">' + (fav ? '★' : '☆') + '</button></div></article>';
+  }
+
+  function renderSections() {
+    const list = APPS.filter(matches);
+    let html = '';
+    if (!list.length) html = '<div class="empty">ไม่พบโปรแกรมที่ตรงกับ “' + esc(query) + '” ลองพิมพ์คำอื่น เช่น anchor, BOQ, 3D</div>';
+    else if (query || filter === 'fav') html = '<section class="sec"><div class="grid">' + list.map(card).join('') + '</div></section>';
+    else CATS.forEach(c => {
+      const items = list.filter(a => a.category === c.id);
+      if (!items.length) return;
+      html += '<section class="sec" id="cat-' + esc(c.id) + '"><div class="sec-h"><h2>' + c.icon + ' ' + esc(c.name) + '</h2><p>' + esc(c.desc) + '</p></div>' +
+        '<div class="grid">' + items.map(card).join('') + '</div></section>';
+    });
+    $('#sections').innerHTML = html;
+  }
+
+  function renderLog() {
+    const unread = S.log.filter(l => l.at > S.logRead).length;
+    $('#logBadge').hidden = !unread; $('#logBadge').textContent = unread;
+    $('#logList').innerHTML = S.log.length ? S.log.slice().reverse().slice(0, 30).map(l =>
+      '<li><b>' + esc(l.name) + '</b> ' + (l.to ? (l.from ? 'v' + esc(l.from) + ' → ' : '') + '<b>v' + esc(l.to) + '</b>' : 'มีการปรับปรุงใหม่') +
+      '<br><small>' + (l.modified ? 'ปรับปรุงเมื่อ ' + esc(V.thaiDate(l.modified)) + ' · ' : '') + 'พบเมื่อ ' + esc(timeAgo(l.at)) + '</small></li>').join('')
+      : '<li><small>ยังไม่มีการอัปเดตใหม่ ระบบจะตรวจให้อัตโนมัติทุกครั้งที่เปิดหน้านี้และทุก 30 นาที</small></li>';
+  }
+
+  function renderAll() {
+    renderStats(); renderChips(); renderRecent(); renderSections(); renderLog();
+    $('#lastCheck').textContent = S.lastCheck ? 'ตรวจอัปเดตล่าสุด ' + timeAgo(S.lastCheck) : 'ยังไม่ได้ตรวจอัปเดต';
+    document.dispatchEvent(new CustomEvent('bobo:rendered'));   // js/fx.js: reveal, tilt, scrollspy
+  }
+
+  /* ---------------- version detection ---------------- */
+  async function detect(a) {
+    const src = a.version || { type: 'fingerprint', url: a.url + 'index.html' };
+    const r = await fetchText(src.url);
+    const out = { hash: V.fingerprint(r.text), modified: r.modified || null, checkedAt: Date.now(), version: null };
+    if (src.type === 'manifest') out.version = V.versionFromManifest(r.text, src.field);
+    else out.version = V.versionFromHtml(r.text, src.type === 'regex' ? src.pattern : null);
+    return out;
+  }
+
+  let checking = false;
+  async function checkAll(manual) {
+    if (checking) return;
+    if (!navigator.onLine) { if (manual) toast('ตอนนี้ออฟไลน์อยู่', 'ระบบจะตรวจหาเวอร์ชันใหม่ให้เองเมื่อกลับมาต่อเน็ต'); return; }
+    checking = true; $('#icCheck').classList.add('spin');
+    const found = [], failed = [];
+    await Promise.all(APPS.filter(live).map(async a => {
+      try {
+        const now = await detect(a);
+        const seen = S.seen[a.id];
+        const diff = V.diffState(seen, now);
+        if (diff.kind === 'first') S.seen[a.id] = { version: now.version, hash: now.hash };
+        const prev = S.detected[a.id];
+        S.detected[a.id] = now;
+        if (diff.isNew) {
+          const key = (now.version || '') + '|' + now.hash;
+          if (S.notified[a.id] !== key) {
+            S.notified[a.id] = key;
+            S.log.push({ id: a.id, name: a.name, from: seen && seen.version, to: now.version, modified: now.modified, at: Date.now() });
+            if (S.log.length > 100) S.log = S.log.slice(-100);
+            found.push(a);
+          }
+        }
+        // keep the offline copy current: re-cache when the app's page changed
+        if (S.offline[a.id] && prev && prev.hash && prev.hash !== now.hash) saveOffline(a, true);
+      } catch (e) { failed.push(a); }
+    }));
+    S.lastCheck = Date.now(); save();
+    checking = false; $('#icCheck').classList.remove('spin');
+    renderAll();
+    if (found.length) {
+      toast('✨ มีเวอร์ชันใหม่ ' + found.length + ' โปรแกรม',
+        found.map(a => '• ' + esc(a.short) + (verOf(a) ? ' v' + esc(verOf(a)) : ' (ปรับปรุงใหม่)')).join('<br>'),
+        [{ label: 'ดูรายละเอียด', run: openDrawer }], 10000);
+    } else if (manual) {
+      toast(failed.length ? 'ตรวจได้ไม่ครบ' : 'ทุกโปรแกรมเป็นเวอร์ชันล่าสุดแล้ว ✓',
+        failed.length ? 'ติดต่อไม่ได้: ' + failed.map(a => esc(a.short)).join(', ') + ' ลองใหม่อีกครั้งภายหลัง' : '');
+    }
+    checkHubUpdate();
+  }
+
+  /* ---------------- offline ---------------- */
+  async function swMessage(msg, ms) {
+    const reg = await navigator.serviceWorker.ready;
+    const sw = navigator.serviceWorker.controller || reg.active;
+    if (!sw) throw new Error('no service worker');
+    return new Promise((res, rej) => {
+      const ch = new MessageChannel();
+      const to = setTimeout(() => rej(new Error('timeout')), ms || 60000);
+      ch.port1.onmessage = e => { clearTimeout(to); e.data && e.data.ok ? res(e.data) : rej(new Error((e.data && e.data.error) || 'failed')); };
+      sw.postMessage(msg, [ch.port2]);
+    });
+  }
+  async function ownSwReady(a) {
+    if (!('serviceWorker' in navigator)) return false;
+    const regs = await navigator.serviceWorker.getRegistrations();
+    const scope = abs(a.url);
+    return regs.some(r => r.scope === scope && (r.active || r.waiting || r.installing));
+  }
+  function warmInFrame(a) {
+    return new Promise(res => {
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0;border:0';
+      f.setAttribute('aria-hidden', 'true'); f.src = a.url;
+      let n = 0;
+      const poll = setInterval(async () => {
+        n++;
+        if (await ownSwReady(a) || n > 20) { clearInterval(poll); setTimeout(() => { f.remove(); res(); }, 2500); }
+      }, 1000);
+      document.body.appendChild(f);
+    });
+  }
+  async function saveOffline(a, quiet) {
+    if (!('serviceWorker' in navigator)) { if (!quiet) toast('เบราว์เซอร์นี้ไม่รองรับโหมดออฟไลน์', 'ลองใช้ Chrome, Edge หรือ Safari รุ่นใหม่'); return false; }
+    if (!navigator.onLine) { if (!quiet) toast('ต้องต่อเน็ตก่อน', 'การบันทึกไว้ใช้ออฟไลน์ต้องดาวน์โหลดโปรแกรมหนึ่งครั้ง'); return false; }
+    const btn = document.querySelector('[data-off="' + a.id + '"]');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+    let ok = false, detail = '';
+    try {
+      if (a.offline && a.offline.mode === 'own-sw') {
+        await warmInFrame(a);
+        ok = await ownSwReady(a);
+        detail = ok ? 'โปรแกรมนี้มีระบบออฟไลน์ของตัวเอง เปิดได้แม้ไม่มีเน็ต' : 'ยังติดตั้งระบบออฟไลน์ของโปรแกรมไม่สำเร็จ ลองเปิดโปรแกรมหนึ่งครั้งแล้วกดใหม่';
+      } else {
+        const r = await swMessage({ type: 'cache-app', id: a.id, url: abs(a.url) }, 120000);
+        ok = true; detail = 'บันทึกไฟล์ ' + r.count + ' รายการ (' + Math.round(r.bytes / 1024) + ' KB)';
+      }
+    } catch (e) { ok = false; detail = 'บันทึกไม่สำเร็จ: ' + esc(e.message); }
+    if (ok) S.offline[a.id] = Date.now(); else delete S.offline[a.id];
+    save(); renderAll();
+    if (!quiet) toast(ok ? '✅ ' + a.short + ' พร้อมใช้ออฟไลน์' : '⚠️ ' + a.short, detail);
+    return ok;
+  }
+  async function saveAllOffline() {
+    const list = APPS.filter(live);
+    toast('กำลังเตรียมใช้ออฟไลน์ทั้งหมด', list.length + ' โปรแกรม อาจใช้เวลาสักครู่');
+    let ok = 0;
+    for (const a of list) if (await saveOffline(a, true)) ok++;
+    toast(ok === list.length ? '✅ พร้อมใช้ออฟไลน์ครบทุกโปรแกรม' : 'เตรียมออฟไลน์ได้ ' + ok + '/' + list.length + ' โปรแกรม',
+      ok === list.length ? 'ปิดเน็ตแล้วเปิดหน้านี้ คลิกไอคอนได้ตามปกติ' : 'โปรแกรมที่ยังไม่พร้อมให้กด ⬇ ที่การ์ดอีกครั้ง');
+  }
+  async function refreshOfflineFlags() {
+    if (!('serviceWorker' in navigator) || !window.caches) return;
+    for (const a of APPS.filter(live)) {
+      let ok = false;
+      try {
+        if (a.offline && a.offline.mode === 'own-sw') ok = await ownSwReady(a);
+        else ok = !!(await caches.match(abs(a.url) + 'index.html'));
+      } catch (e) {}
+      if (ok) S.offline[a.id] = S.offline[a.id] || Date.now(); else delete S.offline[a.id];
+    }
+    save(); renderAll();
+  }
+
+  /* ---------------- launch ---------------- */
+  function launch(id, ev) {
+    const a = APPS.find(x => x.id === id);
+    if (!a) return;
+    S.recent = [{ id, t: Date.now() }].concat(S.recent.filter(r => r.id !== id)).slice(0, 8);
+    logUse(id);
+    const d = S.detected[id];
+    if (d) S.seen[id] = { version: d.version, hash: d.hash };   // opening clears the "new" badge
+    save();
+    // offline + proxied app -> open the hub's saved copy
+    if (!navigator.onLine && a.offline && a.offline.mode === 'proxy' && S.offline[id]) {
+      ev.preventDefault();
+      location.href = 'run/' + a.folder + '/';
+      return;
+    }
+    // apps open in a new tab: refresh the cards so the open count / recent list are current when they come back
+    setTimeout(renderAll, 250);
+  }
+
+  /* ---------------- hub self-update ---------------- */
+  let swReg = null;
+  async function checkHubUpdate() {
+    try {
+      const r = await fetchText('version.json');
+      const v = JSON.parse(r.text);
+      if (V.compareVersions(v.version, HUB_VERSION) === 1 && swReg) swReg.update();
+    } catch (e) {}
+  }
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      swReg = reg;
+      const ask = w => toast('🎀 Bobo Suite มีเวอร์ชันใหม่', 'กดโหลดใหม่เพื่อใช้หน้ารวมเวอร์ชันล่าสุด',
+        [{ label: 'โหลดใหม่', run: () => w.postMessage({ type: 'skip-waiting' }) }, { label: 'ภายหลัง', ghost: true }], 0);
+      if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ask(w); });
+      });
+      refreshOfflineFlags();
+    }).catch(() => {});
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }
+
+  /* ---------------- app sheet: guide, stars, comments, usage ---------------- */
+  let sheetId = null;
+  function openSheet(id) {
+    const a = APPS.find(x => x.id === id); if (!a) return;
+    sheetId = id;
+    const u = useOf(id), notes = S.notes[id] || [], v = verOf(a);
+    const days = Object.keys(u.days || {}).sort().slice(-14);
+    const peak = Math.max(1, ...days.map(k => u.days[k]));
+    const spark = days.length ? '<div class="spark" title="จำนวนครั้งที่เปิดต่อวัน (14 วันล่าสุดที่มีการใช้)">' + days.map(k =>
+      '<span style="height:' + Math.max(8, Math.round(u.days[k] / peak * 100)) + '%" title="' + esc(k) + ': ' + u.days[k] + ' ครั้ง"></span>').join('') + '</div>' : '';
+    $('#sheetBody').innerHTML =
+      '<div class="sh-head" style="--a1:' + a.accent[0] + ';--a2:' + a.accent[1] + '"><div class="ic"><img src="' + esc(a.icon) + '" alt=""></div>' +
+      '<div><h3>' + esc(a.name) + '</h3><div class="meta">' + (v ? '<span class="ver">v' + esc(v) + '</span>' : '') + stars(id, true) + '</div></div></div>' +
+      '<div class="sh-grid">' +
+        '<div class="kpi"><b>' + u.n + '</b>ครั้งที่เปิด</div>' +
+        '<div class="kpi"><b>' + (u.last ? esc(timeAgo(u.last)) : '–') + '</b>ใช้ล่าสุด</div>' +
+        '<div class="kpi"><b>' + (S.rating[id] ? S.rating[id] + '/5' : '–') + '</b>คะแนนของคุณ</div>' +
+        '<div class="kpi"><b>' + notes.length + '</b>ความคิดเห็น</div>' +
+      '</div>' + spark +
+      (a.tips ? '<h4>💡 วิธีใช้แบบย่อ</h4><ol class="sh-tips">' + a.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' +
+        (a.goodFor ? '<p class="dim">เหมาะกับ: ' + esc(a.goodFor) + '</p>' : '') : '<p class="dim">' + esc(a.desc) + '</p>') +
+      '<h4>💬 ความคิดเห็น / บันทึกการใช้งาน</h4>' +
+      '<form class="cm-form" id="cmForm"><textarea id="cmText" maxlength="' + MAX_NOTE + '" rows="3" placeholder="เช่น ใช้ตรวจ Support ท่อ 6&quot; ที่โรงงาน JL5 ผลตรงกับคำนวณมือ / อยากให้เพิ่มหน้าตัด C"></textarea>' +
+      '<div class="cm-row"><small id="cmCount">0/' + MAX_NOTE + '</small><button class="go" type="submit">บันทึกความคิดเห็น</button></div></form>' +
+      '<ul class="cm-list">' + (notes.length ? notes.slice().reverse().map((n, i) =>
+        '<li><p>' + esc(n.text) + '</p><small>' + esc(new Date(n.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) +
+        ' · <button type="button" class="link" data-delnote="' + (notes.length - 1 - i) + '">ลบ</button></small></li>').join('')
+        : '<li class="dim">ยังไม่มีความคิดเห็น เขียนข้อสังเกต ปัญหาที่เจอ หรือสิ่งที่อยากให้ปรับปรุงไว้ได้เลย</li>') + '</ul>' +
+      '<p class="dim small">ดาว ความคิดเห็น และสถิติการใช้งาน เก็บไว้ในเครื่องนี้เท่านั้น (ไม่ส่งขึ้นอินเทอร์เน็ต) สำรองหรือย้ายเครื่องได้จากปุ่ม 📊 สถิติ → ส่งออก</p>' +
+      (live(a) ? '<a class="go wide" href="' + esc(a.url) + '" data-launch="' + esc(a.id) + '">เปิดใช้งาน ' + esc(a.short) + ' ➜</a>' : '');
+    const ta = $('#cmText');
+    ta.addEventListener('input', () => { $('#cmCount').textContent = ta.value.length + '/' + MAX_NOTE; });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#cmForm').requestSubmit ? $('#cmForm').requestSubmit() : $('#cmForm').dispatchEvent(new Event('submit', { cancelable: true })); } });
+    $('#cmForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const t = ta.value.trim().slice(0, MAX_NOTE); if (!t) return;
+      (S.notes[id] = S.notes[id] || []).push({ at: Date.now(), text: t });
+      save(); renderAll(); openSheet(id); toast('💬 บันทึกความคิดเห็นแล้ว', esc(a.short));
+    });
+    const dlg = $('#sheet');
+    if (dlg.showModal && !dlg.open) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function closeDlg(sel) { const d = $(sel); if (d.close) d.close(); else d.removeAttribute('open'); if (sel === '#sheet') sheetId = null; }
+
+  function openStats() {
+    const rows = APPS.filter(live).map(a => ({ a, u: useOf(a.id) })).sort((x, y) => y.u.n - x.u.n || (y.u.last - x.u.last));
+    const total = rows.reduce((t, r) => t + r.u.n, 0), top = Math.max(1, ...rows.map(r => r.u.n));
+    const rated = APPS.filter(a => S.rating[a.id]);
+    const avg = rated.length ? (rated.reduce((t, a) => t + S.rating[a.id], 0) / rated.length).toFixed(1) : '–';
+    const ncm = Object.values(S.notes).reduce((t, l) => t + l.length, 0);
+    $('#statsBody').innerHTML =
+      '<div class="sh-grid"><div class="kpi"><b>' + total + '</b>เปิดใช้ทั้งหมด</div><div class="kpi"><b>' + rows.filter(r => r.u.n).length + '/' + rows.length + '</b>โปรแกรมที่เคยใช้</div>' +
+      '<div class="kpi"><b>' + avg + '</b>ดาวเฉลี่ย</div><div class="kpi"><b>' + ncm + '</b>ความคิดเห็น</div></div>' +
+      '<h4>🏆 โปรแกรมที่ใช้บ่อย</h4><ol class="rank">' + rows.map(r =>
+        '<li><button type="button" class="rank-btn" data-sheet="' + esc(r.a.id) + '"><img src="' + esc(r.a.icon) + '" alt="" style="background:linear-gradient(135deg,' + r.a.accent[0] + ',' + r.a.accent[1] + ')">' +
+        '<span class="nm">' + esc(r.a.short) + (S.rating[r.a.id] ? ' <small>★' + S.rating[r.a.id] + '</small>' : '') + '</span>' +
+        '<span class="bar"><i style="width:' + Math.round(r.u.n / top * 100) + '%"></i></span><b>' + r.u.n + '</b></button></li>').join('') + '</ol>' +
+      '<div class="cm-row"><button class="ibtn" type="button" id="btnExport">⬇ ส่งออก (สำรอง)</button>' +
+      '<label class="ibtn" for="impFile">⬆ นำเข้า</label><input type="file" id="impFile" accept="application/json" hidden></div>' +
+      '<p class="dim small">ตัวเลขนับเฉพาะการเปิดจากหน้ารวมบนเครื่องนี้ ส่งออกเป็นไฟล์ JSON เพื่อสำรองหรือย้ายไปเครื่องอื่นได้</p>';
+    $('#btnExport').onclick = () => {
+      const data = { app: 'Bobo Engineering Suite', kind: 'usage-ratings-notes', version: HUB_VERSION, exported: new Date().toISOString(), usage: S.usage, rating: S.rating, notes: S.notes };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = 'bobo-suite-usage-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    $('#impFile').onchange = async e => {
+      try {
+        const d = JSON.parse(await e.target.files[0].text());
+        if (d.kind !== 'usage-ratings-notes') throw new Error('ไม่ใช่ไฟล์สถิติของ Bobo Suite');
+        const ids = new Set(APPS.map(a => a.id));
+        for (const [id, u] of Object.entries(d.usage || {})) if (ids.has(id) && u && typeof u.n === 'number') {
+          const m = useOf(id); m.n = Math.max(m.n, u.n); m.last = Math.max(m.last || 0, u.last || 0); m.first = Math.min(m.first || Infinity, u.first || Infinity) || 0;
+          m.days = Object.assign({}, u.days || {}, m.days || {}); S.usage[id] = m;
+        }
+        for (const [id, r] of Object.entries(d.rating || {})) if (ids.has(id) && r >= 1 && r <= 5 && !S.rating[id]) S.rating[id] = Math.round(r);
+        for (const [id, l] of Object.entries(d.notes || {})) if (ids.has(id) && Array.isArray(l)) {
+          const have = new Set((S.notes[id] || []).map(n => n.at + n.text));
+          S.notes[id] = (S.notes[id] || []).concat(l.filter(n => n && n.text && !have.has(n.at + n.text)).map(n => ({ at: +n.at || Date.now(), text: String(n.text).slice(0, MAX_NOTE) })));
+        }
+        save(); renderAll(); openStats(); toast('✅ นำเข้าสถิติแล้ว', 'รวมกับข้อมูลเดิมในเครื่องนี้');
+      } catch (err) { toast('นำเข้าไม่สำเร็จ', esc(err.message)); }
+    };
+    const dlg = $('#statsDlg');
+    if (dlg.showModal && !dlg.open) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+
+  /* rotating "tip of the moment" under the search box: one real tip from a live app */
+  let tipIdx = 0, tipTimer = null;
+  function renderTip() {
+    const pool = [];
+    APPS.filter(live).forEach(a => (a.tips || []).forEach(t => pool.push({ a, t })));
+    if (!pool.length) return;
+    const start = Math.floor(Date.now() / 86400000) % pool.length;   // different first tip each day
+    const show = () => {
+      const p = pool[(start + tipIdx) % pool.length];
+      $('#tip').innerHTML = '<span class="tip-k">💡 เคล็ดลับ</span><button type="button" class="tip-a" data-sheet="' + esc(p.a.id) + '">' + esc(p.a.short) + '</button><span class="tip-t">' + esc(p.t) + '</span>' +
+        '<button type="button" class="tip-n" id="tipNext" title="เคล็ดลับถัดไป">›</button>';
+      $('#tip').classList.remove('swap'); void $('#tip').offsetWidth; $('#tip').classList.add('swap');
+      $('#tipNext').onclick = () => { tipIdx++; show(); };
+    };
+    show();
+    clearInterval(tipTimer); tipTimer = setInterval(() => { if (!document.hidden) { tipIdx++; show(); } }, 12000);
+  }
+
+  /* ---------------- UI wiring ---------------- */
+  function openDrawer() {
+    $('#drawer').classList.add('show'); S.logRead = Date.now(); save(); renderLog();
+  }
+  function setNet() {
+    const on = navigator.onLine;
+    $('#net').classList.toggle('off', !on);
+    $('#net .txt').textContent = on ? 'ออนไลน์' : 'ออฟไลน์';
+  }
+  function greet() {
+    const h = new Date().getHours();
+    const g = h < 11 ? 'สวัสดีตอนเช้าครับ' : h < 16 ? 'สวัสดีตอนบ่ายครับ' : h < 19 ? 'สวัสดีตอนเย็นครับ' : 'สวัสดีครับ ทำงานดึกอีกแล้วนะ';
+    $('#greet').textContent = g + ' วันนี้จะใช้โปรแกรมไหนดี?';
+  }
+  function wire() {
+    document.addEventListener('click', e => {
+      const t = e.target.closest('[data-f],[data-launch],[data-tips],[data-off],[data-fav],[data-rate],[data-sheet],[data-delnote],[data-close]');
+      if (!e.target.closest('#drawer,#btnLog')) $('#drawer').classList.remove('show');
+      if (!t) return;
+      if (t.dataset.close) { closeDlg('#' + t.dataset.close); return; }
+      if (t.dataset.rate) {
+        const [id, n] = t.dataset.rate.split(':');
+        S.rating[id] = S.rating[id] === +n ? 0 : +n; if (!S.rating[id]) delete S.rating[id];
+        save(); renderAll(); if (sheetId === id) openSheet(id);
+        return;
+      }
+      if (t.dataset.sheet) { if ($('#statsDlg').open) closeDlg('#statsDlg'); openSheet(t.dataset.sheet); return; }
+      if (t.dataset.delnote && sheetId) {
+        if (!confirm('ลบความคิดเห็นนี้?')) return;
+        (S.notes[sheetId] || []).splice(+t.dataset.delnote, 1); save(); renderAll(); openSheet(sheetId); return;
+      }
+      if (t.dataset.f) { filter = t.dataset.f; renderAll(); return; }
+      if (t.dataset.launch) { if ($('#sheet').open) closeDlg('#sheet'); launch(t.dataset.launch, e); return; }
+      if (t.dataset.tips) { const el = document.getElementById('tips-' + t.dataset.tips); el && el.classList.toggle('show'); return; }
+      if (t.dataset.off) { saveOffline(APPS.find(a => a.id === t.dataset.off)); return; }
+      if (t.dataset.fav) {
+        const id = t.dataset.fav;
+        S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : S.fav.concat(id);
+        save(); renderAll();
+      }
+    });
+    $('#q').addEventListener('input', e => { query = e.target.value.trim(); renderAll(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === '/' && document.activeElement !== $('#q')) { e.preventDefault(); $('#q').focus(); }
+      if (e.key === 'Escape') { $('#drawer').classList.remove('show'); if (document.activeElement === $('#q')) { $('#q').value = ''; query = ''; renderAll(); } }
+    });
+    $('#btnCheck').onclick = () => checkAll(true);
+    $('#btnStats').onclick = openStats;
+    $('#sheet').addEventListener('close', () => { sheetId = null; });
+    ['#sheet', '#statsDlg'].forEach(sel => $(sel).addEventListener('click', e => { if (e.target === $(sel)) closeDlg(sel); }));   // click backdrop
+    $('#btnLog').onclick = () => $('#drawer').classList.contains('show') ? $('#drawer').classList.remove('show') : openDrawer();
+    $('#btnTheme').onclick = () => {
+      const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t; try { localStorage.setItem('bobo.hub.theme', t); } catch (e) {}
+    };
+    let deferred = null;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#btnInstall').hidden = false; });
+    $('#btnInstall').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#btnInstall').hidden = true; };
+    window.addEventListener('online', () => { setNet(); checkAll(false); });
+    window.addEventListener('offline', setNet);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastCheck > STALE_MS) checkAll(false); });
+    setInterval(() => checkAll(false), CHECK_EVERY_MS);
+  }
+
+  async function loadCatalogue() {
+    let data = null;
+    try { data = JSON.parse((await fetchText('apps.json', 8000)).text); }
+    catch (e) { try { const r = await caches.match(abs('apps.json')); if (r) data = await r.json(); } catch (e2) {} }
+    if (!data && window.BOBO_APPS) data = window.BOBO_APPS;   // single-file build (Drive / file://)
+    if (!data) { $('#sections').innerHTML = '<div class="empty">โหลดรายการโปรแกรมไม่สำเร็จ ลองต่อเน็ตแล้วเปิดใหม่อีกครั้ง</div>'; return false; }
+    CATS = data.categories; APPS = data.apps;
+    return true;
+  }
+
+  async function start() {
+    $('#hubVer').textContent = 'v' + HUB_VERSION;
+    greet(); setNet(); wire();
+    if (await loadCatalogue()) { renderAll(); renderTip(); checkAll(false); }
+    registerSW();
+  }
+  // expose a tiny API for tests / console
+  window.BoboHub = { version: HUB_VERSION, state: S, checkAll, saveOffline: id => saveOffline(APPS.find(a => a.id === id)), apps: () => APPS };
+  start();
+})();
+
+</script>
+<script>
+/* ==========================================================================
+ * Bobo Hub — fx.js  (presentation only: motion, sticky header, scroll UX)
+ * Kept apart from hub.js (data + logic). Nothing here changes app data.
+ *  - Sticky glass header that shrinks after scrolling + reading-progress bar
+ *  - Sticky category bar under the header, "you are here" highlight (scrollspy)
+ *  - Cards fade/slide in as they scroll into view (staggered)
+ *  - 3D tilt + spotlight that follows the pointer (mouse/trackpad only)
+ *  - Count-up numbers in the hero stats
+ *  - Back-to-top button with a progress ring
+ * Respects prefers-reduced-motion: all motion is skipped, layout stays the same.
+ * ========================================================================== */
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const $ = s => document.querySelector(s);
+  const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = () => window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  /* ---------- header height -> CSS var (sticky chip bar sits right under it) ---------- */
+  const top = $('.top');
+  function measure() { if (top) root.style.setProperty('--hh', top.offsetHeight + 'px'); }
+  /* v1.1.2: re-measure whenever the header's real size changes (compact transition ends),
+     so the sticky chip bar never leaves a strip of page content between them */
+  function watchHeader() {
+    if (!top) return;
+    if ('ResizeObserver' in window) new ResizeObserver(measure).observe(top);
+    top.addEventListener('transitionend', measure);
+  }
+
+  /* ---------- scroll: compact header, progress, back-to-top, chip bar shadow ---------- */
+  let ticking = false;
+  function onScroll() {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = window.scrollY || root.scrollTop;
+      const max = Math.max(1, root.scrollHeight - innerHeight);
+      const p = Math.min(1, Math.max(0, y / max));
+      root.style.setProperty('--p', p.toFixed(4));
+      if (top) {
+        const was = top.classList.contains('scrolled');
+        const now = y > 24;
+        if (was !== now) { top.classList.toggle('scrolled', now); setTimeout(measure, 260); }
+      }
+      const toTop = $('#toTop');
+      if (toTop) toTop.classList.toggle('show', y > 600);
+      const bar = $('.chipbar');
+      if (bar) bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= (top ? top.offsetHeight : 0) + 1);
+    });
+  }
+
+  /* ---------- reveal on scroll ---------- */
+  let io = null, firstDone = false;
+  function reveal() {
+    const items = document.querySelectorAll('.card:not(.in), .rc:not(.in), .sec-h:not(.in)');
+    if (reduce() || !('IntersectionObserver' in window)) { items.forEach(el => el.classList.add('in')); return; }
+    if (!io) io = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }), { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    items.forEach(el => {
+      // re-renders (star, offline save…): what is already on screen just stays, no replay
+      if (firstDone && el.getBoundingClientRect().top < innerHeight) { el.classList.add('in'); return; }
+      const grid = el.parentElement; const i = grid ? Array.prototype.indexOf.call(grid.children, el) : 0;
+      el.style.setProperty('--d', Math.min(i, 8) * 55 + 'ms');
+      el.classList.add('reveal'); io.observe(el);
+    });
+    firstDone = true;
+  }
+
+  /* ---------- tilt + spotlight (mouse only) ---------- */
+  function tilt() {
+    if (reduce() || !finePointer()) return;
+    document.querySelectorAll('.card:not(.soon):not([data-tilt])').forEach(c => {
+      c.dataset.tilt = '1';
+      c.addEventListener('pointermove', e => {
+        const r = c.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        c.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+        c.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+        c.style.setProperty('--rx', ((0.5 - y) * 6).toFixed(2) + 'deg');
+        c.style.setProperty('--ry', ((x - 0.5) * 8).toFixed(2) + 'deg');
+        c.classList.add('tilting');
+      });
+      c.addEventListener('pointerleave', () => { c.classList.remove('tilting'); c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); });
+    });
+  }
+
+  /* ---------- count-up numbers in the hero stats ---------- */
+  const shown = {};   // stat label -> value already shown (animate only when it changes)
+  function countUp() {
+    document.querySelectorAll('.stat').forEach(st => {
+      const b = st.querySelector('b'); if (!b) return;
+      const m = /^(\d+)(\/(\d+))?$/.exec(b.textContent.trim());
+      if (!m) return;
+      const key = b.textContent.trim(), label = st.textContent.replace(key, '').trim();
+      if (shown[label] === key) return; shown[label] = key;
+      if (reduce()) return;
+      const a = +m[1], tot = m[3];
+      if (a === 0) return;
+      const t0 = performance.now(), dur = 700;
+      // rAF timestamps can be a little earlier than t0, so clamp k to 0..1 (v1.1.0 fix: "-1/4" seen live)
+      (function step(t) {
+        const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
+        b.textContent = Math.round(a * e) + (tot ? '/' + tot : '');
+        if (k < 1) requestAnimationFrame(step); else b.textContent = key;
+      })(t0);
+      setTimeout(() => { b.textContent = key; }, dur + 150);   // background tabs pause rAF: always land on the real value
+    });
+  }
+
+  /* ---------- scrollspy: highlight the category chip of the section in view ---------- */
+  let spy = null;
+  function scrollspy() {
+    if (spy) spy.disconnect();
+    if (!('IntersectionObserver' in window)) return;
+    const secs = document.querySelectorAll('#sections .sec[id^="cat-"]');
+    if (!secs.length) return;
+    spy = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const id = e.target.id.slice(4);
+      document.querySelectorAll('.chip').forEach(c => c.classList.toggle('spy', c.dataset.f === id));
+    }), { rootMargin: '-35% 0px -55% 0px' });
+    secs.forEach(s => spy.observe(s));
+  }
+
+  /* ---------- category chip: after filtering, bring the list into view under the bar ---------- */
+  function onChip(e) {
+    const c = e.target.closest('.chip');
+    if (!c) return;
+    const anchor = $('#chips');
+    setTimeout(() => {
+      if (!anchor) return;
+      const y = anchor.getBoundingClientRect().top + window.scrollY - (top ? top.offsetHeight : 0) - 6;
+      if (window.scrollY > y) window.scrollTo({ top: y, behavior: reduce() ? 'auto' : 'smooth' });
+    }, 30);
+  }
+
+  function afterRender() { reveal(); tilt(); countUp(); scrollspy(); measure(); onScroll(); }
+
+  function init() {
+    measure(); watchHeader(); onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', () => { measure(); onScroll(); });
+    document.addEventListener('click', onChip);
+    const toTop = $('#toTop');
+    if (toTop) toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' }));
+    document.addEventListener('bobo:rendered', afterRender);
+    afterRender();
+    root.classList.add('fx-ready');
+  }
+  window.BoboFx = { afterRender };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+</body>
+</html>
