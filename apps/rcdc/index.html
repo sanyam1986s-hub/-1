@@ -185,7 +185,7 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.7.0';
+RC.VERSION = '2.7.1';
 RC.BUILD_DATE = '2026-12-18';
 
   /* v2.6.0 bar notation for drawings: number of bars + spacing, e.g. 8-DB12 @200 (spacing in mm).
@@ -2119,6 +2119,9 @@ RC.comboHasLateral = function (c, S, seen) {
     var up = RC._up || 1;
     var SL = RC.footingLoads(ft, A, servIds, up), UL = RC.footingLoads(ft, A, combIds, up);
     var R = { node: ft.node, label: ft.label, cu: cu, cw: cw, fc: fc, fy: fy, qa: s.qa, Df: s.Df, warn: [], ok: true, SL: SL, UL: UL };
+    /* v2.7.1 sub-base under this footing (per footing ov.lean / ov.base / ov.baseMat, blank = Footing & Soil settings); 0 = none */
+    var nz = function (v, d) { return v === undefined || v === null || v === '' || isNaN(+v) ? d : +v; };
+    R.sub = { lean: nz(ov.lean, s.lean != null ? s.lean : 5), base: nz(ov.base, s.base != null ? s.base : 30), mat: ov.baseMat || s.baseMat || 'หินคลุกบดอัด (Crushed stone compaction)', own: ov.lean != null || ov.base != null || !!ov.baseMat };
     if (!SL.length || !UL.length) { R.ok = false; R.warn.push('No reactions'); return R; }
     var Pmax = Math.max.apply(null, SL.map(function (q) { return q.P; }));
     var qa = s.qa * 0.1; /* t/m² → kg/cm² */
@@ -2235,13 +2238,13 @@ RC.comboHasLateral = function (c, S, seen) {
   RC.footingQty = function (R) {
     var conc = R.B * R.L * R.h / 1e6, st = 0;
     (R.flex || []).forEach(function (F) { if (F.sel) st += F.sel.n * RC.bar(F.sel.bar).w * ((F.k === 'u' ? R.B : R.L) - 2 * 7.5 + 2 * 20) / 100; });
-    return { conc: conc, steel: st, form: 2 * (R.B + R.L) * R.h / 1e4, lean: R.B * R.L * 5 / 1e6 };
+    return { conc: conc, steel: st, form: 2 * (R.B + R.L) * R.h / 1e4, lean: R.B * R.L * (R.sub ? R.sub.lean : 5) / 1e6, base: R.B * R.L * (R.sub ? R.sub.base : 30) / 1e6 };
   };
 
   RC.footingReport = function (R, ST, combos) {
     var t = [], s = ST.footing, sq = Math.sqrt(R.fc);
     t.push('<h3>Footing ' + RC.esc(R.label) + ' (support joint ' + R.node + ')</h3>');
-    t.push('<p class="ref">' + ST.code + ' / soil: qa(gross) = ' + f(s.qa, 1) + ' t/m², Df = ' + f(s.Df, 2) + ' m, γsoil = ' + f(s.gammaSoil, 2) + ' t/m³, γc = 2.4 t/m³, cover = ' + f(s.cover, 1) + ' cm. Column ' + f(R.cu, 0) + ' (X) × ' + f(R.cw, 0) + ' (Z) cm.</p>');
+    t.push('<p class="ref">' + ST.code + ' / soil: qa(gross) = ' + f(s.qa, 1) + ' t/m², Df = ' + f(s.Df, 2) + ' m, γsoil = ' + f(s.gammaSoil, 2) + ' t/m³, γc = 2.4 t/m³, cover = ' + f(s.cover, 1) + ' cm. Column ' + f(R.cu, 0) + ' (X) × ' + f(R.cw, 0) + ' (Z) cm.' + (R.sub ? ' Sub-base: lean concrete ' + f(R.sub.lean, 0) + ' cm + ' + (R.sub.base > 0 ? String(R.sub.mat).split(' (')[0] + ' ' + f(R.sub.base, 0) + ' cm' : 'no base course') + ' → excavation depth = ' + f(s.Df * 100, 0) + ' + ' + f(R.sub.lean, 0) + ' + ' + f(R.sub.base, 0) + ' = ' + f(s.Df * 100 + R.sub.lean + R.sub.base, 0) + ' cm.' : '') + '</p>');
     if (!R.soil) { t.push('<p class="bad">' + R.warn.join('; ') + '</p>'); return t.join(''); }
     var w = R.soil;
     t.push('<h4>1. Size by soil bearing (service loads)</h4><div class="calc">Footing B × L × h = <b>' + f(R.B / 100, 2) + ' × ' + f(R.L / 100, 2) + ' × ' + f(R.h / 100, 2) + ' m</b><br>');
@@ -3511,40 +3514,50 @@ RC.comboHasLateral = function (c, S, seen) {
   /* v1.8.1 footing details per type (format of S2-01: PLAN FOOTING + SECTION FOOTING), cm units.
      r = schedule row {type, B, L, H, AB, AL}; o = {cu, cw (column cm), Df (m), cover (cm), qa (t/m²), tie, lean, stone} */
   RC.drawFootingDetail = function (r, o) {
-    var d = new D(), B = r.B, L = r.L, H = r.H, cu = o.cu || 30, cw = o.cw || 30, Df = (o.Df || 1.5) * 100, c = o.cover || 7.5, lean = o.lean || 5, stone = o.stone || 30;
+    /* v2.7.1: lean / stone may be 0 (= none, layer and note left out); o.plan === false / o.fsec === false skip a part;
+       o.colBar '8-DB16' and o.colTie 'RB9 @150' label the stump column; o.scale for the title (default 1:25) */
+    o = o || {};
+    var d0 = new D(), B = r.B, L = r.L, H = r.H, cu = o.cu || 30, cw = o.cw || 30, Df = (o.Df || 1.5) * 100, c = o.cover || 7.5, lean = o.lean != null ? +o.lean : 5, stone = o.stone != null ? +o.stone : 30;
+    var dP = o.plan === false ? new D() : d0, dS = o.fsec === false ? new D() : d0, d = dP;
     var ab = r.AB ? RC.barNS(r.AB.n, r.AB.bar, r.AB.s) : '-', al = r.AL ? RC.barNS(r.AL.n, r.AL.bar, r.AL.s) : '-'; /* v2.6.0 count + spacing */
     /* ---- PLAN (origin = footing centre) at the top ---- */
     var py = Df + 2 * L / 2 + 200;
     d.rect(-B / 2, py - L / 2, B, L, 'CONC'); d.rect(-cu / 2, py - cw / 2, cu, cw, 'STIR');
     d.line(-B / 2 - 25, py, B / 2 + 25, py, 'GRID').line(0, py - L / 2 - 25, 0, py + L / 2 + 25, 'GRID');
     d.line(-B / 2 + c, py + L / 4, B / 2 - c, py + L / 4, 'REBAR').line(-B / 4, py - L / 2 + c, -B / 4, py + L / 2 - c, 'REBAR');
-    d.text(0, py + L / 4 + 4, 'AB : ' + ab, 9, 'TEXT', 'middle'); d.text(-B / 4 - 4, py - 4, 'AL : ' + al, 9, 'TEXT', 'end');
+    var tb = Math.max(5, Math.min(9, B / 16, L / 16)); /* v2.7.1 text fits small footings; AL text right of its bar, below the column (no clash with the L dims) */
+    d.text(0, py + L / 4 + 4, 'AB : ' + ab, tb, 'TEXT', 'middle'); d.p.push({ t: 't', x: -B / 4 - 0.45 * tb, y: py, s: RC.drawText('AL : ' + al), h: tb, ly: 'TEXT', a: 'middle', rot: 90 }); /* F2 sheet: AL text vertical, left of the AL bar */
     d.dim(-B / 2, py + L / 2, B / 2, py + L / 2, 34, 'B = ' + RC.mm(B), 9).dim(-B / 2, py + L / 2, 0, py + L / 2, 18, 'B/2', 8).dim(0, py + L / 2, B / 2, py + L / 2, 18, 'B/2', 8);
     d.dim(-B / 2, py - L / 2, -B / 2, py + L / 2, 34, 'L = ' + RC.mm(L), 9).dim(-B / 2, py - L / 2, -B / 2, py, 18, 'L/2', 8).dim(-B / 2, py, -B / 2, py + L / 2, 18, 'L/2', 8);
     d.circ(0, py - L / 2 - 40, 11, 'TEXT'); d.text(0, py - L / 2 - 43, 'A', 9, 'TEXT', 'middle');
-    d.text(0, py - L / 2 - 75, 'PLAN FOOTING ' + r.type, 13, 'TEXT', 'middle'); d.text(0, py - L / 2 - 92, 'SCALE 1:25', 8, 'TEXT', 'middle');
+    d.text(0, py - L / 2 - 75, 'PLAN FOOTING ' + r.type, 13, 'TEXT', 'middle'); d.text(0, py - L / 2 - 92, 'SCALE ' + (o.scale || '1:25'), 8, 'TEXT', 'middle');
     /* ---- SECTION A-A (footing bottom at y = 0) ---- */
+    d = dS;
     var gl = Df; /* existing ground level above the footing base */
     d.rect(-B / 2, 0, B, H, 'CONC');
     d.line(-cu / 2, H, -cu / 2, gl + 40, 'CONC').line(cu / 2, H, cu / 2, gl + 40, 'CONC');
     d.line(-B / 2 - 60, gl, -cu / 2, gl, 'GRID').line(cu / 2, gl, B / 2 + 60, gl, 'GRID'); d.text(-B / 2 - 60, gl + 6, 'EXISTING GROUND LEVEL ±0.00', 8, 'TEXT');
-    d.rect(-B / 2 - 5, -lean, B + 10, lean, 'DIM'); d.rect(-B / 2 - 15, -lean - stone, B + 30, stone, 'HATCH');
-    for (var hx = -B / 2 - 15; hx < B / 2 + 15; hx += 12) d.line(hx, -lean - stone, Math.min(hx + 12, B / 2 + 15), -lean, 'HATCH');
+    if (lean > 0) { d.rect(-B / 2 - 5, -lean, B + 10, lean, 'DIM'); for (var lx0 = -B / 2; lx0 < B / 2; lx0 += 9) d.circ(lx0 + 4.5, -lean / 2, Math.min(1.2, lean / 4), 'DIM'); }
+    if (stone > 0) { d.rect(-B / 2 - 15, -lean - stone, B + 30, stone, 'HATCH');
+      for (var hx = -B / 2 - 15; hx < B / 2 + 15; hx += 12) d.line(hx, -lean - stone, Math.min(hx + 12, B / 2 + 15), -lean, 'HATCH'); }
     var dbA = r.AB ? RC.bar(r.AB.bar).d : 1.2, yb = c + dbA / 2;
     d.line(-B / 2 + c, yb, B / 2 - c, yb, 'REBAR').line(-B / 2 + c, yb, -B / 2 + c, yb + 12 * dbA, 'REBAR').line(B / 2 - c, yb, B / 2 - c, yb + 12 * dbA, 'REBAR');
     var nAL = r.AL ? Math.min(r.AL.n, 14) : 5; for (var i = 0; i < nAL; i++) d.circ(-B / 2 + c + (B - 2 * c) * i / Math.max(1, nAL - 1), yb + dbA, dbA / 2 + 0.2, 'REBAR', true);
-    d.rect(-B / 2 + c, c, B - 2 * c, H - 2 * c, 'STIR'); /* DB12 ties around */
+    /* DB12 ties around (F2 sheet): side bars bent up at both ends of the bottom mat, short leg inward at the top */
+    d.line(-B / 2 + c, c, -B / 2 + c, H - c, 'STIR').line(B / 2 - c, c, B / 2 - c, H - c, 'STIR').line(-B / 2 + c, H - c, -B / 2 + c + Math.min(15, B / 8), H - c, 'STIR').line(B / 2 - c, H - c, B / 2 - c - Math.min(15, B / 8), H - c, 'STIR').line(-B / 2 + c, c, B / 2 - c, c, 'STIR');
     var cc = o.ccov || 4; d.line(-cu / 2 + cc, gl + 40, -cu / 2 + cc, yb + dbA * 2, 'REBAR').line(-cu / 2 + cc, yb + dbA * 2, -cu / 2 + cc - 25, yb + dbA * 2, 'REBAR').line(cu / 2 - cc, gl + 40, cu / 2 - cc, yb + dbA * 2, 'REBAR').line(cu / 2 - cc, yb + dbA * 2, cu / 2 - cc + 25, yb + dbA * 2, 'REBAR');
     for (var ty = H + 10; ty < gl + 35; ty += 20) d.line(-cu / 2 + cc - 1, ty, cu / 2 - cc + 1, ty, 'STIR');
-    var lx = B / 2 + 25;
-    [['AL : ' + al, yb + dbA, H + 30], ['AB : ' + ab, yb, H + 16], [(o.tie || 'DB12') + ' TIES AROUND', H - c, H - c], ['LEAN CONCRETE ' + RC.mm(lean) + ' mm', -lean / 2, -lean / 2], [(o.stoneName ? String(o.stoneName).replace(/^[^(]*\(|\)$/g, '').toUpperCase() : 'CRUSHED STONE COMPACTION') + ' ' + RC.mm(stone) + ' mm', -lean - stone / 2, -lean - stone / 2], ['EXCAVATION DEPTH ' + RC.mm(Df + lean + stone) + ' mm', -lean - stone, -lean - stone - 14]].forEach(function (q, k) {
-      var ex = k < 3 ? B / 4 - k * 8 : B / 2 + 15; d.line(ex, q[1], lx - 2, q[2], 'DIM'); d.text(lx, q[2] - 3, q[0], 8, 'TEXT'); });
+    var lx = B / 2 + 25, sName = RC.subBaseName(o.stoneName);
+    [['AL : ' + al, yb + dbA, H + 30, 0], ['AB : ' + ab, yb, H + 16, 1], [(o.tie || 'DB12') + ' TIES AROUND', H - c, H - c, 2], lean > 0 ? ['LEAN CONCRETE ' + RC.mm(lean) + ' mm', -lean / 2, -lean / 2, 3] : null, stone > 0 ? [sName + ' ' + RC.mm(stone) + ' mm', -lean - stone / 2, -lean - stone / 2 - (lean > 0 ? 6 : 0), 3] : null, ['EXCAVATION DEPTH ' + RC.mm(Df + lean + stone) + ' mm', -lean - stone, -lean - stone - 12, 3]].filter(Boolean).forEach(function (q) {
+      var k = q[3], ex = k < 3 ? B / 4 - k * 8 : B / 2 + 15; d.line(ex, q[1], lx - 2, q[2], 'DIM'); d.text(lx, q[2] - 3, q[0], 8, 'TEXT'); });
+    if (o.colBar || o.colTie) d.text(cu / 2 + 6, gl + 22, (o.colBar ? 'STUMP ' + o.colBar : '') + (o.colTie ? (o.colBar ? ' · ' : '') + o.colTie : ''), 7, 'TEXT', 'start');
     d.dim(-B / 2, H, -cu / 2, H, 14, RC.mm((B - cu) / 2), 8).dim(cu / 2, H, B / 2, H, 14, RC.mm((B - cu) / 2), 8);
     d.dim(-B / 2 - 20, 0, -B / 2 - 20, H, 14, 'H = ' + RC.mm(H), 8).dim(-B / 2 - 20, H, -B / 2 - 20, gl, 14, RC.mm(gl - H), 8);
-    d.dim(-B / 2 - 20, -lean, -B / 2 - 20, 0, 30, RC.mm(lean), 7).dim(-B / 2 - 20, -lean - stone, -B / 2 - 20, -lean, 30, RC.mm(stone), 7);
-    d.text(0, -lean - stone - 18, 'ALLOWABLE SOIL BEARING CAPACITY ≥ ' + f(o.qa || 10, 1) + ' TONS/SQ.M.', 8, 'TEXT', 'middle');
-    d.text(0, -lean - stone - 42, 'SECTION A-A  FOOTING ' + r.type + '  (' + RC.mm(B) + ' x ' + RC.mm(L) + ' x ' + RC.mm(H) + ' mm)', 12, 'TEXT', 'middle');
-    return d;
+    if (lean > 0) d.dim(-B / 2 - 20, -lean, -B / 2 - 20, 0, 30, RC.mm(lean), 7);
+    if (stone > 0) d.dim(-B / 2 - 20, -lean - stone, -B / 2 - 20, -lean, 30, RC.mm(stone), 7);
+    d.text(0, -lean - stone - 32, 'ALLOWABLE SOIL BEARING CAPACITY ≥ ' + f(o.qa || 10, 1) + ' TONS/SQ.M.', 8, 'TEXT', 'middle');
+    d.text(0, -lean - stone - 56, 'SECTION A-A  FOOTING ' + r.type + '  (' + RC.mm(B) + ' x ' + RC.mm(L) + ' x ' + RC.mm(H) + ' mm)', 12, 'TEXT', 'middle');
+    return d0;
   };
   RC.drawFootingSchedule = function (rows, title) {
     var d = new D(), RH = 40, H1 = 36, H2 = 34, cols = [['TYPE', 110], ['B', 90], ['L', 90], ['H', 90], ['AB', 150], ['AL', 150], ['REMARK', 380]];
@@ -3577,8 +3590,19 @@ RC.comboHasLateral = function (c, S, seen) {
     return d;
   };
 
+  /* v2.7.1 sub-base material name for drawings: English part in brackets, upper case ('หินคลุกบดอัด (Crushed stone compaction)' → CRUSHED STONE COMPACTION) */
+  RC.SUBBASE_MATS = ['หินคลุกบดอัด (Crushed stone compaction)', 'ทรายหยาบบดอัด (Compacted coarse sand)', 'ทรายถม (Sand fill)', 'หินย่อย (Crushed rock)', 'ลูกรังบดอัด (Compacted laterite)'];
+  RC.subBaseName = function (m) { if (!m) return 'CRUSHED STONE COMPACTION'; var t = String(m), k = t.match(/\(([^)]*)\)\s*$/); return (k ? k[1] : t).toUpperCase(); };
+  /* v2.7.1 footing drawing in the format of the user's F1 sheet (PLAN FOOTING + SECTION A-A): built from the design result R
+     (B, L, h, flex sel, cu, cw, sub-base R.sub) by RC.drawFootingDetail. o.style 'simple' = the old plan + section sketch.
+     o.colBar / o.colTie (stump column text), o.plan / o.fsec as in the Draw options */
   RC.drawFooting = function (R, ST, o) {
-    o = o || {}; var d = new D(); if (!R.B) return d; var dP = o.plan === false ? new D() : d, dS = o.fsec === false ? new D() : d, d0 = d; d = dP;
+    o = o || {}; if (!R || !R.B) return new D();
+    if (o.style !== 'simple' && R.flex) {
+      var F = ST.footing, sb = R.sub || {}, row = { type: o.type || String(R.grp || R.label || '').replace('F-', 'F'), B: R.B, L: R.L, H: R.h, AB: R.flex[0] && R.flex[0].sel, AL: R.flex[1] && R.flex[1].sel };
+      return RC.drawFootingDetail(row, { cu: R.cu, cw: R.cw, Df: F.Df, cover: F.cover, qa: F.qa, lean: sb.lean != null ? sb.lean : F.lean, stone: sb.base != null ? sb.base : F.base, stoneName: sb.mat || F.baseMat, colBar: o.colBar, colTie: o.colTie, plan: o.plan, fsec: o.fsec, scale: o.scale });
+    }
+    var d = new D(); var dP = o.plan === false ? new D() : d, dS = o.fsec === false ? new D() : d, d0 = d; d = dP;
     var B = R.B, L = R.L, h = R.h, c = ST.footing.cover;
     d.text(0, L + 40, 'FOOTING ' + R.label + ' — PLAN', 9, 'TEXT');
     d.rect(0, 0, B, L, 'CONC'); d.rect((B - R.cu) / 2, (L - R.cw) / 2, R.cu, R.cw, 'CONC');
@@ -5876,7 +5900,7 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>3) เหล็กเสริมแบบ จำนวนเส้น-ขนาด @ระยะ</b> ① จำนวนเส้น n = ปัดขึ้น(L / s) + 1 โดย L = ความยาวที่เหล็กกระจายตัว, s = ระยะเรียง (ระยะจริงจึงไม่เกิน @ ที่เขียน) ② ฐานราก: ตาราง S2-01 และแบบขยาย <b>AB : 13-DB12 @175</b> ③ พื้น: Slab Layout, แบบเหล็กบน+ล่าง, รูปตัดพื้น, Slab Section และตาราง O P M N Q R — n คิดตามความยาวด้านของแผ่นที่เหล็กกระจาย (เหล็กวิ่งด้านสั้นกระจายตลอดด้านยาว) ④ เสา: ปลอกต่อชั้น <b>15-RB9 @250</b> (L = ความสูงชั้น) ทั้งตารางเสา รูปด้านเสา และรูปตัด ⑤ คาน: เหล็กยืน <b>2-DB12</b>, ปลอก <b>S2: 13-2L-RB9 @200</b> (มีอยู่แล้ว) ⑥ Pile cap: <b>4-DB16 @150 (x)</b> ⑦ ถังน้ำ: ผนัง V/H ทั้งผิวในผิวนอก และพื้นฐานทั้ง X และ Y. หมายเหตุใต้แบบอธิบาย n-DBxx @s ทุกแผ่น' },
         { x: '<b>ตัวอย่างจริง (ไฟล์ sample.std)</b> ① พื้น S1-1 ขนาด 4.00 × 5.00 m (S = 400, L = 500 cm), t = 120 mm: O = DB10 @22.5 cm วิ่งด้านสั้น กระจายตลอด L = 500 → n = ปัดขึ้น(500 / 22.5 = 22.2) + 1 = 23 + 1 = <b>24-DB10 @225</b>; P = DB10 @22.5 กระจายตลอด S = 400 → ปัดขึ้น(17.8) + 1 = 18 + 1 = <b>19-DB10 @225</b>; M = RB9 @20 → ปัดขึ้น(500 / 20 = 25) + 1 = <b>26-RB9 @200</b>; N = RB9 @20 → 400 / 20 = 20 + 1 = <b>21-RB9 @200</b>; Q = DB10 @20 → <b>26-DB10 @200</b>; R = DB10 @22.5 → <b>19-DB10 @225</b> ② ฐานราก F1 (F-C6, F-C7) 2.10 × 2.10 × 0.35 m: ความยาวกระจาย = 210 − 2 × 7.5 − 1.2 = 193.8 cm, s = 17.5 → ปัดขึ้น(193.8 / 17.5 = 11.07) + 1 = 12 + 1 = <b>AB : 13-DB12 @175</b>, AL เหมือนกัน (ระยะจริง 193.8 / 12 = 16.2 cm ≤ 17.5 ✓) ③ เสา C1 ชั้น 1 สูง 3.50 m, 40 × 40 cm, 8-DB16, ปลอก RB9 @25 → 350 / 25 = 14 + 1 = <b>15-RB9 @250</b>' },
       ] },
-    { id: 'v27', t: '17. ใหม่ใน v2.7.0 — จัดแบบประหยัดกระดาษ, Bar Cut List, เปลี่ยนหน้าตัดเหล็ก/จัดกลุ่ม, แก้ Truss จาก ETABS', p: 'รอบนี้เพิ่ม 5 เรื่อง: ① ชุดแบบรวมเลือกขนาดกระดาษ + Scale ได้ มีหน้าต่างรวมแผ่นเอง และโหมด Auto ประหยัดกระดาษ ② Bar Cut List (ตาราง + แบบประกอบพร้อมเบอร์เหล็ก) ③ เหล็กรูปพรรณ: ดับเบิลคลิกเปลี่ยนหน้าตัด จัดกลุ่ม ตรวจทันที ④ แก้ปัญหา Truss วางผิดจาก ETABS + คำสั่ง Model Geometry Check ⑤ รายการคำนวณเหล็กตามกลุ่ม พร้อมรูปแบบประกอบ',
+    { id: 'v27', t: '17. ใหม่ใน v2.7.0–2.7.1 — แบบฐานราก F1 + วัสดุรอง, จัดแบบประหยัดกระดาษ, Bar Cut List, เปลี่ยนหน้าตัดเหล็ก/จัดกลุ่ม, แก้ Truss จาก ETABS', p: 'รอบนี้เพิ่ม 5 เรื่อง: ① ชุดแบบรวมเลือกขนาดกระดาษ + Scale ได้ มีหน้าต่างรวมแผ่นเอง และโหมด Auto ประหยัดกระดาษ ② Bar Cut List (ตาราง + แบบประกอบพร้อมเบอร์เหล็ก) ③ เหล็กรูปพรรณ: ดับเบิลคลิกเปลี่ยนหน้าตัด จัดกลุ่ม ตรวจทันที ④ แก้ปัญหา Truss วางผิดจาก ETABS + คำสั่ง Model Geometry Check ⑤ รายการคำนวณเหล็กตามกลุ่ม พร้อมรูปแบบประกอบ',
       s: [
         { x: '<b>1) ชุดแบบรวม — รูปแบบการจัดแบบ</b> Reports → <b>ชุดแบบรวม (Drawing Set)</b> → ช่อง <b>รูปแบบการจัด</b>: ① <b>1 แบบ / แผ่น</b> = แบบเดิม (เลือกกระดาษ A0–A4 และ Scale หรือ Auto) ② <b>Auto ประหยัดกระดาษ</b> = โปรแกรมหา Scale ที่ละเอียดที่สุดของแต่ละแบบ (เริ่ม 1:20 → 1:25 → 1:50 → 1:75 → 1:100 → 1:200) แล้วจัดอัดหลายแบบลงแผ่นใหญ่ (MaxRects) เลือกขนาดแผ่นที่ใช้พื้นที่กระดาษรวมน้อยที่สุด; ช่อง Paper = auto ให้โปรแกรมเลือกขนาดแผ่นเอง หรือกำหนด A1/A2 ให้ทุกแผ่นเท่ากัน ③ <b>จัดเอง (Manual)</b> → ปุ่ม <b>หน้าต่างรวมแผ่น…</b>: ตารางรายการแบบทุกชิ้น ใส่ <b>เลขแผ่น</b> และ <b>Scale</b> เองได้ทีละแบบ, การ์ดแต่ละแผ่นเลือกขนาดกระดาษ และแสดง % พื้นที่ใช้งาน + คำเตือนถ้าล้นแผ่น; ปุ่ม <b>เริ่มจาก Auto</b> เติมแผนการจัดอัตโนมัติให้ก่อนแล้วค่อยแก้. แบบในแผ่นเดียวกันมีคำบรรยายใต้รูป <b>SCALE 1:S</b> และกรอบชื่อแบบเขียน <b>AS SHOWN</b>. ลำดับแบบเลือกได้ <b>อัดแน่นสุด</b> หรือ <b>คงลำดับ</b>' },
         { x: '<b>ตัวอย่างจริง (sample.std ติ๊กทุกรายการ)</b> 1 แบบ/แผ่น A3 = <b>65 แผ่น</b> · Auto ประหยัดกระดาษ = <b>6 แผ่น</b> (4 × A0 + 1 × A3 …) พื้นที่กระดาษ ≈ <b>4.12 m²</b> เทียบกับ 1 แบบ/แผ่น A3 ≈ 75 × 0.42 × 0.297 = <b>9.36 m²</b> → ประหยัด ≈ 56%. ทดลองในหน้าต่าง Manual: บังคับ 2 แบบไว้แผ่นที่ 99 Scale 1:100 → ได้ทั้งสองแบบอยู่แผ่นเดียวกัน รวม 7 แผ่น' },
@@ -5887,6 +5911,9 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>4) Truss วางผิดจาก ETABS — สาเหตุและการแก้</b> ไฟล์ .e2k เขียน <code>LINE "D1" BRACE "I" "J" n</code> โดยปลาย I อยู่ <b>n ชั้นด้านล่าง</b> และปลาย J อยู่ที่ชั้นของบรรทัดนั้น — รุ่น 2.0.1–2.6.0 อ่านกลับด้าน ทำให้ diagonal ของโครงถักหลังคาลากข้ามชั้นเป็นเส้นยาว ~7.6 m. v2.7.0 อ่านตามรูปแบบ ETABS และตรวจทุก brace / เสาสองจุด กับจุดต่อที่มีอยู่ (เลือกทิศที่ปลายทั้งสองไปต่อกับโครงสร้าง) ผล: M-02box_1712 = 792 ชิ้นส่วน, brace 66 ชิ้น ยาวสุด 2.49 m, ไม่มีปลายลอย/ซ้ำ/ยาวผิดปกติ. คำสั่งใหม่ <b>View → ตรวจรูปทรงโมเดล (Model Geometry Check)</b>: ตารางรายการ brace/เสาสองจุดที่ตรวจทิศ, ปลายลอย (free end), member ซ้ำ, ความยาวศูนย์, ยาวผิดปกติ (> 3 เท่าค่ากลางของชนิด+หน้าตัดเดียวกัน) → OK / CHECK; เปิดไฟล์ ETABS แล้วถ้ามีรายการต้องตรวจจะขึ้นเตือนที่แถบสถานะ. <b>แนะนำ</b>: โปรเจกต์ ETABS เดิมให้ File → Update Analysis File ด้วยไฟล์ .e2k อีกครั้ง' },
         { x: '<b>5) รายการคำนวณเหล็กตามกลุ่ม + รูปแบบประกอบ</b> Reports → <b>รายการคำนวณเหล็กตามกลุ่ม + รูปแบบประกอบ (Steel Calc by Group)</b> (หรือปุ่ม Group Calc Report ในหน้าต่าง Steel Section Groups): ① ตารางสรุปทุกกลุ่ม (ชนิด หน้าตัด จำนวน ชิ้นส่วนหลัก ratio PASS/FAIL น้ำหนัก) ② ต่อกลุ่ม: <b>ชิ้นส่วนหลัก</b> = ชิ้นที่ ratio สูงสุดในกลุ่ม, <b>รูปแบบประกอบ</b> = รูปด้านของระนาบโครงถัก (หรือระนาบดิ่ง) ที่มีชิ้นส่วนหลัก: เส้นหนา = ชิ้นในกลุ่ม พร้อมชื่อ, เส้นแดง = ชิ้นส่วนหลัก + ratio, เส้นบาง = ชิ้นอื่นในระนาบ/โครง คสล. + ระยะรวม mm; <b>Key Plan</b> ตำแหน่งชิ้นในกลุ่ม; <b>รูปหน้าตัด</b> พร้อมขนาด mm ③ ตารางชิ้นในกลุ่มเรียงตาม ratio ④ รายการคำนวณละเอียดของชิ้นส่วนหลัก (แทนค่าตัวเลขทุกสมการ + PASS/FAIL) และ base plate ถ้ามี. ตัวอย่าง M-02box: 9 กลุ่ม 27 รูป' },
         { x: '<b>แก้ไขเพิ่มเติม</b> ① คุณสมบัติท่อเหลี่ยม □/▭: ความหนา t อ่านจากตารางผิด (□ อ่าน t = ด้านกว้าง, ▭ สลับ d/b) ทำให้ Zx สูงเกินจริงมาก (มีผลเฉพาะ AISC 360 ที่ใช้ Mn = Fy·Zx) — แก้แล้ว: □ 100X100X3.2 Zx = 10 × 10²/4 − 9.36 × 9.36²/4 = 44.99 cm³ (Zx/Sx = 1.16) ② ปลอกเหล็กในแบบประกอบ cut list จำนวนเพิ่มเป็นสองเท่าเมื่อรวมเบอร์ — แก้แล้ว ③ ความลึกฐานรากของเหล็กยืนเสาหาจากฐานราก/pile cap จริงใต้เสา' },
+        { x: '<b>6) v2.7.1 แบบฐานรากรูปแบบ F1 (PLAN FOOTING + SECTION A-A)</b> แบบฐานรากทุกที่ (Footing Editor, รูปในรายการคำนวณ, แท็บแบบฐานราก, ชุดแบบรวม) ใช้รูปแบบเดียวกับแผ่น F1: <b>แปลน</b> = ขนาด B, L พร้อมเส้นบอกระยะ B/2, L/2 · เหล็ก AB (วางขนานด้าน B) และ AL (ขนานด้าน L) แสดงเส้นตัวแทน 1 เส้นสีแดงพร้อมข้อความ <code>AB : n-DBxx @ระยะ mm</code> (AB เขียนแนวนอนเหนือเหล็ก, AL เขียนแนวตั้งด้านซ้ายของเหล็ก ตามแผ่น F2) · เสาตอม่อกลางฐาน · วงกลมกริด A · ชื่อ PLAN FOOTING F1 SCALE 1:25. <b>รูปตัด A-A</b> = ระดับดินเดิม ±0.00 · ตอม่อพร้อมเหล็กยืนและปลอก (ข้อความ STUMP n-DBxx · ปลอก @ระยะ จากผลออกแบบเสา) · ระยะจากผิวเสาถึงขอบฐาน · H · ระยะ GL ถึงหลังฐาน · เหล็ก AB/AL · DB12 TIES AROUND (เหล็กรอบฐานงอขึ้นที่ปลายทั้งสองข้าง ขางอเข้าด้านบน) · คอนกรีตหยาบ · วัสดุรองพื้น · EXCAVATION DEPTH · ALLOWABLE SOIL BEARING CAPACITY · ชื่อ SECTION A-A FOOTING F1 (B x L x H mm).' },
+        { x: '<b>ขั้นตอน — กำหนดวัสดุรองใต้ฐานราก</b> ① ดับเบิลคลิกฐานรากในตาราง Design Output หรือ Layout → <b>Footing Editor</b> ② กรอบ <b>วัสดุรองใต้ฐานราก (Sub-base)</b>: คอนกรีตหยาบ (cm, 0 = ไม่มี) · วัสดุรองพื้น (หินคลุกบดอัด / ทรายหยาบบดอัด / ทรายถม / หินย่อย / ลูกรังบดอัด) · ความหนา (cm, 0 = ไม่มี) — ช่องว่าง = ใช้ค่าจาก Settings → ตั้งค่าฐานราก / ดิน ③ รูปด้านซ้ายเปลี่ยนทันที ④ <b>ใช้ค่านี้กับ</b>: ฐานนี้ / ทั้งกลุ่ม (ถ้าฐานอยู่ในกลุ่ม) / ทุกฐานราก (เขียนลงตั้งค่าหลักแล้วออกแบบใหม่ทุกฐาน) ⑤ Save. ค่าวัสดุรองเก็บแยกจากขนาดฐาน จึงไม่หายเมื่อสั่ง Auto Group และบันทึกไปกับไฟล์โครงการ. วัสดุรองไม่เปลี่ยนผลออกแบบ (ขนาด เหล็ก ratio เท่าเดิม) แต่เปลี่ยน <b>ความลึกดินขุด = Df + คอนกรีตหยาบ + วัสดุรอง</b>, ปริมาณคอนกรีตหยาบ/วัสดุรอง และข้อความในแบบ + รายการคำนวณ.' },
+        { x: '<b>ตัวอย่างจริง (sample.std ฐาน FC1)</b> ผลออกแบบ 1400 × 1400 × 300 mm, AB : 8-DB12 @200, AL : 8-DB12 @200, Df = 1.50 m. ค่าเริ่มต้น LEAN CONCRETE 50 mm + CRUSHED STONE COMPACTION 300 mm → EXCAVATION DEPTH = 1500 + 50 + 300 = <b>1850 mm</b>. แก้ใน Footing Editor เป็นคอนกรีตหยาบ 10 cm + ลูกรังบดอัด 20 cm → แบบแสดง LEAN CONCRETE 100 mm, COMPACTED LATERITE 200 mm, EXCAVATION DEPTH = 1500 + 100 + 200 = <b>1800 mm</b>; ปริมาณ: คอนกรีตหยาบ = 1.40 × 1.40 × 0.10 = <b>0.196 m³</b>, ลูกรัง = 1.40 × 1.40 × 0.20 = <b>0.392 m³</b>; ระยะดินถึงหลังฐาน = 1500 − 300 = 1200 mm, ระยะผิวเสาถึงขอบฐาน = (1400 − 400) / 2 = 500 mm. ใส่ 0 ทั้งสองช่อง = ไม่มีวัสดุรอง → ขุดลึก 1500 mm.' },
       ] },
     { id: 'faq', t: '18. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
@@ -5918,7 +5945,11 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   var $ = function (id) { return document.getElementById(id); };
   var f = RC.f, esc = RC.esc;
   var MODS = { column: 'Column & Wall', beam: 'Beam', footing: 'Footing', slab: 'Slab', pilecap: 'Pile Cap', tank: 'Water Tank', steel: 'Steel (เหล็กรูปพรรณ / Truss / Roof)' };
-  function emptyM() { return { column: {}, beam: {}, footing: {}, slab: {}, pilecap: {}, tank: {}, steel: {} }; }
+  function emptyM() { return { column: {}, beam: {}, footing: {}, slab: {}, pilecap: {}, tank: {}, steel: {}, ftgSub: {} }; }
+  /* v2.7.1 per-footing sub-base (lean / base / baseMat) kept apart from st.ov.footing so grouping never wipes it */
+  function ftgOv(node) { var o = st.ov.footing[node], q = (st.ov.ftgSub || {})[node]; return q ? Object.assign({}, o || {}, q) : o; }
+  function ftgDrawOpt(R, o) { o = Object.assign({}, o || {}); var ft = st.M && st.M.footings.filter(function (x) { return x.node === R.node; })[0], C = ft && ft.col && st.res.column[ft.col.id];
+    if (C && C.reb) o.colBar = o.colBar || C.reb.n + '-' + C.reb.bar; if (C && C.tie) o.colTie = o.colTie || C.tie.bar + ' @' + RC.mm(C.tie.s); return o; }
   var st = {
     std: '', file: '', S: null, FE: null, M: null, A: null, ST: RC.defaultSettings(),
     res: emptyM(), ov: emptyM(),
@@ -6449,7 +6480,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     if (mod === 'steel') { var cm2 = st.S.combos, lat = function (i) { var c = cm2.filter(function (q) { return q.id === i; })[0] || st.S.loads.filter(function (q) { return q.id === i; })[0]; return c && RC.comboHasLateral(c, st.S); };
       st._svc = st._svc || serviceIds().filter(function (i) { return st.A.cases[i]; }); return RC.designSteel(it, st.A, ids, st.ST, Object.assign({ svcIds: st._svc, upIds: ids.filter(lat) }, st.ov.steel[it.id] || {})); }
     if (mod === 'beam') return RC.designBeam(it, st.A, ids, STfor('beam', it.level), st.ov.beam[it.id]);
-    if (mod === 'footing') return RC.designFooting(it, st.A, ids, serviceIds(), st.ST, st.ov.footing[it.node]);
+    if (mod === 'footing') return RC.designFooting(it, st.A, ids, serviceIds(), st.ST, ftgOv(it.node));
     if (mod === 'tank') return RC.designTank(it, st.ST);
     if (mod === 'pilecap') return RC.designPileCap(it, st.A, ids, serviceIds(), st.ST, st.ov.pilecap[it.node]);
     return RC.designSlab(it, slabLoadsFor(it), STfor('beam', it.level), st.ov.slab[it.label]);
@@ -6995,7 +7026,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     var fig = function (Rr) { try {
       if (mod === 'beam' && Rr.loc) return '<h4>รูปหน้าตัดประกอบ (Sections L / M / R)</h4><div style="display:flex;gap:8px;flex-wrap:wrap">' + ['L', 'M', 'R'].map(function (z) { var t = Rr.loc['top' + z].sel, b = Rr.loc['bot' + z].sel, zz = Rr.zones && Rr.zones[z]; return cad(RC.drawSection(Rr.b, Rr.h, Rr.cover, Rr.stirrup, t ? { n: t.n, bar: t.bar, n1: t.n1 } : { n: 2, bar: 'DB12' }, b ? { n: b.n, bar: b.bar, n1: b.n1 } : { n: 2, bar: 'DB12' }, (z === 'L' ? 'ขอบซ้าย' : z === 'M' ? 'กลางช่วง' : 'ขอบขวา'), zz ? (zz.legs || 2) + 'L-' + (zz.bar || Rr.stirrup) + ' @' + Math.round(zz.s * 10) : '')); }).join('') + '</div>';
       if (mod === 'column' && Rr.reb) return '<h4>รูปหน้าตัดประกอบ (Column section)</h4>' + cad(RC.drawColumn(Rr, st.ST));
-      if (mod === 'footing' && Rr.B) return '<h4>รูปประกอบ (Footing plan + section)</h4>' + cad(RC.drawFooting(Rr, st.ST, {}));
+      if (mod === 'footing' && Rr.B) return '<h4>รูปประกอบ (PLAN FOOTING + SECTION A-A)</h4>' + cad(RC.drawFooting(Rr, st.ST, ftgDrawOpt(Rr, {})));
       if (mod === 'pilecap' && Rr.lay) return '<h4>รูปประกอบ (Pile cap)</h4>' + cad(RC.drawPileCap(Rr, st.ST));
       if (mod === 'tank' && Rr.walls) return '<h4>รูปประกอบ (Tank)</h4>' + cad(RC.drawTank(Rr));
     } catch (e) { } return ''; };
@@ -7006,7 +7037,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     opts = opts || st.ST.draw || {};
     var mod = st.mod, d, note;
     if (mod === 'column') { var stacks = st.M.colStacks.filter(function (s) { return s.segs.some(function (m) { return ids.indexOf(m.id) >= 0; }); }); d = RC.drawColumnSchedule(stacks, st.res.column, st.M.levels, st.ST, { groups: (st.groups.column || []).length ? columnGroupsList(stacks) : null }); note = 'Column schedule — sections per level · cm'; }
-    else if (mod === 'footing') { d = new RC.Drawing(); var x = 0, y = 0, rowH = 0; ids.forEach(function (id) { var R = st.res.footing[id]; if (!R || !R.B) return; var dd = RC.drawFooting(R, st.ST, opts), sz = dd.bbox(); d.add(dd, x - sz.x0, y - sz.y1); x += sz.x1 - sz.x0 + 120; rowH = Math.max(rowH, sz.y1 - sz.y0); if (x > 2400) { x = 0; y -= rowH + 120; rowH = 0; } }); note = 'Footing details · plan + section · cm'; if (opts.sched) { var fl = ids.map(function (id) { return st.res.footing[id]; }).filter(function (R) { return R && R.flex; }), fr2 = RC.footingScheduleRows(fl, 'F'), F = st.ST.footing, xx = 0, sy = d.bbox().y0 - 200; fr2.forEach(function (r) { var rep = fl.filter(function (R) { return Math.abs(R.B - r.B) < 1 && Math.abs(R.L - r.L) < 1; })[0] || {}; var det = RC.drawFootingDetail(r, { lean: F.lean != null ? F.lean : 5, stone: F.base != null ? F.base : 30, stoneName: F.baseMat, cu: rep.cu, cw: rep.cw, Df: F.Df, cover: F.cover, qa: F.qa }), bb = det.bbox(); d.add(det, xx - bb.x0, sy - bb.y1); xx += bb.x1 - bb.x0 + 120; }); var sc = RC.drawFootingSchedule(fr2, 'FOOTING SCHEDULE'), sb = sc.bbox(); d.add(sc, -sb.x0, d.bbox().y0 - 80 - sb.y1); note += ' + FOOTING SCHEDULE (S2-01)'; } }
+    else if (mod === 'footing') { d = new RC.Drawing(); var x = 0, y = 0, rowH = 0; ids.forEach(function (id) { var R = st.res.footing[id]; if (!R || !R.B) return; var dd = RC.drawFooting(R, st.ST, ftgDrawOpt(R, opts)), sz = dd.bbox(); d.add(dd, x - sz.x0, y - sz.y1); x += sz.x1 - sz.x0 + 120; rowH = Math.max(rowH, sz.y1 - sz.y0); if (x > 2400) { x = 0; y -= rowH + 120; rowH = 0; } }); note = 'Footing details · plan + section · cm'; if (opts.sched) { var fl = ids.map(function (id) { return st.res.footing[id]; }).filter(function (R) { return R && R.flex; }), fr2 = RC.footingScheduleRows(fl, 'F'), F = st.ST.footing, xx = 0, sy = d.bbox().y0 - 200; fr2.forEach(function (r) { var rep = fl.filter(function (R) { return Math.abs(R.B - r.B) < 1 && Math.abs(R.L - r.L) < 1; })[0] || {}; var det = RC.drawFootingDetail(r, { lean: rep.sub ? rep.sub.lean : F.lean != null ? F.lean : 5, stone: rep.sub ? rep.sub.base : F.base != null ? F.base : 30, stoneName: rep.sub ? rep.sub.mat : F.baseMat, cu: rep.cu, cw: rep.cw, Df: F.Df, cover: F.cover, qa: F.qa }), bb = det.bbox(); d.add(det, xx - bb.x0, sy - bb.y1); xx += bb.x1 - bb.x0 + 120; }); var sc = RC.drawFootingSchedule(fr2, 'FOOTING SCHEDULE'), sb = sc.bbox(); d.add(sc, -sb.x0, d.bbox().y0 - 80 - sb.y1); note += ' + FOOTING SCHEDULE (S2-01)'; } }
     else if (mod === 'tank') { d = new RC.Drawing(); var x3 = 0; ids.forEach(function (id) { var R = st.res.tank[id]; if (!R || !R.walls) return; var dd = RC.drawTank(R), sz = dd.bbox(); d.add(dd, x3 - sz.x0, -sz.y1); x3 += sz.x1 - sz.x0 + 200; }); note = 'Water tank plan & section · cm'; }
     else if (mod === 'pilecap') { d = new RC.Drawing(); var x2 = 0, y2 = 0, rowH2 = 0; ids.forEach(function (id) { var R = st.res.pilecap[id]; if (!R || !R.lay) return; var dd = RC.drawPileCap(R, st.ST), sz = dd.bbox(); d.add(dd, x2 - sz.x0, y2 - sz.y1); x2 += sz.x1 - sz.x0 + 120; rowH2 = Math.max(rowH2, sz.y1 - sz.y0); if (x2 > 2400) { x2 = 0; y2 -= rowH2 + 120; rowH2 = 0; } }); note = 'Pile cap plans · piles, bars · cm'; }
     else { var lv = st.M.levels[Math.max(0, st.level)]; d = RC.drawSlabLevel(lv, st.res.slab); note = 'Slab layout ' + lvName(lv.i);
@@ -7231,7 +7262,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     var rows = RC.footingScheduleRows(list.map(function (R) { var o = st.ov.footing[R.node]; if (o && o.grp) R.grp = o.grp; return R; }), 'F');
     /* v1.8.1: PLAN + SECTION detail of every type above the schedule (S2-01) */
     var dd = new RC.Drawing(), sch = RC.drawFootingSchedule(rows, 'FOOTING SCHEDULE — ' + (st.proj.name || st.file || '')), x = 0, F = st.ST.footing;
-    rows.forEach(function (r) { var rep = list.filter(function (R) { return (R.grp ? R.grp === r.type : true) && Math.abs(R.B - r.B) < 1 && Math.abs(R.L - r.L) < 1; })[0] || {}; var det = RC.drawFootingDetail(r, { lean: F.lean != null ? F.lean : 5, stone: F.base != null ? F.base : 30, stoneName: F.baseMat, cu: rep.cu, cw: rep.cw, Df: F.Df, cover: F.cover, qa: F.qa, tie: 'DB12' }), bb = det.bbox(); dd.add(det, x - bb.x0, 120 - bb.y0); x += bb.x1 - bb.x0 + 120; });
+    rows.forEach(function (r) { var rep = list.filter(function (R) { return (R.grp ? R.grp === r.type : true) && Math.abs(R.B - r.B) < 1 && Math.abs(R.L - r.L) < 1; })[0] || {}; var det = RC.drawFootingDetail(r, { lean: rep.sub ? rep.sub.lean : F.lean != null ? F.lean : 5, stone: rep.sub ? rep.sub.base : F.base != null ? F.base : 30, stoneName: rep.sub ? rep.sub.mat : F.baseMat, cu: rep.cu, cw: rep.cw, Df: F.Df, cover: F.cover, qa: F.qa, tie: 'DB12' }), bb = det.bbox(); dd.add(det, x - bb.x0, 120 - bb.y0); x += bb.x1 - bb.x0 + 120; });
     var sb = sch.bbox(); dd.add(sch, -sb.x0, -sb.y1 - 40);
     addTab('fsch', 'Footing Schedule', 'dwg', { d: dd, note: rows.length + ' footing types · S2-01: PLAN + SECTION per type + FOOTING SCHEDULE (B L H / AB AL)' }, (st.file || 'project').replace(/\.\w+$/, '') + '_footing_schedule');
   }
@@ -7510,16 +7541,17 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   function footingEditor(node) {
     var ft = st.M.footings.filter(function (x) { return x.node === node; })[0]; if (!ft) return;
     if (!st.A) { msg('Run analysis first', true); return; }
-    var ov = JSON.parse(JSON.stringify(st.ov.footing[node] || {})), F0 = st.ST.footing;
+    var ov = JSON.parse(JSON.stringify(st.ov.footing[node] || {})), F0 = st.ST.footing; st.ov.ftgSub = st.ov.ftgSub || {};
+    var sub = JSON.parse(JSON.stringify(st.ov.ftgSub[node] || {})), mats = RC.SUBBASE_MATS;
     var bars = (F0.bars || []).concat(['DB12', 'DB16', 'DB20', 'DB25']).filter(function (b, i, a) { return a.indexOf(b) === i; });
-    function des() { var R = RC.designFooting(ft, st.A, comboIds('footing'), serviceIds(), st.ST, ov), lim = +st.ST.maxRatio || 1; if (R && R.ok && R.ratio > lim + 1e-9) { R.ok = false; R.warn.push('Capacity ratio ' + f(R.ratio, 3) + ' > user limit ' + lim); } return R; }
+    function des() { var R = RC.designFooting(ft, st.A, comboIds('footing'), serviceIds(), st.ST, Object.assign({}, ov, sub)), lim = +st.ST.maxRatio || 1; if (R && R.ok && R.ratio > lim + 1e-9) { R.ok = false; R.warn.push('Capacity ratio ' + f(R.ratio, 3) + ' > user limit ' + lim); } return R; }
     function row(name, dem, cap, r, unit) { return '<tr><td>' + name + '</td><td class="n">' + dem + '</td><td class="n">' + cap + '</td><td class="n ' + (r > 1 + 1e-9 ? 'bad' : 'ok') + '">' + f(r, 3) + '</td><td class="' + (r > 1 + 1e-9 ? 'bad' : 'ok') + '"><b>' + (r > 1 + 1e-9 ? 'FAIL' : 'PASS') + '</b></td><td>' + (unit || '') + '</td></tr>'; }
     function render() {
       var R = des(), ok = R && R.B, h = '';
       var qa = F0.qa, q = ok ? R.soil.qmax * 10 : 0;
       var selOf = function (k) { return ok ? R.flex[k === 'u' ? 0 : 1].sel : null; };
       var barSel = function (k) { var cur = ov['bar_' + k] || ov.bar || (selOf(k) ? selOf(k).bar : bars[0]); return '<select id="fe_bar_' + k + '">' + bars.map(function (b) { return '<option' + (b === cur ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>'; };
-      var fig = ok ? RC.drawFooting(R, st.ST, {}).svg(10, 0.6) : '<p class="bad">' + esc((R.warn || []).join('; ')) + '</p>';
+      var fig = ok ? RC.drawFooting(R, st.ST, ftgDrawOpt(R, {})).svg(10, 0.5) : '<p class="bad">' + esc((R.warn || []).join('; ')) + '</p>';
       h += '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div style="flex:0 0 380px;background:var(--cad,#000);border:1px solid #555;max-height:560px;overflow:auto">' + fig + '</div><div style="flex:1;min-width:420px">';
       h += '<fieldset class="fs"><legend>Footing ' + esc(ft.label.replace('F-', 'F')) + (ft.col ? ' · Column ' + esc(ft.col.label) + ' ' + f(R.cu, 0) + ' x ' + f(R.cw, 0) + ' cm' : '') + (ov.grp ? ' · Group <b>' + esc(ov.grp) + '</b>' : '') + '</legend>' +
         '<div class="fr"><label>B (along X)</label><input id="fe_B" value="' + (ov.B || '') + '" placeholder="' + (ok ? f(R.B, 0) : 'auto') + '"><span>cm</span></div>' +
@@ -7528,6 +7560,13 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
         '<div class="fr"><label>Bottom bar along B (X)</label>' + barSel('u') + '<input id="fe_s_u" size="4" value="' + (ov.s_u || '') + '" placeholder="' + (selOf('u') ? f(selOf('u').s, 1) : 'auto') + '"><span>@ cm</span></div>' +
         '<div class="fr"><label>Bottom bar along L (Z)</label>' + barSel('w') + '<input id="fe_s_w" size="4" value="' + (ov.s_w || '') + '" placeholder="' + (selOf('w') ? f(selOf('w').s, 1) : 'auto') + '"><span>@ cm</span></div>' +
         '<p class="ref" style="margin:4px 0">ช่องว่าง = Auto (ออกแบบอัตโนมัติ). เปลี่ยนขนาดเหล็กแล้วไม่ใส่ระยะ → โปรแกรมจัดระยะให้เอง · qa = ' + f(qa, 1) + ' t/m² · Df = ' + f(F0.Df, 2) + ' m</p></fieldset>';
+      var sb = ok && R.sub ? R.sub : { lean: F0.lean, base: F0.base, mat: F0.baseMat }, curM = sub.baseMat || F0.baseMat || mats[0];
+      h += '<fieldset class="fs"><legend>วัสดุรองใต้ฐานราก (Sub-base) — ฐานนี้</legend>' +
+        '<div class="fr"><label>คอนกรีตหยาบ (Lean concrete)</label><input id="fe_lean" size="4" value="' + (sub.lean != null ? sub.lean : '') + '" placeholder="' + f(F0.lean != null ? F0.lean : 5, 0) + '"><span>cm (0 = ไม่มี)</span></div>' +
+        '<div class="fr"><label>วัสดุรองพื้น</label><select id="fe_mat">' + mats.map(function (m) { return '<option' + (m === curM ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select><span></span></div>' +
+        '<div class="fr"><label>ความหนาวัสดุรองพื้น</label><input id="fe_base" size="4" value="' + (sub.base != null ? sub.base : '') + '" placeholder="' + f(F0.base != null ? F0.base : 30, 0) + '"><span>cm (0 = ไม่มี)</span></div>' +
+        '<div class="fr"><label>ใช้ค่านี้กับ</label><select id="fe_subScope"><option value="one">ฐานนี้</option>' + (ov.grp ? '<option value="grp">ทั้งกลุ่ม ' + esc(ov.grp) + '</option>' : '') + '<option value="all">ทุกฐานราก (ตั้งค่าหลัก)</option></select><span></span></div>' +
+        '<p class="ref" style="margin:4px 0">ใช้: ' + (sb.lean > 0 ? 'LEAN ' + RC.mm(sb.lean) + ' mm' : 'ไม่มีคอนกรีตหยาบ') + ' + ' + (sb.base > 0 ? RC.subBaseName(sb.mat) + ' ' + RC.mm(sb.base) + ' mm' : 'ไม่มีวัสดุรองพื้น') + ' · ขุดลึก = Df + lean + วัสดุรอง = ' + RC.mm(F0.Df * 100 + (+sb.lean || 0) + (+sb.base || 0)) + ' mm · ช่องว่าง = ค่าจาก Settings → ตั้งค่าฐานราก / ดิน</p></fieldset>';
       if (ok) {
         var fx = R.flex[0], fz = R.flex[1];
         h += '<table class="g" style="margin-top:6px"><tr><th>Check</th><th>Demand</th><th>Capacity</th><th>Ratio</th><th>Status</th><th>Unit</th></tr>' +
@@ -7544,16 +7583,22 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     function readAll() {
       ['B', 'L', 'h'].forEach(function (k) { var v = num('fe_' + k); if (v) ov[k] = v; else delete ov[k]; });
       ['u', 'w'].forEach(function (k) { var v = num('fe_s_' + k); if (v) ov['s_' + k] = v; else delete ov['s_' + k]; });
+      if ($('fe_lean')) { ['lean', 'base'].forEach(function (k) { var t = ($('fe_' + k).value || '').trim(); if (t !== '' && !isNaN(+t) && +t >= 0) sub[k] = +t; else delete sub[k]; });
+        if ($('fe_mat').value !== (F0.baseMat || mats[0]) || sub.baseMat) sub.baseMat = $('fe_mat').value; if (sub.baseMat === (F0.baseMat || mats[0])) delete sub.baseMat; }
     }
     function bind() {
-      ['fe_B', 'fe_L', 'fe_h', 'fe_s_u', 'fe_s_w'].forEach(function (id) { $(id).onchange = function () { readAll(); setTimeout(render, 0); }; });
+      ['fe_B', 'fe_L', 'fe_h', 'fe_s_u', 'fe_s_w', 'fe_lean', 'fe_base', 'fe_mat'].forEach(function (id) { $(id).onchange = function () { readAll(); setTimeout(render, 0); }; });
       ['u', 'w'].forEach(function (k) { $('fe_bar_' + k).onchange = function () { readAll(); ov['bar_' + k] = this.value; delete ov.bar; delete ov['s_' + k]; setTimeout(render, 0); }; }); /* size change → auto spacing */
     }
     modal('Footing Editor — ' + ft.label.replace('F-', 'F'), '', [['Save', function () { readAll(); delete ov.manual;
       var keep = {}; Object.keys(ov).forEach(function (k) { if (ov[k] !== undefined && ov[k] !== '') keep[k] = ov[k]; });
       if (['B', 'L', 'h', 's_u', 's_w', 'bar_u', 'bar_w', 'bar'].some(function (k) { return keep[k]; })) keep.manual = true; /* Auto Group keeps manual footings */
       if (Object.keys(keep).length) st.ov.footing[node] = keep; else delete st.ov.footing[node];
-      closeModal(); redesignOne(node, 'footing'); autosave(); }, true], ['Auto (ล้างค่าที่แก้)', function () { var g = ov.grp; ov = g ? { grp: g } : {}; render(); }], ['Calc Report', function () { readAll(); openReport('calc', [node]); }], ['Cancel', closeModal]]);
+      var scope = $('fe_subScope') ? $('fe_subScope').value : 'one', hasSub = Object.keys(sub).length;
+      if (scope === 'all') { if (sub.lean != null) F0.lean = sub.lean; if (sub.base != null) F0.base = sub.base; if (sub.baseMat) F0.baseMat = sub.baseMat; st.ov.ftgSub = {}; st.res.footing = {}; closeModal(); autosave(); msg('Sub-base applied to all footings'); designModule('footing', function () {}); return; }
+      var tgt = scope === 'grp' && ov.grp ? st.M.footings.filter(function (x) { var o = st.ov.footing[x.node]; return o && o.grp === ov.grp; }).map(function (x) { return x.node; }) : [node];
+      tgt.forEach(function (n) { if (hasSub) st.ov.ftgSub[n] = JSON.parse(JSON.stringify(sub)); else delete st.ov.ftgSub[n]; });
+      closeModal(); tgt.forEach(function (n) { if (n !== node) redesignOne(n, 'footing'); }); redesignOne(node, 'footing'); autosave(); }, true], ['Auto (ล้างค่าที่แก้)', function () { var g = ov.grp; ov = g ? { grp: g } : {}; sub = {}; render(); }], ['Calc Report', function () { readAll(); openReport('calc', [node]); }], ['Cancel', closeModal]]);
     $('modal').classList.add('wide'); render();
   }
   function columnEditor(id) {
@@ -8239,7 +8284,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   }
   /* v1.8.7 footing & soil settings: excavation depth, sub-base layers under the footing, allowable soil bearing */
   function footingSoilDlg(back) {
-    var F = st.ST.footing, mats = ['หินคลุกบดอัด (Crushed stone compaction)', 'ทรายหยาบบดอัด (Compacted coarse sand)', 'ทรายถม (Sand fill)', 'หินย่อย (Crushed rock)'];
+    var F = st.ST.footing, mats = RC.SUBBASE_MATS;
     var row = function (id, lab, v, u) { return '<div class="fr"><label>' + lab + '</label><input id="' + id + '" value="' + v + '"><span>' + u + '</span></div>'; };
     var h = '<div class="f2"><fieldset class="fs"><legend>ดิน (Soil)</legend>' + row('fs_qa', 'กำลังรับน้ำหนักดินที่ยอมให้ qa', F.qa, 't/m²') + row('fs_g', 'หน่วยน้ำหนักดิน γ', F.gammaSoil, 't/m³') +
       '<div class="fr"><label>คิดน้ำหนักดินถม</label><select id="fs_fill"><option value="0"' + (F.soilFill ? '' : ' selected') + '>ไม่คิด</option><option value="1"' + (F.soilFill ? ' selected' : '') + '>คิด</option></select><span></span></div></fieldset>' +
