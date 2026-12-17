@@ -6,7 +6,7 @@ description: Use when continuing Bobo Engineering Suite, the blue-pink hub page 
 # Bobo Engineering Suite (หน้ารวมโปรแกรม Bobo)
 
 Live: https://sanyam1986s-hub.github.io/-1/  ·  Repo: sanyam1986s-hub/-1 (branch main; Pages serves branch gh-pages, push both)
-Current version: 1.3.6 (17 Dec 2026)
+Current version: 1.3.7 (17 Dec 2026)
 
 ## What it is
 Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the hub can read each app's files to detect new versions, with no CORS problems.
@@ -113,3 +113,4 @@ Parent: Bobo Engineering Suite (1VF3YxpzdxIiNJWh2Am4pfAETzZAg5Wjm). Subfolders:
 - After a push, Pages takes ~1 min; a 404 on a new apps/<id>/ right after push is just the rebuild.
 - help.html changelog headings must be plain `<h3>vX.Y.Z — date</h3>` with no id (a test matches it).
 - The anchor-app thread saves new Anchor builds to the Drive root; they will need moving into 01 again (or that thread should upload to 01_Anchor Support Design 1OQcQN-WGdPeo6h7KXlU21MSM-4-KM3HN).
+- v1.3.7 (18 Dec): standing rule from the user (17 Dec, RCDC thread): "ทำเสร็จทุกครัง update ขึ้น เวบทุกครั้งและทุกโปรแกรมถ้ามีแก้ไข" — every program that changes must reach the hub the same round. RCDC v2.5.0 taken from Drive folder 14ls7Z9MzskImjDqbji57YucwBrgsdKMt (RCDC_WebApp_v2.5.0.html, sha256 c378effe…0ca2) → apps/rcdc/index.html unchanged; card desc + knownVersion 2.5.0; Help example 9 = RCDC manual's Footing Editor worked example (F-C1 DB16@20 φMn 10.99 t·m ratio 0.162). Scan: 0 keys/emails/phones; image check = compare data-URI md5 sets vs the old copy (0 new images this round).

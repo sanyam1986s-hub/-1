@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="1.3.6">
-<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.3.6</title>
+<meta name="app-version" content="1.3.7">
+<title>คู่มือการใช้งาน — Bobo Engineering Suite v1.3.7</title>
 <meta name="theme-color" content="#2563eb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/hub.css?v=1.3.6">
+<link rel="stylesheet" href="css/hub.css?v=1.3.7">
 <script>try{var t=localStorage.getItem('bobo.hub.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
   .doc{max-width:980px;margin:0 auto;padding:22px 20px 60px}
@@ -40,7 +40,7 @@
 <body>
 <div class="blob b1"></div><div class="blob b2"></div>
 <header class="top"><div class="top-in">
-  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.3.6 · ฉบับ 17 ธ.ค. 2569</small></span></a>
+  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="42" height="42"><span><b>คู่มือ Bobo Engineering Suite</b><small>v1.3.7 · ฉบับ 17 ธ.ค. 2569</small></span></a>
   <span class="sp"></span><a class="ibtn primary" href="./">← กลับหน้ารวมโปรแกรม</a>
 </div></header>
 
@@ -250,9 +250,9 @@
 <li>ขั้นที่ ⑤ กด <b>F5 / ▶</b> เพื่อส่งเข้า AutoCAD (ปลั๊กอิน) หรือ <b>⬇ DXF</b> บนเว็บ แล้วตรวจขนาดหน้าตัดและเหล็กเสริมแต่ละ Type ก่อนใช้งานจริง</li>
 <li>แผง <b>Bobo AI</b> ใช้อ่าน DXF และวางแผนเขียนแบบได้โดยไม่ต้องมีคีย์ ถ้าอยากให้ Claude ช่วยคิดด้วย ใส่คีย์ API ของตัวเองในแผงนั้น คีย์เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ส่งไปที่หน้ารวม</li>
 </ol>
-<p><b>ตัวอย่างที่ 6 (v1.3.3): ตรวจเสาอาคาร 2 ชั้นด้วย RCDC v2.4.4</b></p>
+<p><b>ตัวอย่างที่ 6 (v1.3.3, ตรวจซ้ำใน v1.3.7): ตรวจเสาอาคาร 2 ชั้นด้วย RCDC</b></p>
 <ol class="steps">
-<li>ที่หน้ารวม พิมพ์ <code>rcdc</code> → คลิกไอคอน <b>RCDC</b> ดูหัวโปรแกรมต้องขึ้น <b>v2.4.4 · 2026-12-17</b> (ถ้ายังเป็นรุ่นเก่า กด Ctrl+F5 หนึ่งครั้ง)</li>
+<li>ที่หน้ารวม พิมพ์ <code>rcdc</code> → คลิกไอคอน <b>RCDC</b> ดูหัวโปรแกรมต้องขึ้น <b>v2.5.0 · 2026-12-18</b> (ถ้ายังเป็นรุ่นเก่า กด Ctrl+F5 หนึ่งครั้ง)</li>
 <li>เปิดครั้งแรกโปรแกรมโหลดตัวอย่าง <b>Sample_2storey_Column-Design.rcdc</b> และออกแบบให้แล้ว แถบสถานะล่างขึ้น “Design All completed — Column/Beam/Footing/Slab” หน่วย kgf · cm · ksc มาตรฐาน ACI 318-19</li>
 <li>ช่อง <b>Design Element</b> เลือก <b>Column &amp; Wall</b> ตารางแสดงเสา C1–C12 ชั้นละ 12 ต้น 2 ช่วง (0–3.5 ม. และ 3.5–7 ม.) รวม <b>24 ท่อน ผ่านทั้งหมด</b> ทุกต้นขนาด 40×40 ซม. fc′240 : SD40 เหล็กยืน 8-DB16 (3×3) ปลอก RB9 @ 25 ซม.</li>
 <li>ตรวจค่า Pt ที่ตารางแสดง:
@@ -300,8 +300,22 @@
 <li>ทุกผลกด <b>📋 คัดลอก</b> วางในกลุ่ม LINE ได้ทันที หรือ <b>🖨️ พิมพ์ / PDF</b> รายงานประจำวันกด <b>💾 สร้าง + บันทึก</b> ทุกวัน แล้วไปแท็บ 📊 สรุปสัปดาห์ และกดดาวน์โหลดไฟล์สำรอง</li>
 </ol>
 <div class="note">ฉบับเว็บไม่ใช้ AI ไม่มีแชทพิมพ์สั่งงาน และไม่ส่งข้อความเข้า LINE เอง ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น บอท Bobo Site ใน LINE ยังใช้ได้ตามเดิม<br>ตัวเลขในตัวอย่างนี้ใช้สาธิตขั้นตอนเท่านั้น งานจริงให้ใช้ค่าจริงและตรวจทานโดยวิศวกรผู้รับผิดชอบ</div>
+<p><b>ตัวอย่างที่ 9 (v1.3.7): แก้เหล็กฐานรากด้วย Footing Editor ใน RCDC v2.5.0</b></p>
+<ol class="steps">
+<li>เปิด <b>RCDC</b> (โหลดตัวอย่างและออกแบบให้แล้ว) ช่อง <b>Design Element</b> เลือก <b>Footing</b> แล้ว<b>ดับเบิลคลิก</b>ฐานราก <b>F-C1</b> (หรือเมนู Footing → Footing Editor)</li>
+<li>ข้อมูล: เสา 40×40 ซม. fc′ 240 ksc fy 4,000 ksc ระยะหุ้ม 7.5 ซม. qa 10 t/ม.² ค่า Auto ได้ <b>1.40 × 1.40 × 0.30 ม.</b> เหล็ก DB12 8 เส้น @20 ซม. ทั้งสองทิศ</li>
+<li>เปลี่ยนเหล็กแนว L เป็น <b>DB16</b> ระยะ <b>20</b> ซม. รูป PLAN + SECTION ด้านซ้ายเปลี่ยนทันที แล้วตรวจตาราง:
+  <div class="eq">จำนวนเหล็ก: (140 − 2×7.5 − 1.6)/20 = 6.17 → 7 ช่อง + 1 = 8 เส้น → As = 8 × 2.011 = <b>16.09 ซม.²</b> ≥ As,min = 0.0018 × 140 × 30 = 7.56 ซม.² ผ่าน<br>
+  a = As·fy / (0.85·fc′·b) = 16.088 × 4,000 / (0.85 × 240 × 140) = 64,352 / 28,560 = 2.253 ซม.<br>
+  φMn = 0.9 × 16.088 × 4,000 × (20.1 − 2.253/2) = 57,917 × 18.973 = 1,098,878 กก.·ซม. = <b>10.99 t·ม.</b><br>
+  Mu = 1.78 t·ม. → Ratio = 1.78 / 10.99 = <b>0.162 ≤ 1.00 ผ่าน</b> (ACI 318-19 ข้อ 13.2.7)<br>
+  แรงดันดิน q,max = 8.61 ≤ 10 t/ม.² (0.861) เฉือนทางเดียว 0.456 เฉือนทะลุ 0.201 → <b>ผ่านทุกข้อ</b></div></li>
+<li>กด <b>Save</b> เพื่อเก็บค่าและออกแบบใหม่ (ฐานรากที่แก้เองจะไม่ถูก Auto Group ล้างค่า) กด <b>Auto</b> ถ้าจะกลับไปใช้ค่าที่โปรแกรมเลือก หรือ <b>Calc Report</b> เพื่อดูรายการคำนวณเต็ม</li>
+<li>ถ้าใส่ระยะเหล็กเกิน s,max = min(3h, 45 ซม.) = min(90, 45) = 45 ซม. ตารางจะขึ้น <b>FAIL</b> พร้อมเหตุผล</li>
+</ol>
+<div class="note">รุ่น v2.5.0 เขียนแบบเป็นหน่วย mm (เช่น คาน 25×55 ซม. เขียน (250x550) และ DB12@200) แต่รายการคำนวณยังเป็น kgf · cm · ksc เหมือนเดิม ระดับ (+3.000) ยังเป็นเมตร</div>
 
-<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.3.6)</h2>
+<h2 id="s8">8. รายชื่อโปรแกรมในหน้ารวม (v1.3.7)</h2>
 <table class="t">
 <tr><th>โปรแกรม</th><th>หมวด</th><th>สถานะ</th></tr>
 <tr><td>Anchor &amp; Support Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · ออฟไลน์ได้ (ระบบของตัวเอง)</td></tr>
@@ -309,7 +323,7 @@
 <tr><td>AI Structure 3D Builder</td><td>วิเคราะห์โครงสร้าง &amp; โมเดล 3D</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
 <tr><td>Bobo Plan2BOQ</td><td>ถอดแบบ &amp; BOQ</td><td>พร้อมใช้ · ออฟไลน์ผ่านหน้ารวม</td></tr>
 <tr><td>AISC 360-22 ASD Steel Member Design</td><td>ออกแบบเหล็ก &amp; จุดยึด</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/steel) · ออฟไลน์ได้</td></tr>
-<tr><td>Bobo RC Design Center (RCDC) v2.4.4 (อัปเดต v1.3.3)</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcdc) · ออฟไลน์ได้</td></tr>
+<tr><td>Bobo RC Design Center (RCDC) v2.5.0 (อัปเดต v1.3.7)</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcdc) · ออฟไลน์ได้</td></tr>
 <tr><td>ออกแบบเสาชะลูด RC v1.3 (ใหม่ v1.3.0)</td><td>ออกแบบคอนกรีตเสริมเหล็ก</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/rcslender) · ออฟไลน์ได้</td></tr>
 <tr><td>StructDetailing Web v1.23.1 (อัปเดต v1.3.2)</td><td>แบบรายละเอียด &amp; จุดต่อ</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/sdweb) · ออฟไลน์ได้หลังเปิดครั้งแรก · รุ่นเดียวกับปลั๊กอินล่าสุดใน Drive</td></tr>
 <tr><td>Warehouse Preview v1.6.1, StructDetailing Preview v1.0.0 (ปลั๊กอินล่าสุด v1.23.1), AISC Bolt Preview v1.5.0</td><td>แบบรายละเอียด &amp; จุดต่อ</td><td>พร้อมใช้ · อยู่ในหน้ารวม (apps/…) · ออฟไลน์ได้</td></tr>
@@ -402,6 +416,8 @@
 <div class="note">เปิดตั้งค่า “ลดการเคลื่อนไหว” (Reduce motion) ในเครื่องไว้ หน้ารวมจะปิดเอฟเฟกต์เคลื่อนไหวทั้งหมดให้เอง</div>
 
 <h2 id="changelog">12. ประวัติเวอร์ชัน</h2>
+<h3>v1.3.7 — 18 ธ.ค. 2569</h3>
+<ul><li>RCDC อัปเดตเป็น v2.5.0 (รุ่นล่าสุดใน Google Drive 18 ธ.ค.): แบบทุกแผ่นเป็นหน่วย mm พร้อมเส้นบอกระยะมาตรฐาน (C/C และ CLEAR) แบบพื้นเหล็กบน+ล่าง เปลี่ยนขนาดปลอกแล้วจัดขาและระยะให้เอง Footing Editor (ดับเบิลคลิกฐานราก) และ Ratio ดัด/เฉือนแยกทิศในตารางผล</li><li>ไฟล์ RCDC ตรวจแล้วไม่มีคีย์ API อีเมล เบอร์โทร หรือข้อมูลลูกค้า (รูปในคู่มือชุดเดิม 112 รูป ไม่มีรูปใหม่)</li><li>คู่มือ: เพิ่มตัวอย่างที่ 9 (Footing Editor ฐานราก F-C1 1.40×1.40×0.30 ม. เปลี่ยนเหล็กแนว L เป็น DB16 @20 ซม.: φMn 10.99 t·m ratio 0.162 ผ่าน)</li></ul>
 <h3>v1.3.6 — 17 ธ.ค. 2569</h3>
 <ul><li>Bobo Site ฉบับเว็บ v1.0.1: แก้หัวโปรแกรมที่แสดงเลขเวอร์ชันซ้ำเป็น vv1.0.0 (พบตอนตรวจหน้าเว็บจริง) ทดสอบ 51/51 ข้อ</li></ul>
 <h3>v1.3.5 — 17 ธ.ค. 2569</h3>

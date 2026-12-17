@@ -180,8 +180,8 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.4.4';
-RC.BUILD_DATE = '2026-12-17';
+RC.VERSION = '2.5.0';
+RC.BUILD_DATE = '2026-12-18';
 
 /* ---------- unit conversion: STAAD unit words -> cm / kgf ---------- */
 RC.LEN = { METER: 100, METE: 100, MET: 100, METERS: 100, M: 100, CM: 1, CMS: 1, MMS: 0.1, MM: 0.1,
@@ -1983,6 +1983,8 @@ RC.comboHasLateral = function (c, S, seen) {
     }
     R.reb = chosen; R.sec = R.ev.sec; R.ratio = R.ev.worst; R.gov = R.ev.wp;
     pts.forEach(function (p) { p.ratio = p._r.ratio; p.phiM = p._r.phiM; p.phiPnMax = p._cap.phiPnMax; });
+    /* v2.5.0 flexure ratio per axis (uniaxial: |Mz|/φMnz, |My|/φMny at the same Pu) for the output grid */
+    R.flexDir = { z: 0, y: 0 }; pts.forEach(function (p) { if (!p._cap || p._cap.over) return; var pz = RC.colRatio(p._cap, 1, 0).phiM, py = RC.colRatio(p._cap, 0, 1).phiM; if (pz > 0) R.flexDir.z = Math.max(R.flexDir.z, Math.abs(p.Mz) / pz); if (py > 0) R.flexDir.y = Math.max(R.flexDir.y, Math.abs(p.My) / py); });
     if (pts.some(function (p) { return p.mz.slender || p.my.slender; })) R.warn.push('Slender column — moments magnified along the length (§6.6.4.5)');
     if (swZ || swY) R.warn.push('Sway storey (' + (swZ ? 'z' : '') + (swZ && swY ? ', ' : '') + (swY ? 'y' : '') + ' bending): Q = ' + f(Math.max(R.Q[dZ], R.Q[dY]), 3) + ' — lateral moments magnified by δs (§6.6.4.6)');
     /* ties */
@@ -1998,10 +2000,12 @@ RC.comboHasLateral = function (c, S, seen) {
         var bw = q[2], d = 0.8 * q[3], Nu = Math.max(p.Pu, 0);
         var KK = RC.K(ST), Vc = KK.vc * (1 + Nu / (140.6 * Ag)) * sq * bw * d, phiVc = 0.75 * Vc;
         var Av = R.tie.legs * RC.bar(s.tie).A, Vs = Av * ST.fyt * d / R.tie.s, phiVn = 0.75 * (Vc + Vs);
-        var r = q[1] / phiVn; if (r > worstV) { worstV = r; R.shear = { dir: q[0], Vu: q[1], bw: bw, d: d, Nu: Nu, Vc: Vc, phiVc: phiVc, Vs: Vs, phiVn: phiVn, ratio: r, lc: p.lc }; }
+        var r = q[1] / phiVn; R.shearDir = R.shearDir || { y: 0, z: 0 }; R.shearDir[q[0]] = Math.max(R.shearDir[q[0]], Math.abs(r)); if (r > worstV) { worstV = r; R.shear = { dir: q[0], Vu: q[1], bw: bw, d: d, Nu: Nu, Vc: Vc, phiVc: phiVc, Vs: Vs, phiVn: phiVn, ratio: r, lc: p.lc }; }
       });
     });
     if (R.shear && R.shear.ratio > 1 && !R.tie.user) { var need = R.shear.Vu / 0.75 - R.shear.Vc; var sReq = 2 * RC.bar(s.tie).A * ST.fyt * R.shear.d / need; R.tie.s = Math.max(5, RC.floorTo(Math.min(R.tie.s, sReq), 2.5)); R.shear.Vs = 2 * RC.bar(s.tie).A * ST.fyt * R.shear.d / R.tie.s; R.shear.phiVn = 0.75 * (R.shear.Vc + R.shear.Vs); R.shear.ratio = R.shear.Vu / R.shear.phiVn; R.warn.push('Ties reduced for shear'); }
+    /* v2.5.0 shear ratio per direction with the final tie spacing */
+    R.shearDir = { y: 0, z: 0 }; pts.forEach(function (p) { [['y', p.Vy, H, B], ['z', p.Vz, B, H]].forEach(function (q) { var bw = q[2], d = 0.8 * q[3], Nu = Math.max(p.Pu, 0), Vc = RC.K(ST).vc * (1 + Nu / (140.6 * Ag)) * sq * bw * d, Vs = R.tie.legs * RC.bar(s.tie).A * ST.fyt * d / R.tie.s; R.shearDir[q[0]] = Math.max(R.shearDir[q[0]], Math.abs(q[1]) / (0.75 * (Vc + Vs))); }); });
     if (R.ratio > 1) R.ok = false;
     if (R.shear && R.shear.ratio > 1) R.ok = false;
     return R;
@@ -2176,21 +2180,25 @@ RC.comboHasLateral = function (c, S, seen) {
       var d = C.d, b = D.w, Rn = D.Mu / (0.9 * b * d * d), rho = 0.85 * fc / fy * (1 - Math.sqrt(Math.max(0, 1 - 2 * Rn / (0.85 * fc))));
       var AsReq = rho * b * d, AsMin = 0.0018 * b * h, As = Math.max(AsReq, AsMin);
       var best = null;
-      (ov.bar ? [ov.bar] : s.bars).forEach(function (bn) {
+      /* v2.5.0 footing editor: ov['bar_' + k] / ov['s_' + k] = user bar size / spacing per direction (k = u along B, w along L) */
+      var uBar = ov['bar_' + D.k] || ov.bar, uS = +ov['s_' + D.k] || 0;
+      (uBar ? [uBar] : s.bars).forEach(function (bn) {
         var Bb = RC.bar(bn), n = Math.max(Math.ceil(As / Bb.A - 1e-9), 4), sp = RC.floorTo((b - 2 * cover - Bb.d) / (n - 1), 2.5);
         var smax = Math.min(3 * h, 45, s.sMax); if (sp > smax) { sp = RC.floorTo(smax, 2.5); }
+        if (uS > 0) sp = uS;
         n = Math.ceil((b - 2 * cover - Bb.d) / sp) + 1; var Ap = n * Bb.A;
         var ld = Math.max(30, (Bb.d <= 2.0 ? 0.1508 : 0.1886) * fy / sq * Bb.d);
         var avail = D.a - cover;
         var c = { bar: bn, n: n, s: sp, A: Ap, ld: ld, avail: avail, ldOK: avail >= ld - 1e-6 || avail >= 0.6 * ld && (Bb.d <= 1.6) };
         if (avail < ld) c.ldOK = false;
-        if (sp < 10) return;
+        if (sp < 10 && !uS) return;
+        c.user = uS > 0; if (c.user && sp > smax + 1e-9) c.sWarn = true;
         if (!best || (c.ldOK && !best.ldOK) || (c.ldOK === best.ldOK && c.A < best.A)) best = c;
       });
       var a = best ? best.A * fy / (0.85 * fc * b) : 0, phiMn = best ? 0.9 * best.A * fy * (d - a / 2) : 0;
       return { k: D.k, b: b, d: d, Mu: D.Mu, lc: D.lc, a_cant: D.a, Rn: Rn, rho: rho, AsReq: AsReq, AsMin: AsMin, As: As, sel: best, phiMn: phiMn, ratio: D.Mu / (phiMn || 1), aBlock: a };
     });
-    R.flex.forEach(function (F) { if (!F.sel || F.ratio > 1) { R.ok = false; R.warn.push('Flexure ' + F.k + ' insufficient'); } else if (!F.sel.ldOK) { R.warn.push('Development length ' + F.k + ' short — use hooks (standard 90° hook)'); } });
+    R.flex.forEach(function (F) { if (!F.sel || F.ratio > 1) { R.ok = false; R.warn.push('Flexure ' + F.k + ' insufficient'); } else if (F.sel.sWarn) { R.ok = false; R.warn.push('Spacing ' + F.k + ' = ' + F.sel.s + ' cm > s,max (3h, 45 cm)'); } if (F.sel && !F.sel.ldOK) { R.warn.push('Development length ' + F.k + ' short — use hooks (standard 90° hook)'); } });
     /* bearing on footing */
     var Pu = Math.max.apply(null, UL.map(function (q) { return q.P; })), A1 = cu * cw, A2 = Math.min(Bx, cu + 2 * 2 * h) * Math.min(Lz, cw + 2 * 2 * h);
     var fac = Math.min(2, Math.sqrt(A2 / A1)), phiBn = 0.65 * 0.85 * fc * A1 * fac;
@@ -2391,8 +2399,8 @@ RC.comboHasLateral = function (c, S, seen) {
     var fx = R.flex[0], fz = R.flex[1];
     for (var i = 0; i < Math.min(fx.n, 40); i++) { var z = z0 + 7.5 + i * (B - 15) / Math.max(1, fx.n - 1); D.line(x0 + 7.5, z, x0 + L - 7.5, z, 'REBAR'); }
     for (var k = 0; k < Math.min(fz.n, 40); k++) { var x = x0 + 7.5 + k * (L - 15) / Math.max(1, fz.n - 1); D.line(x, z0 + 7.5, x, z0 + B - 7.5, 'REBAR'); }
-    D.dim(x0, z0 + B, x0 + L, z0 + B, 18, f(L, 0)); D.dim(x0 + L, z0, x0 + L, z0 + B, 18, f(B, 0));
-    D.text(0, z0 - 14, R.label + ' — ' + R.n + ' piles, h = ' + f(R.h, 0) + ' cm', 9, 'TEXT', 'middle');
+    D.dim(x0, z0 + B, x0 + L, z0 + B, 18, RC.mm(L)); D.dim(x0 + L, z0, x0 + L, z0 + B, 18, RC.mm(B));
+    D.text(0, z0 - 14, R.label + ' — ' + R.n + ' piles, h = ' + RC.mm(R.h) + ' mm', 9, 'TEXT', 'middle');
     D.text(0, z0 + B + 34, fx.n + '-' + fx.bar + ' (x) / ' + fz.n + '-' + fz.bar + ' (z)', 8, 'TEXT', 'middle');
     return D;
   };
@@ -2593,6 +2601,8 @@ RC.comboHasLateral = function (c, S, seen) {
       R.temp = designStrip(0, t, dL, fc, fyMain, s.bars, Math.min(5 * t, 45), s.fyRB); R.temp.label = 'Temperature & shrinkage (long dir.)';
     }
     if (R.temp && ov.prov && ov.prov.T) R.temp = userStrip(R.temp, ov.prov.T, t, fc, fyMain, s.fyRB, Math.min(5 * t, 45));
+    /* v2.5.0 distribution bars under the top bars (bars across a section cut, min. 0.0018·b·h) — drawn as dots + label in slab sections / plans */
+    R.dist = R.temp || designStrip(0, t, dL, fc, fyMain, s.bars, Math.min(5 * t, 45), s.fyRB);
     mom.forEach(function (o) {
       var d = o.dir === 'short' ? dS : dL;
       o.des = designStrip(o.Mu, t, d, fc, fyMain, ov.bar ? [ov.bar] : s.bars, R.oneWay ? sMax1 : sMax2, s.fyRB);
@@ -2621,30 +2631,40 @@ RC.comboHasLateral = function (c, S, seen) {
   RC.leader = function (d, x0, y0, x1, y1, u) { u = u || 1; var a = Math.atan2(y1 - y0, x1 - x0), L = 6 * u; d.line(x0, y0, x1, y1, 'DIM').line(x1, y1, x1 - L * Math.cos(a - 0.35), y1 - L * Math.sin(a - 0.35), 'DIM').line(x1, y1, x1 - L * Math.cos(a + 0.35), y1 - L * Math.sin(a + 0.35), 'DIM'); return d; };
   RC.drawSlabSection = function (R, dir, ST, o) {
     /* v1.8.6: real beam size at each edge (o.sup {W|E|S|N: {B, D, mark}}), title under the drawing (slab, type, cut direction);
-       o.vs vertical scale (1 = true scale for sheets), o.u annotation unit (text / offsets, = scale/50 on sheets) */
-    o = o || {}; var d = new RC.Drawing(), s = ST.slab, t = R.t, c = s.cover, u = o.u || 1;
+       o.vs vertical scale (1 = true scale for sheets), o.u annotation unit (text / offsets, = scale/50 on sheets)
+       v2.5.0 (Bobo): beam outline CUT where the slab joins it (no beam line through the slab thickness), top AND bottom bars
+       in BOTH directions (bars along the cut = lines, bars across the cut = dots, each labelled), short labels staggered
+       so they never overlap, every dimension in mm */
+    o = o || {}; var d = new RC.Drawing(), s = ST.slab, t = R.t, c = s.cover, u = o.u || 1, mm = RC.mm;
     var alongX = (dir === 'short') === R.shortAlongX, Ln = alongX ? R.lx : R.lz, edges = alongX ? ['W', 'E'] : ['S', 'N'];
-    var sc = o.vs || 4, T = t * sc, cv = c * sc, nm = dir === 'short' ? 'S' : 'L', SUP = o.sup || {};
+    var sc = o.vs || 4, T = t * sc, cv = c * sc, nm = dir === 'short' ? 'S' : 'L', om = nm === 'S' ? 'L' : 'S', SUP = o.sup || {};
     var sp = edges.map(function (e) { var q = SUP[e] || {}; return { B: +q.B || o.bw || 30, D: +q.D || o.hb || Math.max(t + 30, 50), mark: q.mark || '' }; });
     var bwA = sp[0].B, bwB = sp[1].B, HA = Math.max(sp[0].D * sc, T + 5), HBB = Math.max(sp[1].D * sc, T + 5), HB = Math.max(HA, HBB);
-    d.rect(-bwA / 2, T - HA, bwA, HA, 'CONC'); d.rect(Ln - bwB / 2, T - HBB, bwB, HBB, 'CONC');
+    /* supports: U-shaped beam outline below the slab soffit; the outer face runs up to the slab top only at a discontinuous edge */
+    [[0, bwA, HA, edges[0]], [Ln, bwB, HBB, edges[1]]].forEach(function (q, k) {
+      var x = q[0], bw = q[1], H = q[2], cont = R.E[q[3]], xi = k ? x - bw / 2 : x + bw / 2, xo = k ? x + bw / 2 : x - bw / 2;
+      d.line(x - bw / 2, T - H, x + bw / 2, T - H, 'CONC').line(xi, T - H, xi, 0, 'CONC').line(xo, T - H, xo, cont ? 0 : T, 'CONC').line(x - bw / 2, T, x + bw / 2, T, 'CONC');
+    });
     d.line(bwA / 2, 0, Ln - bwB / 2, 0, 'CONC').line(bwA / 2, T, Ln - bwB / 2, T, 'CONC');
-    sp.forEach(function (q, k) { d.text(k ? Ln : 0, T - (k ? HBB : HA) - 14 * u, (q.mark ? q.mark + ' ' : '') + '(' + f(q.B, 0) + 'x' + f(q.D, 0) + ')', 10 * u, 'TEXT', 'middle'); });
+    sp.forEach(function (q, k) { d.text(k ? Ln : 0, T - (k ? HBB : HA) - 14 * u, (q.mark ? q.mark + ' ' : '') + '(' + mm(q.B) + 'x' + mm(q.D) + ')', 10 * u, 'TEXT', 'middle'); });
     var stub = Math.min(Ln * 0.4, 180);
     edges.forEach(function (e, k) {
       if (!R.E[e]) return; var bw = k ? bwB : bwA, xf = k ? Ln + bw / 2 : -bw / 2, xe = k ? xf + stub : xf - stub, sg = k ? 1 : -1, z6 = 6 * u;
       d.line(xf, 0, xe, 0, 'CONC').line(xf, T, xe, T, 'CONC');
       d.line(xe, -z6, xe, T * 0.35, 'CONC').line(xe, T * 0.35, xe + sg * z6, T * 0.5, 'CONC').line(xe + sg * z6, T * 0.5, xe - sg * z6, T * 0.6, 'CONC').line(xe - sg * z6, T * 0.6, xe, T * 0.7, 'CONC').line(xe, T * 0.7, xe, T + z6, 'CONC');
       var ybn = dir === 'short' ? cv : cv + 1.2 * sc; d.line(xf - sg * 5, ybn, xe - sg * 4, ybn, 'REBAR');
-      d.text((xf + xe) / 2, -18 * u, 'พื้นต่อเนื่อง (adjacent slab)', 10 * u, 'TEXT', 'middle');
+      d.text((xf + xe) / 2, -18 * u, 'ADJ. SLAB', 9 * u, 'TEXT', 'middle');
     });
     var key = function (k) { return R.mom.filter(function (m) { return m.k === k; })[0]; };
-    var pos = key(nm + '-pos'), bot = pos && pos.des.sel ? pos.des.sel : (dir === 'long' && R.temp ? R.temp.sel : null);
-    var lab = function (sel) { return sel ? (sel.txt || sel.bar + ' @' + f(sel.s, 1)) : '-'; };
-    var yb = dir === 'short' ? cv : cv + 1.2 * sc, yp = dir === 'short' ? cv + 1.2 * sc : cv;
-    if (bot) { d.line(-bwA / 2 + 5, yb, Ln + bwB / 2 - 5, yb, 'REBAR'); d.text(Ln * 0.62, -24 * u, 'ล่าง (Bottom) ' + nm + ': ' + lab(bot) + (dir === 'long' && R.oneWay ? ' (temp.)' : ''), 12 * u, 'REBAR', 'start'); RC.leader(d, Ln * 0.61, -20 * u, Ln * 0.55, yb, u); }
-    for (var xx = bwA; xx < Ln - bwB / 2; xx += Math.max(20, Ln / 14)) d.circ(xx, yp, Math.max(0.6, 0.6 * sc), 'REBAR', true);
-    var yt = T - cv;
+    var selOf = function (k, tmp) { var m = key(k); return m && m.des.sel ? m.des.sel : (tmp && R.temp ? R.temp.sel : null); };
+    var lab = function (sel) { return sel ? (sel.txt || sel.bar + '@' + Math.round(sel.s * 10)) : '-'; };
+    var bot = selOf(nm + '-pos', dir === 'long'), botX = selOf(om + '-pos', dir === 'short'), dist = R.dist && R.dist.sel ? R.dist.sel : (R.temp ? R.temp.sel : null);
+    var yb = dir === 'short' ? cv : cv + 1.2 * sc, yp = dir === 'short' ? cv + 1.2 * sc : cv, Ld = function (x0, y0, x1, y1) { RC.leader(d, x0, y0, x1, y1, u); };
+    /* bottom: bars along the cut (line) + bars across the cut (dots) — two short labels under the slab, staggered */
+    if (bot) { d.line(-bwA / 2 + 5, yb, Ln + bwB / 2 - 5, yb, 'REBAR'); d.text(Ln * 0.30, -26 * u, 'BOT ' + nm + ': ' + lab(bot) + (dir === 'long' && R.oneWay ? ' (T&S)' : ''), 10 * u, 'REBAR', 'middle'); Ld(Ln * 0.30, -22 * u, Ln * 0.27, yb); }
+    var dots = []; for (var xx = bwA; xx < Ln - bwB / 2; xx += Math.max(20, Ln / 14)) { d.circ(xx, yp, Math.max(0.6, 0.6 * sc), 'REBAR', true); dots.push(xx); }
+    if (botX && dots.length) { var xd = dots[Math.floor(dots.length * 0.7)]; d.text(Ln * 0.70, -42 * u, 'BOT ' + om + ': ' + lab(botX) + (dir === 'short' && R.oneWay ? ' (T&S)' : ''), 10 * u, 'REBAR', 'middle'); Ld(Ln * 0.70, -38 * u, xd, yp); }
+    var yt = T - cv, yDots = yt - 1.2 * sc;
     edges.forEach(function (e, k) {
       var m = key(nm + '-neg-' + e), sel = m && m.des.sel, cont = R.E[e], ext = cont ? Ln / 4 : Ln / 5, bw = k ? bwB : bwA, Hs = k ? HBB : HA;
       if (!sel) return;
@@ -2653,18 +2673,22 @@ RC.comboHasLateral = function (c, S, seen) {
       d.line(Math.min(inner, outer), yt, Math.max(inner, outer), yt, 'REBAR');
       d.line(inner, yt, inner, yt - 3 * sc, 'REBAR');
       if (!cont) d.line(outer, yt, outer, yt - Math.min(Hs - 2 * cv, 12 * sc), 'REBAR');
-      var xl = (inner + face) / 2; d.text(xl, T + 18 * u, 'บน (Top) ' + e + ': ' + lab(sel), 12 * u, 'REBAR', 'middle'); RC.leader(d, xl, T + 14 * u, xl + (k ? 6 : -6) * u, yt, u);
-      d.dim(Math.min(face, inner), T + 36 * u, Math.max(face, inner), T + 36 * u, 8 * u, nm + (cont ? '/4' : '/5') + ' = ' + f(ext / 100, 2) + ' m', 7 * u);
-      d.text(k ? Ln + bw / 2 + 6 * u : -bw / 2 - 6 * u, T - Hs + 10 * u, cont ? 'ต่อเนื่อง (cont.)' : 'ไม่ต่อเนื่อง (disc.)', 10 * u, 'TEXT', k ? 'start' : 'end');
+      /* top bars across the cut (distribution / T&S) under the top bars: dots */
+      var a0 = Math.min(face, inner), a1 = Math.max(face, inner), xs2 = []; for (var xq = a0 + 10; xq < a1 - 4; xq += Math.max(15, (a1 - a0) / 5)) { d.circ(xq, yDots, Math.max(0.6, 0.6 * sc), 'REBAR', true); xs2.push(xq); }
+      var xl = (inner + face) / 2; d.text(xl, T + 16 * u, 'TOP ' + nm + '-' + e + ': ' + lab(sel), 10 * u, 'REBAR', 'middle'); Ld(xl, T + 12 * u, xl + (k ? 6 : -6) * u, yt);
+      if (dist && xs2.length) { var xd2 = xs2[xs2.length - 1 - Math.floor(xs2.length / 2)]; d.text(xl, T + 30 * u, 'TOP ' + om + ': ' + lab(dist) + ' (DIST.)', 9 * u, 'REBAR', 'middle'); Ld(xl + (k ? -20 : 20) * u, T + 27 * u, xd2, yDots); }
+      d.dim(a0, T + 48 * u, a1, T + 48 * u, 8 * u, nm + (cont ? '/4' : '/5') + ' = ' + mm(ext), 7 * u);
+      d.text(k ? Ln + bw / 2 + 6 * u : -bw / 2 - 6 * u, T - Hs + 10 * u, cont ? 'CONT.' : 'DISCONT.', 9 * u, 'TEXT', k ? 'start' : 'end');
     });
-    if (R.topMid && R.topMid.sel) { d.line(bwA / 2 + Ln / 5, yt - 1.2 * sc, Ln - bwB / 2 - Ln / 5, yt - 1.2 * sc, 'REBAR'); d.text(Ln / 2, T + 56 * u, 'บนกลาง (Top mid): ' + lab(R.topMid.sel), 12 * u, 'REBAR', 'middle'); RC.leader(d, Ln / 2, T + 52 * u, Ln / 2 + 10 * u, yt - 1.2 * sc, u); }
-    var yd = T - HB - 34 * u; d.dim(0, yd, Ln, yd, -10 * u, nm + ' = ' + f(Ln / 100, 2) + ' m (c/c)', 7 * u);
-    d.dim(Ln / 2 + 20 * u, 0, Ln / 2 + 20 * u, T, 10 * u, 't = ' + f(t, 0) + ' cm', 7 * u);
+    if (R.topMid && R.topMid.sel) { d.line(bwA / 2 + Ln / 5, yt - 1.2 * sc, Ln - bwB / 2 - Ln / 5, yt - 1.2 * sc, 'REBAR'); d.text(Ln / 2, T + 66 * u, 'TOP MID: ' + lab(R.topMid.sel), 10 * u, 'REBAR', 'middle'); Ld(Ln / 2, T + 62 * u, Ln / 2 + 10 * u, yt - 1.2 * sc); }
+    var yd = T - HB - 34 * u; d.dim(0, yd, Ln, yd, -10 * u, nm + ' = ' + mm(Ln) + ' (C/C)', 7 * u);
+    d.dim(bwA / 2, yd - 22 * u, Ln - bwB / 2, yd - 22 * u, -10 * u, mm(Ln - bwA / 2 - bwB / 2) + ' (CLEAR)', 7 * u);
+    d.dim(Ln / 2 + 20 * u, 0, Ln / 2 + 20 * u, T, 10 * u, 't = ' + mm(t), 7 * u);
     /* title under the drawing: section / cut direction, slab name, slab type */
     var cut = (dir === 'short' ? 'SECTION S-S — ตัดด้านสั้น' : 'SECTION L-L — ตัดด้านยาว') + ' (แนว ' + (alongX ? 'X' : 'Z') + ')';
-    var ty = yd - 40 * u;
+    var ty = yd - 62 * u;
     d.text(Ln / 2, ty, cut, 18 * u, 'TEXT', 'middle');
-    d.text(Ln / 2, ty - 24 * u, 'SLAB ' + R.label + (o.type ? ' · TYPE ' + o.type : '') + ' · ' + (R.oneWay ? 'ONE-WAY' : 'TWO-WAY Case ' + R.caseNo) + ' · t = ' + f(t, 0) + ' cm · ' + f(R.lx / 100, 2) + ' × ' + f(R.lz / 100, 2) + ' m', 12 * u, 'TEXT', 'middle');
+    d.text(Ln / 2, ty - 24 * u, 'SLAB ' + R.label + (o.type ? ' · TYPE ' + o.type : '') + ' · ' + (R.oneWay ? 'ONE-WAY' : 'TWO-WAY Case ' + R.caseNo) + ' · t = ' + mm(t) + ' · ' + mm(R.lx) + ' x ' + mm(R.lz) + ' mm', 12 * u, 'TEXT', 'middle');
     if (sc !== 1) d.text(Ln / 2, ty - 42 * u, 'vertical scale ×' + sc, 9 * u, 'TEXT', 'middle');
     return d;
   };
@@ -2776,7 +2800,7 @@ RC.comboHasLateral = function (c, S, seen) {
         d.text(mx + q[5] * tk * 2.2, mz + q[6] * tk * 2.2 - 6, cont ? 'C' : 'D', 16, cont ? 'REBAR' : 'TEXT', 'middle');
       });
       d.text(cx, cz + 18, p.label, 26, 'TEXT', 'middle');
-      if (R) { d.text(cx, cz - 12, (types && types[p.label] ? types[p.label] + ' · ' : '') + (R.oneWay ? 'ONE-WAY' : 'TWO-WAY Case ' + R.caseNo), 16, 'TEXT', 'middle'); d.text(cx, cz - 36, 't = ' + f(R.t, 0) + ' cm · m = ' + f(R.m, 2), 15, 'TEXT', 'middle'); }
+      if (R) { d.text(cx, cz - 12, (types && types[p.label] ? types[p.label] + ' · ' : '') + (R.oneWay ? 'ONE-WAY' : 'TWO-WAY Case ' + R.caseNo), 16, 'TEXT', 'middle'); d.text(cx, cz - 36, 't = ' + RC.mm(R.t) + ' mm · m = ' + f(R.m, 2), 15, 'TEXT', 'middle'); }
     });
     var b = d.bbox(); d.text(b.x0, b.y0 - 30, 'C = ต่อเนื่อง (continuous, hatched)   D = ไม่ต่อเนื่อง (discontinuous)   Case ตาม ACI 318-63 Method 2 / วสท.', 15, 'TEXT');
     return d;
@@ -2830,7 +2854,7 @@ RC.comboHasLateral = function (c, S, seen) {
     return rows;
   };
   RC.drawSlabSchedule = function (rows, title, perCol) {
-    var d = new RC.Drawing(), RH = 34, H1 = 36, H2 = 32, cols = [['SLAB No.', 230], ['t (cm.)', 70], ['O', 130], ['P', 130], ['M', 130], ['N', 130], ['Q', 130], ['R', 130], ['REMARK', 230]];
+    var d = new RC.Drawing(), RH = 34, H1 = 36, H2 = 32, cols = [['SLAB No.', 230], ['t (mm.)', 70], ['O', 130], ['P', 130], ['M', 130], ['N', 130], ['Q', 130], ['R', 130], ['REMARK', 230]];
     var xs = [0]; cols.forEach(function (c) { xs.push(xs[xs.length - 1] + c[1]); }); var W = xs[xs.length - 1], yb = -RH * rows.length;
     d.text(0, H1 + H2 + 28, title || 'SLAB SCHEDULE', 22, 'TEXT');
     d.rect(0, yb, W, H1 + H2 - yb, 'CONC');
@@ -2841,10 +2865,10 @@ RC.comboHasLateral = function (c, S, seen) {
     rows.forEach(function (r, k) {
       var y = -RH * k - RH / 2 - 5, mk = r.marks.length > 6 ? r.marks.slice(0, 6).join(', ') + ' …(' + r.marks.length + ')' : r.marks.join(', ');
       d.line(0, -RH * (k + 1), W, -RH * (k + 1), 'CONC');
-      [mk, RC.f(r.t, 1).replace(/\.0$/, ''), r.O, r.P, r.M, r.N, r.Q, r.R, r.rem.join(' ') + (r.ok ? '' : ' FAIL')].forEach(function (v, i) { d.text(i === 0 || i === 8 ? xs[i] + 8 : (xs[i] + xs[i + 1]) / 2, y, v, 11, i === 8 && !r.ok ? 'REBAR' : 'TEXT', i === 0 || i === 8 ? 'start' : 'middle'); });
+      [mk, RC.mm(r.t), r.O, r.P, r.M, r.N, r.Q, r.R, r.rem.join(' ') + (r.ok ? '' : ' FAIL')].forEach(function (v, i) { d.text(i === 0 || i === 8 ? xs[i] + 8 : (xs[i] + xs[i + 1]) / 2, y, v, 11, i === 8 && !r.ok ? 'REBAR' : 'TEXT', i === 0 || i === 8 ? 'start' : 'middle'); });
     });
     d.text(0, yb - 26, 'O = เหล็กล่างด้านสั้น · P = เหล็กล่างด้านยาว · M / N = เหล็กบนขอบไม่ต่อเนื่อง (ด้านสั้น / ด้านยาว) · Q / R = เหล็กบนขอบต่อเนื่อง (ด้านสั้น / ด้านยาว) · ระยะ mm', 11, 'TEXT');
-    d.text(0, yb - 46, 'NOTE : FOR DIFFERENCE IN TOP REINFORCEMENT AT CONNECTION JOINT OF SLAB, USE MAX. Q & R · COVER 2.5 cm (40 mm. covering where noted)', 11, 'TEXT');
+    d.text(0, yb - 46, 'NOTE : FOR DIFFERENCE IN TOP REINFORCEMENT AT CONNECTION JOINT OF SLAB, USE MAX. Q & R · COVER 25 mm (40 mm. covering where noted)', 11, 'TEXT');
     return d;
   };
   /* typical details (not to scale) — TYPICAL NONCONTINUOUS SLAB (short / long span) + TYPICAL CONTINUOUS SLAB, S2-03 */
@@ -2877,7 +2901,7 @@ RC.comboHasLateral = function (c, S, seen) {
     slab(1250, 900, false, ['N', 'M'], 'P', 'O', '(LONG SPAN)', 'P');
     slab(2500, 900, true, ['M', 'N'], 'O', 'P', '(SHORT SPAN) — CONTINUOUS', 'O');
     d.text(0, 320, 'TYPICAL NONCONTINUOUS SLAB', 20, 'TEXT'); d.text(2500, 320, 'TYPICAL CONTINUOUS SLAB', 20, 'TEXT');
-    d.text(0, -250, 'LEAN CONCRETE 5 cm. / CRUSHSTONE 5 cm. (slab on grade) · SCALE N.T.S. · bars per SLAB SCHEDULE', 11, 'TEXT');
+    d.text(0, -250, 'LEAN CONCRETE 50 mm. / CRUSHSTONE 50 mm. (slab on grade) · SCALE N.T.S. · bars per SLAB SCHEDULE', 11, 'TEXT');
     return d;
   };
   /* continuity across a shared support: the top steel over the joint uses the larger of the two panels (MAX Q & R) */
@@ -2913,7 +2937,7 @@ RC.comboHasLateral = function (c, S, seen) {
   RC.slabCutKeys = function (R, dir) {
     var alongX = dir === 'X', short = R.shortAlongX === alongX, pre = short ? 'S' : 'L', e = alongX ? ['W', 'E'] : ['S', 'N'];
     var k = function (q) { var o = R.mom.filter(function (m) { return m.k === q; })[0]; return o && o.des.sel ? o.des.sel : null; };
-    return { edge: short ? 'Short' : 'Long', bot: k(pre + '-pos') || (!short && R.temp ? R.temp.sel : null), topL: k(pre + '-neg-' + e[0]), topR: k(pre + '-neg-' + e[1]) };
+    return { edge: short ? 'Short' : 'Long', pre: pre, oth: short ? 'L' : 'S', bot: k(pre + '-pos') || (!short && R.temp ? R.temp.sel : null), botX: k((short ? 'L' : 'S') + '-pos') || (short && R.temp ? R.temp.sel : null), dist: R.dist && R.dist.sel ? R.dist.sel : (R.temp ? R.temp.sel : null), topL: k(pre + '-neg-' + e[0]), topR: k(pre + '-neg-' + e[1]) };
   };
   RC.drawSlabStrip = function (sec, panels, results, ST, o) {
     o = o || {}; var u = o.u || 1, d = new RC.Drawing(), vs = o.vs || 3, cv = ST.slab.cover * vs, X = sec.dir === 'X';
@@ -2925,7 +2949,12 @@ RC.comboHasLateral = function (c, S, seen) {
     var T = Tmax * vs; /* slab top at y = T (common top) */
     var sup = []; for (var j = 0; j <= sec.rows.length; j++) { var l = j > 0 ? sec.rows[j - 1].R : null, r = j < sec.rows.length ? sec.rows[j].L : null, s = r || l; sup.push({ x: xs[j], type: (l && l.type === 'Cont') || (r && r.type === 'Cont') ? 'Cont' : 'End', mark: (r && r.mark) || (l && l.mark) || '', B: +((r && r.B) || (l && l.B) || 30), D: +((r && r.D) || (l && l.D) || 50) }); }
     /* supports (beams) */
-    sup.forEach(function (s) { var D = Math.max(s.D * vs, T + 10 * u); d.rect(s.x - s.B / 2, T - D, s.B, D, 'CONC'); d.text(s.x, T - D - 16, (s.mark ? s.mark + ' ' : '') + '(' + RC.f(s.B, 0) + 'x' + RC.f(s.D, 0) + ')', 10 * u, 'TEXT', 'middle'); d.line(s.x, T + 150 * u, s.x, T - D - 30, 'GRID'); });
+    /* v2.5.0 beam outline cut at the slab soffit (no beam line through the slab); outer face of an end support up to the slab top */
+    var tOf = function (j) { var r = sec.rows[j], Rj = r && results[r.slab]; return Rj ? Rj.t * vs : T; };
+    sup.forEach(function (s, j) { var D = Math.max(s.D * vs, T + 10 * u), tl = j > 0 ? tOf(j - 1) : null, tr = j < sec.rows.length ? tOf(j) : null;
+      d.line(s.x - s.B / 2, T - D, s.x + s.B / 2, T - D, 'CONC').line(s.x - s.B / 2, T, s.x + s.B / 2, T, 'CONC');
+      d.line(s.x - s.B / 2, T - D, s.x - s.B / 2, tl != null ? T - tl : T, 'CONC').line(s.x + s.B / 2, T - D, s.x + s.B / 2, tr != null ? T - tr : T, 'CONC');
+      d.text(s.x, T - D - 16, (s.mark ? s.mark + ' ' : '') + '(' + RC.mm(s.B) + 'x' + RC.mm(s.D) + ')', 10 * u, 'TEXT', 'middle'); d.line(s.x, T + 150 * u, s.x, T - D - 30, 'GRID'); });
     /* slabs */
     sec.rows.forEach(function (r, i) {
       var R = results[r.slab], a = xs[i] + sup[i].B / 2, b = xs[i + 1] - sup[i + 1].B / 2; if (!R) { d.text((a + b) / 2, T / 2, r.slab + ' — not designed', 11 * u, 'REBAR', 'middle'); return; }
@@ -2933,11 +2962,13 @@ RC.comboHasLateral = function (c, S, seen) {
       d.line(a, T, b, T, 'CONC').line(a, T - t, b, T - t, 'CONC');
       /* bottom bars: into both supports */
       var yb = T - t + cv; d.line(a - sup[i].B / 2 + 4, yb, b + sup[i + 1].B / 2 - 4, yb, 'REBAR');
-      for (var xx = a + 15; xx < b - 5; xx += Math.max(15, Ln / 16)) d.circ(xx, yb + 2.2 * vs * 0.6, 2 * u, 'REBAR', true);
-      d.text((a + b) / 2 + 8 * u, T - t - 26 * u, lab(K.bot), 10 * u, 'REBAR', 'start'); RC.leader(d, (a + b) / 2 + 6 * u, T - t - 20 * u, (a + b) / 2, yb, u);
-      var yD = T - Math.max(sup[i].D, sup[i + 1].D, Tmax + 10) * vs - 36; d.dim(xs[i], yD, xs[i + 1], yD, -8, RC.f((xs[i + 1] - xs[i]) / 100, 2) + ' m (c/c)');
-      d.text((a + b) / 2, T - Math.max(sup[i].D, sup[i + 1].D) * vs - 60, 'SLAB ' + r.slab + ' (' + (R.oneWay ? 'ONE WAY' : 'TWO WAY C' + R.caseNo) + ') (' + RC.f(R.t, 0) + ' cm THK) · ตัด' + (K.edge === 'Short' ? 'ด้านสั้น' : 'ด้านยาว'), 12 * u, 'TEXT', 'middle');
-      if (R.topMid && R.topMid.sel) { d.line(a + Ln * 0.2, T - cv - 1.2 * vs, b - Ln * 0.2, T - cv - 1.2 * vs, 'REBAR'); d.text((a + b) / 2, T + 20 * u, 'TOP MID ' + lab(R.topMid.sel), 10 * u, 'REBAR', 'middle'); RC.leader(d, (a + b) / 2, T + 16 * u, (a + b) / 2 + 10 * u, T - cv - 1.2 * vs, u); }
+      var dx0 = []; for (var xx = a + 15; xx < b - 5; xx += Math.max(15, Ln / 16)) { d.circ(xx, yb + 2.2 * vs * 0.6, 2 * u, 'REBAR', true); dx0.push(xx); }
+      /* v2.5.0 bottom bars in BOTH directions: along the cut (line) + across the cut (dots), short staggered labels */
+      d.text(a + Ln * 0.30, T - t - 26 * u, 'B' + K.pre + ' ' + lab(K.bot), 10 * u, 'REBAR', 'middle'); RC.leader(d, a + Ln * 0.30, T - t - 22 * u, a + Ln * 0.27, yb, u);
+      if (K.botX && dx0.length) { d.text(a + Ln * 0.70, T - t - 42 * u, 'B' + K.oth + ' ' + lab(K.botX), 10 * u, 'REBAR', 'middle'); RC.leader(d, a + Ln * 0.70, T - t - 38 * u, dx0[Math.floor(dx0.length * 0.7)], yb + 2.2 * vs * 0.6, u); }
+      var yD = T - Math.max(sup[i].D, sup[i + 1].D, Tmax + 10) * vs - 36; d.dim(xs[i], yD, xs[i + 1], yD, -8, RC.mm(xs[i + 1] - xs[i]) + ' (C/C)');
+      d.text((a + b) / 2, T - Math.max(sup[i].D, sup[i + 1].D) * vs - 64, 'SLAB ' + r.slab + ' (' + (R.oneWay ? 'ONE WAY' : 'TWO WAY C' + R.caseNo) + ') t = ' + RC.mm(R.t) + ' · ' + (K.edge === 'Short' ? 'SHORT' : 'LONG'), 12 * u, 'TEXT', 'middle');
+      if (R.topMid && R.topMid.sel) { d.line(a + Ln * 0.2, T - cv - 1.2 * vs, b - Ln * 0.2, T - cv - 1.2 * vs, 'REBAR'); d.text((a + b) / 2, T + 34 * u, 'TOP MID ' + lab(R.topMid.sel), 10 * u, 'REBAR', 'middle'); RC.leader(d, (a + b) / 2, T + 30 * u, (a + b) / 2 + 10 * u, T - cv - 1.2 * vs, u); }
       r._K = K; r._a = a; r._b = b; r._Ln = Ln;
     });
     /* top bars over every support: end → hooked into support, continuous → MAX of both sides, each side Ln/4 from the face */
@@ -2949,14 +2980,17 @@ RC.comboHasLateral = function (c, S, seen) {
       var yy = yt - (row2++ % 2) * 0; d.line(xa, yy, xb, yy, 'REBAR');
       if (!lr) d.line(xa, yy, xa, yy - Math.min(s.D * vs - 2 * cv, 12 * vs), 'REBAR'); else d.line(xa, yy, xa, yy - 3 * vs, 'REBAR');
       if (!rr) d.line(xb, yy, xb, yy - Math.min(s.D * vs - 2 * cv, 12 * vs), 'REBAR'); else d.line(xb, yy, xb, yy - 3 * vs, 'REBAR');
-      var xl = lr ? xa + Math.min(40, (s.x - xa) / 2) : xb - Math.min(40, (xb - s.x) / 2); d.text(s.x, T + 20 * u, lab(sel) + (Ls && Rs && A(Ls) !== A(Rs) ? ' (MAX)' : ''), 10 * u, 'REBAR', 'middle'); RC.leader(d, s.x, T + 16 * u, xl, yy, u);
-      if (lr) d.dim(xa, T + 40 * u, s.x - s.B / 2, T + 40 * u, 8, RC.f(eL / 100, 2)); if (rr) d.dim(s.x + s.B / 2, T + 40 * u, xb, T + 40 * u, 8, RC.f(eR / 100, 2));
-      d.text(s.x, T + 64 * u, s.type === 'Cont' ? 'CONT.' : 'END', 9 * u, 'TEXT', 'middle');
+      var xl = lr ? xa + Math.min(40, (s.x - xa) / 2) : xb - Math.min(40, (xb - s.x) / 2); d.text(s.x, T + 20 * u, 'T ' + lab(sel) + (Ls && Rs && A(Ls) !== A(Rs) ? ' (MAX)' : ''), 10 * u, 'REBAR', 'middle'); RC.leader(d, s.x, T + 16 * u, xl, yy, u);
+      /* v2.5.0 top bars across the cut (distribution) as dots under the top bars */
+      var Kd = (rr && rr._K && rr._K.dist) || (lr && lr._K && lr._K.dist), xdl = [];
+      if (Kd) { for (var xq = xa + 12; xq < xb - 6; xq += Math.max(15, (xb - xa) / 8)) { if (Math.abs(xq - s.x) < s.B / 2 + 4) continue; d.circ(xq, yy - 1.2 * vs, 2 * u, 'REBAR', true); xdl.push(xq); } if (xdl.length) { var xd3 = xdl[xdl.length - 1]; d.text(s.x, T + 50 * u, 'DIST. ' + lab(Kd), 9 * u, 'REBAR', 'middle'); RC.leader(d, s.x + 10 * u, T + 47 * u, xd3, yy - 1.2 * vs, u); } }
+      if (lr) d.dim(xa, T + 70 * u, s.x - s.B / 2, T + 70 * u, 8, RC.mm(eL)); if (rr) d.dim(s.x + s.B / 2, T + 70 * u, xb, T + 70 * u, 8, RC.mm(eR));
+      d.text(s.x, T + 94 * u, s.type === 'Cont' ? 'CONT.' : 'END', 9 * u, 'TEXT', 'middle');
     });
-    d.dim(0, T + 110 * u, xs[xs.length - 1], T + 110 * u, 10, RC.f(xs[xs.length - 1] / 100, 2) + ' m');
+    d.dim(0, T + 120 * u, xs[xs.length - 1], T + 120 * u, 10, RC.mm(xs[xs.length - 1]));
     var yT = T - Math.max.apply(null, sup.map(function (s) { return s.D; })) * vs - 110;
     d.text(xs[xs.length - 1] / 2, yT, 'SECTION ' + sec.mark + '-' + sec.mark, 20 * u, 'TEXT', 'middle');
-    d.text(xs[xs.length - 1] / 2, yT - 22, 'cut along ' + (X ? 'X' : 'Z') + ' · vertical scale ×' + vs + ' · top bars Ln/4 from support face (MAX at continuous supports) · bars mm C/C', 10 * u, 'TEXT', 'middle');
+    d.text(xs[xs.length - 1] / 2, yT - 22, 'cut along ' + (X ? 'X' : 'Z') + ' · vertical scale ×' + vs + ' · top bars Ln/4 from support face (MAX at continuous supports) · B = bottom, T = top, DIST. = distribution · units mm', 10 * u, 'TEXT', 'middle');
     sec.rows.forEach(function (r) { delete r._K; delete r._a; delete r._b; delete r._Ln; });
     return d;
   };
@@ -3031,11 +3065,21 @@ RC.comboHasLateral = function (c, S, seen) {
   };
   RC.drawText = function (s) { return RC.drawLang() === 'th' ? s : RC.toEN(s).replace(/[—–]/g, '-'); };
   D.prototype.text = function (x, y, s, h, ly, anchor) { this.p.push({ t: 't', x: x, y: y, s: RC.drawText(String(s)), h: h || 8, ly: ly || 'TEXT', a: anchor || 'start' }); return this; };
+  /* v2.5.0 every drawing in mm: model length (cm) → mm label */
+  RC.mm = function (cm) { return String(Math.round(cm * 10)); }; /* plain integer mm, no thousands separator */
+  /* v2.5.0 standard dimension (architectural / structural drafting): extension lines start 1.5 mm-model gap off the
+     object and run 2 past the dimension line, 45° oblique tick at both ends, text centred ABOVE the dimension line
+     (vertical dims: text rotated, read from the right). Lines on layer DIM (colour 16), text on DIMTXT (Magenta 6).
+     label undefined → measured length in mm. */
   D.prototype.dim = function (x1, y1, x2, y2, off, label, h) {
-    var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * off, ny = dx / L * off;
-    this.line(x1, y1, x1 + nx * 1.1, y1 + ny * 1.1, 'DIM').line(x2, y2, x2 + nx * 1.1, y2 + ny * 1.1, 'DIM').line(x1 + nx, y1 + ny, x2 + nx, y2 + ny, 'DIM');
-    var tk = 3; this.line(x1 + nx - tk, y1 + ny - tk, x1 + nx + tk, y1 + ny + tk, 'DIM').line(x2 + nx - tk, y2 + ny - tk, x2 + nx + tk, y2 + ny + tk, 'DIM');
-    this.p.push({ t: 't', x: (x1 + x2) / 2 + nx * 1.35, y: (y1 + y2) / 2 + ny * 1.35 - (h || 7) / 3, s: label === undefined ? f(L, 0) : label, h: h || 7, ly: 'DIM', a: 'middle', rot: Math.abs(dx) < Math.abs(dy) ? 90 : 0 });
+    var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, sg = off < 0 ? -1 : 1, nx = -uy * off, ny = ux * off;
+    h = h || 7; var gap = Math.min(1.5, Math.abs(off) * 0.15) * sg, ov = Math.max(2, h * 0.3) * sg, ex = -uy, ey = ux;
+    this.line(x1 + ex * gap, y1 + ey * gap, x1 + nx + ex * ov, y1 + ny + ey * ov, 'DIM').line(x2 + ex * gap, y2 + ey * gap, x2 + nx + ex * ov, y2 + ny + ey * ov, 'DIM');
+    this.line(x1 + nx - ux * ov * sg * 0.6, y1 + ny - uy * ov * sg * 0.6, x2 + nx + ux * ov * sg * 0.6, y2 + ny + uy * ov * sg * 0.6, 'DIM');
+    var tk = Math.max(1.5, h * 0.35), tx = (ux + ex) * tk * 0.7071, ty = (uy + ey) * tk * 0.7071;
+    this.line(x1 + nx - tx, y1 + ny - ty, x1 + nx + tx, y1 + ny + ty, 'DIM').line(x2 + nx - tx, y2 + ny - ty, x2 + nx + tx, y2 + ny + ty, 'DIM');
+    var vert = Math.abs(dx) < Math.abs(dy), px = (x1 + x2) / 2 + nx, py = (y1 + y2) / 2 + ny;
+    this.p.push({ t: 't', x: vert ? px - 0.35 * h : px, y: vert ? py : py + 0.35 * h, s: label === undefined ? RC.mm(L) : RC.drawText(String(label)), h: h, ly: 'DIMTXT', a: 'middle', rot: vert ? 90 : 0, dim: 1 });
     return this;
   };
   D.prototype.bbox = function () {
@@ -3046,7 +3090,7 @@ RC.comboHasLateral = function (c, S, seen) {
     });
     return { x0: x0, y0: y0, x1: x1, y1: y1 };
   };
-  var COL = { CONC: 'var(--dw-conc)', REBAR: 'var(--dw-bar)', STIR: 'var(--dw-stir)', STIR2: '#00bcd4', VAL: 'var(--dw-conc)', DIM: 'var(--dw-dim)', TEXT: 'var(--dw-text)', GRID: 'var(--dw-grid)', HATCH: 'var(--dw-dim)' };
+  var COL = { CONC: 'var(--dw-conc)', REBAR: 'var(--dw-bar)', STIR: 'var(--dw-stir)', STIR2: '#00bcd4', TOPBAR: '#4d7dff', VAL: 'var(--dw-conc)', DIM: 'var(--dw-dim)', DIMTXT: '#ff00ff', TEXT: 'var(--dw-text)', GRID: 'var(--dw-grid)', HATCH: 'var(--dw-dim)' };
   D.prototype.size = function (pad) { var b = this.bbox(); pad = pad || 20; return { W: b.x1 - b.x0 + 2 * pad, H: b.y1 - b.y0 + 2 * pad }; };
   D.prototype.svg = function (pad, scale) {
     this.declutter();
@@ -3102,8 +3146,8 @@ RC.comboHasLateral = function (c, S, seen) {
       '0', 'TABLE', '2', 'LTYPE', '70', '2',
       '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0',
       '0', 'LTYPE', '2', 'DASHED', '70', '0', '3', '__ __ __', '72', '65', '73', '2', '40', '1.5', '49', '1.0', '49', '-0.5', '0', 'ENDTAB',
-      '0', 'TABLE', '2', 'LAYER', '70', '8'];
-    var cols = { CONC: 7, REBAR: 1, STIR: 3, STIR2: 4, VAL: 7, DIM: 8, TEXT: 2, GRID: 9, HATCH: 8 };
+      '0', 'TABLE', '2', 'LAYER', '70', '12'];
+    var cols = { CONC: 7, REBAR: 1, STIR: 3, STIR2: 4, TOPBAR: 5, VAL: 7, DIM: 16, DIMTXT: 6, TEXT: 2, GRID: 9, HATCH: 8 }; /* v2.5.0 dimension lines colour 16, dimension text Magenta (6), slab top bars blue (5) */
     o.push('0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS');
     Object.keys(cols).forEach(function (k) { o.push('0', 'LAYER', '2', k, '70', '0', '62', String(cols[k]), '6', k === 'GRID' ? 'DASHED' : 'CONTINUOUS'); });
     o.push('0', 'ENDTAB', '0', 'TABLE', '2', 'STYLE', '70', '2', '0', 'STYLE', '2', 'STANDARD', '70', '0', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '2.5', '3', 'txt', '4', '', '0', 'STYLE', '2', 'THAI-SIM', '70', '0', '40', '0.0', '41', '0.8', '50', '0.0', '71', '0', '42', '2.5', '3', 'thai-sim.shx', '4', '', '0', 'ENDTAB', '0', 'ENDSEC');
@@ -3136,7 +3180,7 @@ RC.comboHasLateral = function (c, S, seen) {
       if (n2 > 0) { var y2 = yEdge + sgn * (cover + dt + db / 2 + db + 2.5), x2 = place(n2, y2); notes.push([nm + ' L2: ' + n2 + '-' + sel.bar, x2, y2]); }
     };
     row(top, h, -1, 'Top'); row(bot, 0, 1, 'Bot');
-    d.dim(0, 0, b, 0, -8, f(b, 0)); d.dim(0, 0, 0, h, 8, f(h, 0));
+    d.dim(0, 0, b, 0, -8, RC.mm(b), 4.5); d.dim(0, 0, 0, h, 8, RC.mm(h), 4.5);
     /* bar notes on the right, spread so they never overlap */
     var tx = b + 16, ys = notes.map(function (q) { return q[2]; }), gap = 6.5;
     notes.sort(function (a, c) { return c[2] - a[2]; }).forEach(function (q, k) {
@@ -3191,9 +3235,9 @@ RC.comboHasLateral = function (c, S, seen) {
       var y = yT - 5; d.line(e.x1, y, e.x2, y, 'REBAR').line(e.x1, y + 3, e.x1, y - 3, 'REBAR').line(e.x2, y + 3, e.x2, y - 3, 'REBAR');
       if (!e.extL) d.line(e.x1 - cw / 2 + 8, y, e.x1 - cw / 2 + 8, y - 25, 'REBAR').line(e.x1 - cw / 2 + 8, y, e.x1, y, 'REBAR');
       if (!e.extR) d.line(e.x2 + cw / 2 - 8, y, e.x2 + cw / 2 - 8, y - 25, 'REBAR').line(e.x2, y, e.x2 + cw / 2 - 8, y, 'REBAR');
-      d.text(xs[e.sup], hmax + 26, e.type + ': +' + e.n + ' ' + e.bar + ' เสริมพิเศษบน  L = ' + f(e.len / 100, 2) + ' m', 12, 'TEXT', 'middle');
-      if (e.extL) d.dim(e.x1, hmax, e.oL, hmax, 48, f(e.dL / 100, 2) + ' (' + kl(e.k) + ')', 11);
-      if (e.extR) d.dim(e.oR, hmax, e.x2, hmax, 48, f(e.dR / 100, 2) + ' (' + kl(e.k) + ')', 11);
+      d.text(xs[e.sup], hmax + 26, e.type + ': +' + e.n + ' ' + e.bar + ' เสริมพิเศษบน  L = ' + RC.mm(e.len), 12, 'TEXT', 'middle');
+      if (e.extL) d.dim(e.x1, hmax, e.oL, hmax, 48, RC.mm(e.dL) + ' (' + kl(e.k) + ')', 11);
+      if (e.extR) d.dim(e.oR, hmax, e.x2, hmax, 48, RC.mm(e.dR) + ' (' + kl(e.k) + ')', 11);
     });
     /* bottom bars per span */
     A.bot.forEach(function (bt, i) {
@@ -3202,8 +3246,8 @@ RC.comboHasLateral = function (c, S, seen) {
       d.text((xs[i] + xs[i + 1]) / 2, hmax - R.h - 14, 'B: ' + bt.cont.n + ' ' + bt.cont.bar + ' ต่อเนื่อง', 12, 'TEXT', 'middle');
       if (bt.extra) {
         var e = bt.extra; d.line(e.x1, yB + 5, e.x2, yB + 5, 'REBAR').line(e.x1, yB + 2, e.x1, yB + 8, 'REBAR').line(e.x2, yB + 2, e.x2, yB + 8, 'REBAR');
-        d.text((xs[i] + xs[i + 1]) / 2, hmax - R.h - 30, 'D: +' + e.n + ' ' + e.bar + ' เสริมพิเศษล่าง  L = ' + f(e.len / 100, 2) + ' m', 12, 'TEXT', 'middle');
-        d.dim(e.oL, 0, e.x1, 0, -48, f(e.cutL / 100, 2) + ' (' + kl(e.kL) + ')', 11).dim(e.x2, 0, e.oR, 0, -48, f(e.cutR / 100, 2) + ' (' + kl(e.kR) + ')', 11);
+        d.text((xs[i] + xs[i + 1]) / 2, hmax - R.h - 30, 'D: +' + e.n + ' ' + e.bar + ' เสริมพิเศษล่าง  L = ' + RC.mm(e.len), 12, 'TEXT', 'middle');
+        d.dim(e.oL, 0, e.x1, 0, -48, RC.mm(e.cutL) + ' (' + kl(e.kL) + ')', 11).dim(e.x2, 0, e.oR, 0, -48, RC.mm(e.cutR) + ' (' + kl(e.kR) + ')', 11);
       }
       /* stirrup zones */
       ['L', 'M', 'R'].forEach(function (z) {
@@ -3212,22 +3256,22 @@ RC.comboHasLateral = function (c, S, seen) {
         var sn = z === 'M' ? 'S2' : (z === 'L' ? i === 0 : i === spans.length - 1) ? 'S1' : 'S3';
         d.text((a + b) / 2, -95, sn + ': ' + (Math.floor((b - a) / zs.s) + 1) + '-' + (zs.legs || 2) + 'L-' + (zs.bar || R.stirrup) + ' @' + Math.round(zs.s * 10) + ' C/C', 11, 'TEXT', 'middle');
       });
-      d.dim(xs[i], -95, xs[i] + R.L / 4, -95, -14, f(R.L / 400, 2), 10).dim(xs[i] + R.L / 4, -95, xs[i] + 3 * R.L / 4, -95, -14, f(R.L / 200, 2), 10).dim(xs[i] + 3 * R.L / 4, -95, xs[i + 1], -95, -14, f(R.L / 400, 2), 10);
+      d.dim(xs[i], -95, xs[i] + R.L / 4, -95, -14, RC.mm(R.L / 4), 10).dim(xs[i] + R.L / 4, -95, xs[i] + 3 * R.L / 4, -95, -14, RC.mm(R.L / 2), 10).dim(xs[i] + 3 * R.L / 4, -95, xs[i + 1], -95, -14, RC.mm(R.L / 4), 10);
       var bnm = (line.members[i] && line.members[i].bname) || (line.label + '-' + R.span);
       d.text((xs[i] + xs[i + 1]) / 2, -150, bnm + ' (' + f(R.b, 0) + 'x' + f(R.h, 0) + ')' + (R.ok ? '' : '  (FAIL)'), 15, 'TEXT', 'middle');
-      d.dim(xs[i], yDim, xs[i + 1], yDim, -18, f(R.L / 100, 2) + ' m', 13);
+      d.dim(xs[i], yDim, xs[i + 1], yDim, -18, RC.mm(R.L) + ' (C/C)', 13); /* v2.5.0 centre-to-centre + face-to-face (clear) */
+      var wa = sup && sup[i] > 0 ? sup[i] / 2 : 0, wb = sup && sup[i + 1] > 0 ? sup[i + 1] / 2 : 0; if (wa || wb) d.dim(xs[i] + wa, yDim - 36, xs[i + 1] - wb, yDim - 36, -18, RC.mm(R.L - wa - wb) + ' (CLEAR)', 13);
     });
     /* v1.8 standard-hook anchorage at the end supports (ACI 318-19 §25.4.3.1) */
     var R0 = spans[0], Rn2 = spans[spans.length - 1];
     if (DO.cross) DO.cross.forEach(function (cb, j) { if (!cb) return; var x = xs[j], hb = cb.h, bw = cb.b; d.rect(x - bw / 2, hmax - hb, bw, hb, 'CONC'); RC.hatchRect(d, x - bw / 2, hmax - hb, bw, hb, 6, 'HATCH'); /* v2.4.4 cut cross beam: 45° hatch */ d.text(x, hmax - hb - 12, (cb.name || '') + ' (' + f(bw, 0) + 'x' + f(hb, 0) + ')', 8, 'TEXT', 'middle'); });
-    if (DO.anch !== false) [[0, R0], [A.total, Rn2]].forEach(function (q, k) { var R = q[1], lt = RC.ldh(T.bar, R.fc, R.fy), lb = RC.ldh(A.bot[k ? A.bot.length - 1 : 0].cont.bar, R.fc, R.fy), x = q[0] + (k ? 1 : -1) * 6;
-      d.text(x + (k ? 8 : -8), hmax - c0 - 40, 'ANCHORAGE top ldh = ' + Math.round(lt * 10) + ' mm', 10, 'TEXT', k ? 'start' : 'end').text(x + (k ? 8 : -8), hmax - R.h + c0 + 30, 'ANCHORAGE bot ldh = ' + Math.round(lb * 10) + ' mm', 10, 'TEXT', k ? 'start' : 'end'); });
+    /* v2.5.0 ANCHORAGE ldh notes are no longer written on the beam longitudinal section (Bobo, 17/12/2569); the hooks stay drawn */
     d.text(A.total / 2, -230, 'Curtailment: ' + CK.name + ' (' + (CK.span === 'clear' ? 'clear span Ln, from support face' : 'centre-to-centre span L') + ')', 12, 'TEXT', 'middle');
     /* bar list */
     var rows = [['A', T.n + ' ' + T.bar, 'เหล็กบนต่อเนื่อง', T.x2 - T.x1 + cw]].concat(A.topExtra.map(function (e) { return [e.type + '-' + (e.sup + 1), e.n + ' ' + e.bar, 'เสริมพิเศษบน ที่เสาต้นที่ ' + (e.sup + 1), e.len]; }))
       .concat(A.bot.map(function (b) { return ['B-' + b.span, b.cont.n + ' ' + b.cont.bar, 'เหล็กล่างต่อเนื่อง span ' + b.span, b.L + 30]; })).concat(A.bot.filter(function (b) { return b.extra; }).map(function (b) { return ['D-' + b.span, b.extra.n + ' ' + b.extra.bar, 'เสริมพิเศษล่าง span ' + b.span, b.extra.len]; }));
-    var lx = A.total + 330, ly = hmax + 60; /* clear of the ANCHORAGE notes */
-    d.text(lx, ly, 'BAR LIST (ความยาวไม่รวมระยะทาบ/ขอ)', 14, 'TEXT'); rows.forEach(function (r, k) { d.text(lx, ly - 22 * (k + 1), r[0] + '   ' + r[1] + '   ' + r[2] + '   L = ' + f(r[3] / 100, 2) + ' m', 12, 'TEXT'); });
+    var lx = A.total + 120, ly = hmax + 60;
+    d.text(lx, ly, 'BAR LIST (mm, ความยาวไม่รวมระยะทาบ/ขอ)', 14, 'TEXT'); rows.forEach(function (r, k) { d.text(lx, ly - 22 * (k + 1), r[0] + '   ' + r[1] + '   ' + r[2] + '   L = ' + RC.mm(r[3]), 12, 'TEXT'); });
     d.beamBars = A;
     /* sections (drawn at ×3 scale) */
     /* v1.8 force graphs under the elevation (envelope of the design combinations) */
@@ -3462,8 +3506,8 @@ RC.comboHasLateral = function (c, S, seen) {
     d.line(-B / 2 - 25, py, B / 2 + 25, py, 'GRID').line(0, py - L / 2 - 25, 0, py + L / 2 + 25, 'GRID');
     d.line(-B / 2 + c, py + L / 4, B / 2 - c, py + L / 4, 'REBAR').line(-B / 4, py - L / 2 + c, -B / 4, py + L / 2 - c, 'REBAR');
     d.text(0, py + L / 4 + 4, 'AB : ' + ab, 9, 'TEXT', 'middle'); d.text(-B / 4 - 4, py - 4, 'AL : ' + al, 9, 'TEXT', 'end');
-    d.dim(-B / 2, py + L / 2, B / 2, py + L / 2, 34, 'B = ' + f(B, 0), 9).dim(-B / 2, py + L / 2, 0, py + L / 2, 18, 'B/2', 8).dim(0, py + L / 2, B / 2, py + L / 2, 18, 'B/2', 8);
-    d.dim(-B / 2, py - L / 2, -B / 2, py + L / 2, 34, 'L = ' + f(L, 0), 9).dim(-B / 2, py - L / 2, -B / 2, py, 18, 'L/2', 8).dim(-B / 2, py, -B / 2, py + L / 2, 18, 'L/2', 8);
+    d.dim(-B / 2, py + L / 2, B / 2, py + L / 2, 34, 'B = ' + RC.mm(B), 9).dim(-B / 2, py + L / 2, 0, py + L / 2, 18, 'B/2', 8).dim(0, py + L / 2, B / 2, py + L / 2, 18, 'B/2', 8);
+    d.dim(-B / 2, py - L / 2, -B / 2, py + L / 2, 34, 'L = ' + RC.mm(L), 9).dim(-B / 2, py - L / 2, -B / 2, py, 18, 'L/2', 8).dim(-B / 2, py, -B / 2, py + L / 2, 18, 'L/2', 8);
     d.circ(0, py - L / 2 - 40, 11, 'TEXT'); d.text(0, py - L / 2 - 43, 'A', 9, 'TEXT', 'middle');
     d.text(0, py - L / 2 - 75, 'PLAN FOOTING ' + r.type, 13, 'TEXT', 'middle'); d.text(0, py - L / 2 - 92, 'SCALE 1:25', 8, 'TEXT', 'middle');
     /* ---- SECTION A-A (footing bottom at y = 0) ---- */
@@ -3480,13 +3524,13 @@ RC.comboHasLateral = function (c, S, seen) {
     var cc = o.ccov || 4; d.line(-cu / 2 + cc, gl + 40, -cu / 2 + cc, yb + dbA * 2, 'REBAR').line(-cu / 2 + cc, yb + dbA * 2, -cu / 2 + cc - 25, yb + dbA * 2, 'REBAR').line(cu / 2 - cc, gl + 40, cu / 2 - cc, yb + dbA * 2, 'REBAR').line(cu / 2 - cc, yb + dbA * 2, cu / 2 - cc + 25, yb + dbA * 2, 'REBAR');
     for (var ty = H + 10; ty < gl + 35; ty += 20) d.line(-cu / 2 + cc - 1, ty, cu / 2 - cc + 1, ty, 'STIR');
     var lx = B / 2 + 25;
-    [['AL : ' + al, yb + dbA, H + 30], ['AB : ' + ab, yb, H + 16], [(o.tie || 'DB12') + ' TIES AROUND', H - c, H - c], ['LEAN CONCRETE ' + lean + ' cm', -lean / 2, -lean / 2], [(o.stoneName ? String(o.stoneName).replace(/^[^(]*\(|\)$/g, '').toUpperCase() : 'CRUSHED STONE COMPACTION') + ' ' + stone + ' cm', -lean - stone / 2, -lean - stone / 2], ['EXCAVATION DEPTH ' + f(Df / 100 + (lean + stone) / 100, 2) + ' m', -lean - stone, -lean - stone - 14]].forEach(function (q, k) {
+    [['AL : ' + al, yb + dbA, H + 30], ['AB : ' + ab, yb, H + 16], [(o.tie || 'DB12') + ' TIES AROUND', H - c, H - c], ['LEAN CONCRETE ' + RC.mm(lean) + ' mm', -lean / 2, -lean / 2], [(o.stoneName ? String(o.stoneName).replace(/^[^(]*\(|\)$/g, '').toUpperCase() : 'CRUSHED STONE COMPACTION') + ' ' + RC.mm(stone) + ' mm', -lean - stone / 2, -lean - stone / 2], ['EXCAVATION DEPTH ' + RC.mm(Df + lean + stone) + ' mm', -lean - stone, -lean - stone - 14]].forEach(function (q, k) {
       var ex = k < 3 ? B / 4 - k * 8 : B / 2 + 15; d.line(ex, q[1], lx - 2, q[2], 'DIM'); d.text(lx, q[2] - 3, q[0], 8, 'TEXT'); });
-    d.dim(-B / 2, H, -cu / 2, H, 14, f((B - cu) / 2, 0), 8).dim(cu / 2, H, B / 2, H, 14, f((B - cu) / 2, 0), 8);
-    d.dim(-B / 2 - 20, 0, -B / 2 - 20, H, 14, 'H = ' + f(H, 0), 8).dim(-B / 2 - 20, H, -B / 2 - 20, gl, 14, f((gl - H) / 100, 2), 8);
-    d.dim(-B / 2 - 20, -lean, -B / 2 - 20, 0, 30, f(lean, 0), 7).dim(-B / 2 - 20, -lean - stone, -B / 2 - 20, -lean, 30, f(stone, 0), 7);
+    d.dim(-B / 2, H, -cu / 2, H, 14, RC.mm((B - cu) / 2), 8).dim(cu / 2, H, B / 2, H, 14, RC.mm((B - cu) / 2), 8);
+    d.dim(-B / 2 - 20, 0, -B / 2 - 20, H, 14, 'H = ' + RC.mm(H), 8).dim(-B / 2 - 20, H, -B / 2 - 20, gl, 14, RC.mm(gl - H), 8);
+    d.dim(-B / 2 - 20, -lean, -B / 2 - 20, 0, 30, RC.mm(lean), 7).dim(-B / 2 - 20, -lean - stone, -B / 2 - 20, -lean, 30, RC.mm(stone), 7);
     d.text(0, -lean - stone - 18, 'ALLOWABLE SOIL BEARING CAPACITY ≥ ' + f(o.qa || 10, 1) + ' TONS/SQ.M.', 8, 'TEXT', 'middle');
-    d.text(0, -lean - stone - 42, 'SECTION A-A  FOOTING ' + r.type + '  (' + f(B, 0) + ' x ' + f(L, 0) + ' x ' + f(H, 0) + ' cm)', 12, 'TEXT', 'middle');
+    d.text(0, -lean - stone - 42, 'SECTION A-A  FOOTING ' + r.type + '  (' + RC.mm(B) + ' x ' + RC.mm(L) + ' x ' + RC.mm(H) + ' mm)', 12, 'TEXT', 'middle');
     return d;
   };
   RC.drawFootingSchedule = function (rows, title) {
@@ -3513,10 +3557,10 @@ RC.comboHasLateral = function (c, S, seen) {
     d.rect(s.cover + dt / 2, s.cover + dt / 2, B - 2 * s.cover - dt, H - 2 * s.cover - dt, 'STIR');
     var db = RC.bar(R.reb.bar).d;
     R.sec.bars.forEach(function (b) { d.circ(b.y + B / 2, b.z + H / 2, db / 2, 'REBAR', true); });
-    d.dim(0, 0, B, 0, -10, f(B, 0) + ' (YD)'); d.dim(B, 0, B, H, -10, f(H, 0) + ' (ZD)');
+    d.dim(0, 0, B, 0, -10, RC.mm(B) + ' (YD)'); d.dim(B, 0, B, H, -10, RC.mm(H) + ' (ZD)');
     d.text(B / 2, H + 22, R.label + ' storey ' + R.storey, 9, 'TEXT', 'middle');
     d.text(B / 2, H + 10, R.reb.n + '-' + R.reb.bar + '  ρ=' + f(R.reb.rho * 100, 2) + '%', 7, 'TEXT', 'middle');
-    d.text(B / 2, -26, 'Ties ' + R.tie.bar + ' @ ' + f(R.tie.s, 1) + ' cm', 7, 'TEXT', 'middle');
+    d.text(B / 2, -26, 'Ties ' + R.tie.bar + ' @ ' + RC.mm(R.tie.s), 7, 'TEXT', 'middle');
     return d;
   };
 
@@ -3526,33 +3570,56 @@ RC.comboHasLateral = function (c, S, seen) {
     d.text(0, L + 40, 'FOOTING ' + R.label + ' — PLAN', 9, 'TEXT');
     d.rect(0, 0, B, L, 'CONC'); d.rect((B - R.cu) / 2, (L - R.cw) / 2, R.cu, R.cw, 'CONC');
     var fx = R.flex[0].sel, fz = R.flex[1].sel;
-    if (fx) { for (var i = 0; i < fx.n; i += Math.max(1, Math.floor(fx.n / 8))) { var y = c + (L - 2 * c) * i / Math.max(fx.n - 1, 1); d.line(c, y, B - c, y, 'REBAR'); } d.text(B / 2, -14, fx.n + '-' + fx.bar + ' @' + f(fx.s, 1) + ' (X-dir)', 7, 'TEXT', 'middle'); }
-    if (fz) { for (var k = 0; k < fz.n; k += Math.max(1, Math.floor(fz.n / 8))) { var xx = c + (B - 2 * c) * k / Math.max(fz.n - 1, 1); d.line(xx, c, xx, L - c, 'STIR'); } d.text(B + 14, L / 2, fz.n + '-' + fz.bar + ' @' + f(fz.s, 1) + ' (Z-dir)', 7, 'TEXT', 'start'); }
-    d.dim(0, 0, B, 0, -26, f(B, 0)); d.dim(B, 0, B, L, -36, f(L, 0));
+    if (fx) { for (var i = 0; i < fx.n; i += Math.max(1, Math.floor(fx.n / 8))) { var y = c + (L - 2 * c) * i / Math.max(fx.n - 1, 1); d.line(c, y, B - c, y, 'REBAR'); } d.text(B / 2, -14, fx.n + '-' + fx.bar + ' @' + RC.mm(fx.s) + ' (X-dir)', 7, 'TEXT', 'middle'); }
+    if (fz) { for (var k = 0; k < fz.n; k += Math.max(1, Math.floor(fz.n / 8))) { var xx = c + (B - 2 * c) * k / Math.max(fz.n - 1, 1); d.line(xx, c, xx, L - c, 'STIR'); } d.text(B + 14, L / 2, fz.n + '-' + fz.bar + ' @' + RC.mm(fz.s) + ' (Z-dir)', 7, 'TEXT', 'start'); }
+    d.dim(0, 0, B, 0, -26, RC.mm(B)); d.dim(B, 0, B, L, -36, RC.mm(L));
     /* section */
     d = dS; var oy = -110 - h, Df = ST.footing.Df * 100;
     d.text(0, oy - 34, 'SECTION', 10, 'TEXT');
     d.rect(0, oy, B, h, 'CONC'); d.rect((B - R.cu) / 2, oy + h, R.cu, Math.max(Df - h, 40), 'CONC');
     d.line(-30, oy + Df, B + 30, oy + Df, 'GRID'); d.text(B + 34, oy + Df, 'GL', 7, 'TEXT');
-    var Fs = ST.footing, ln = Fs.lean != null ? Fs.lean : 5, bs = Fs.base != null ? Fs.base : 30; d.line(0, oy - ln, B, oy - ln, 'DIM'); d.text(B / 2, oy - ln - 9, 'Lean concrete ' + ln + ' cm + ' + (Fs.baseMat ? String(Fs.baseMat).split(' (')[0] : 'หินคลุก') + ' ' + bs + ' cm · qa = ' + f(Fs.qa, 1) + ' t/m² · ขุดลึก ' + f(Fs.Df + (ln + bs) / 100, 2) + ' m', 6, 'TEXT', 'middle');
+    var Fs = ST.footing, ln = Fs.lean != null ? Fs.lean : 5, bs = Fs.base != null ? Fs.base : 30; d.line(0, oy - ln, B, oy - ln, 'DIM'); d.text(B / 2, oy - ln - 9, 'Lean concrete ' + RC.mm(ln) + ' mm + ' + (Fs.baseMat ? String(Fs.baseMat).split(' (')[0] : 'หินคลุก') + ' ' + RC.mm(bs) + ' mm · qa = ' + f(Fs.qa, 1) + ' t/m² · ขุดลึก ' + RC.mm(Fs.Df * 100 + ln + bs) + ' mm', 6, 'TEXT', 'middle');
     if (fx) { d.line(c, oy + c, B - c, oy + c, 'REBAR'); d.line(c, oy + c, c, oy + c + 15, 'REBAR'); d.line(B - c, oy + c, B - c, oy + c + 15, 'REBAR'); }
-    d.dim(B, oy, B, oy + h, -12, f(h, 0));
+    d.dim(B, oy, B, oy + h, -12, RC.mm(h));
     return d0;
   };
 
-  RC.drawSlabLevel = function (lv, results) {
-    var d = new D();
+  /* v2.5.0 slab reinforcement plan (Bobo): o.mode 'bot' = layout + bottom bars in both directions (default),
+     'both' = TOP and BOTTOM bars of every panel on the same plan (extra sheet). Bottom bars layer REBAR (red),
+     top bars layer TOPBAR (blue): each top bar starts at the support (continuous → runs into the next panel) and
+     ends L/4 (continuous) or L/5 (discontinuous, hooked) from the edge; labels short (B/T + bar@spacing mm). */
+  RC.drawSlabLevel = function (lv, results, o) {
+    o = o || {}; var d = new D(), both = o.mode === 'both', lab = function (sel) { return sel ? (sel.txt || sel.bar + '@' + Math.round(sel.s * 10)) : '-'; };
     lv.panels.forEach(function (p) {
-      var R = results[p.label]; d.rect(p.x0, p.z0, p.x1 - p.x0, p.z1 - p.z0, 'CONC');
-      var cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
-      d.text(cx, cz + 40, p.label, 28, 'TEXT', 'middle');
+      var R = results[p.label], W = p.x1 - p.x0, H = p.z1 - p.z0; d.rect(p.x0, p.z0, W, H, 'CONC');
+      var cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2, th = Math.max(9, Math.min(16, Math.min(W, H) / 22));
+      d.text(cx, cz + 3.2 * th, p.label, th * 1.7, 'TEXT', 'middle');
       if (!R) return;
-      d.text(cx, cz + 10, 't=' + f(R.t, 0) + ' ' + (R.oneWay ? '1-way' : 'case ' + R.caseNo), 18, 'TEXT', 'middle');
-      var sp = R.mom.filter(function (o) { return o.k === 'S-pos'; })[0], lp = R.mom.filter(function (o) { return o.k === 'L-pos'; })[0];
-      if (sp && sp.des.sel) { d.text(cx, cz - 20, 'S: ' + sp.des.sel.bar + '@' + f(sp.des.sel.s, 1), 18, 'REBAR', 'middle'); }
-      if (lp && lp.des.sel) { d.text(cx, cz - 46, 'L: ' + lp.des.sel.bar + '@' + f(lp.des.sel.s, 1), 18, 'REBAR', 'middle'); }
-      if (R.shortAlongX) d.line(p.x0 + 20, cz - 70, p.x1 - 20, cz - 70, 'REBAR'); else d.line(cx - 110, p.z0 + 20, cx - 110, p.z1 - 20, 'REBAR');
+      d.text(cx, cz + 1.6 * th, 't=' + RC.mm(R.t) + ' ' + (R.oneWay ? '1-WAY' : 'CASE ' + R.caseNo), th, 'TEXT', 'middle');
+      var k = function (q) { var m = R.mom.filter(function (x) { return x.k === q; })[0]; return m && m.des.sel ? m.des.sel : null; };
+      var sX = R.shortAlongX, bX = k(sX ? 'S-pos' : 'L-pos') || (!sX && R.temp ? R.temp.sel : null), bZ = k(sX ? 'L-pos' : 'S-pos') || (sX && R.temp ? R.temp.sel : null);
+      /* bottom bars: one typical bar each way through the panel centre, 90° hooks at the ends */
+      var hk = Math.min(W, H) * 0.04;
+      if (bX) { var y = cz - 0.6 * th; d.line(p.x0 + 6, y, p.x1 - 6, y, 'REBAR').line(p.x0 + 6, y, p.x0 + 6, y + hk, 'REBAR').line(p.x1 - 6, y, p.x1 - 6, y + hk, 'REBAR'); d.text(cx + W * 0.18, y - 1.3 * th, 'B ' + lab(bX), th, 'REBAR', 'middle'); }
+      if (bZ) { var x = cx - W * 0.22; d.line(x, p.z0 + 6, x, p.z1 - 6, 'REBAR').line(x, p.z0 + 6, x + hk, p.z0 + 6, 'REBAR').line(x, p.z1 - 6, x + hk, p.z1 - 6, 'REBAR'); d.text(x - 0.5 * th, cz - 2.6 * th, 'B ' + lab(bZ), th, 'REBAR', 'end'); }
+      if (!both) return;
+      /* top bars at every edge */
+      var E = R.E || {}; p.edges && p.edges.forEach(function (e) { if (E[e.side] == null) E[e.side] = e.cont; });
+      [['W', 1, 0], ['E', -1, 0], ['S', 0, 1], ['N', 0, -1]].forEach(function (q) {
+        var e = q[0], alongX = e === 'W' || e === 'E', pre = alongX === sX ? 'S' : 'L', sel = k(pre + '-neg-' + e); if (!sel) return;
+        var L = alongX ? W : H, cont = !!E[e], ext = cont ? L / 4 : L / 5, out = cont ? Math.min(ext, L / 4) : 0;
+        if (alongX) { var x0 = e === 'W' ? p.x0 : p.x1, sg = q[1], zz = p.z0 + H * (e === 'W' ? 0.70 : 0.30), xa = x0 - sg * out, xb = x0 + sg * ext;
+          d.line(xa, zz, xb, zz, 'TOPBAR').line(xb, zz - hk * 0.6, xb, zz + hk * 0.6, 'TOPBAR'); if (cont) d.line(xa, zz - hk * 0.6, xa, zz + hk * 0.6, 'TOPBAR'); else d.line(x0 + sg * 4, zz, x0 + sg * 4, zz - hk, 'TOPBAR');
+          d.text((x0 + xb) / 2, zz + 0.5 * th, 'T ' + lab(sel), th * 0.9, 'TOPBAR', 'middle'); }
+        else { var z0 = e === 'S' ? p.z0 : p.z1, sg2 = q[2], xx = p.x0 + W * (e === 'S' ? 0.62 : 0.80), za = z0 - sg2 * out, zb = z0 + sg2 * ext;
+          d.line(xx, za, xx, zb, 'TOPBAR').line(xx - hk * 0.6, zb, xx + hk * 0.6, zb, 'TOPBAR'); if (cont) d.line(xx - hk * 0.6, za, xx + hk * 0.6, za, 'TOPBAR'); else d.line(xx, z0 + sg2 * 4, xx + hk, z0 + sg2 * 4, 'TOPBAR');
+          d.text(xx + 0.5 * th, (z0 + zb) / 2 - 0.4 * th, 'T ' + lab(sel), th * 0.9, 'TOPBAR', 'start'); }
+      });
+      if (R.topMid && R.topMid.sel) d.text(cx, cz - 4.2 * th, 'T MID ' + lab(R.topMid.sel), th * 0.9, 'TOPBAR', 'middle');
     });
+    var b = d.bbox(), hh = 14;
+    d.text(b.x0, b.y0 - 2.2 * hh, both ? 'SLAB REINFORCEMENT PLAN - TOP + BOTTOM BARS' : 'SLAB LAYOUT - BOTTOM BARS (BOTH DIRECTIONS)', hh * 1.4, 'TEXT');
+    d.text(b.x0, b.y0 - 4 * hh, 'B = BOTTOM BARS (RED)' + (both ? ', T = TOP BARS (BLUE): L/4 FROM CONT. SUPPORT, L/5 + HOOK AT DISCONT. EDGE' : '') + ' · BAR@SPACING mm', hh * 0.8, 'TEXT');
     return d;
   };
 /* ---- RCDC-style column schedule (Level × Column grid with sections) ---- */
@@ -3581,12 +3648,12 @@ RC.comboHasLateral = function (c, S, seen) {
         var sec = RC.drawColumn(R, ST), sec2 = new D(); sec.p.forEach(function (q) { if (q.t !== 't') sec2.p.push(q); });
         sec2.p = sec2.p.filter(function (q) { return q.ly !== 'DIM'; });
         d.add(sec2, x + (CW - R.B * k) / 2, y + 62, k);
-        d.text(x + CW / 2, y + 46, f(R.B, 0) + ' x ' + f(R.H, 0), 11, 'TEXT', 'middle');
+        d.text(x + CW / 2, y + 46, RC.mm(R.B) + ' x ' + RC.mm(R.H), 11, 'TEXT', 'middle');
         d.text(x + CW / 2, y + 30, R.reb ? R.reb.n + '-' + R.reb.bar : '-', 11, 'REBAR', 'middle');
-        d.text(x + CW / 2, y + 14, R.tie ? R.tie.bar + ' @ ' + f(R.tie.s, 1) : '-', 11, 'STIR', 'middle');
+        d.text(x + CW / 2, y + 14, R.tie ? R.tie.bar + ' @ ' + RC.mm(R.tie.s) : '-', 11, 'STIR', 'middle');
       });
     });
-    d.text(0, -24, 'Units: cm. Bars ' + ST.fy + ' ksc, ties ' + ST.fyt + ' ksc, cover ' + ST.column.cover + ' cm.', 11, 'TEXT');
+    d.text(0, -24, 'Units: mm. Bars ' + ST.fy + ' ksc, ties ' + ST.fyt + ' ksc, cover ' + RC.mm(ST.column.cover) + ' mm.', 11, 'TEXT');
     return d;
   };
   RC.drawColumnElevation = function (stack, res, ST, forceOf, DO) {
@@ -3604,12 +3671,12 @@ RC.comboHasLateral = function (c, S, seen) {
       d.line(x + c, y0, x + c, y1 + 50, 'REBAR'); d.line(x + B - c, y0, x + B - c, y1 + 50, 'REBAR');
       for (var yy = y0 + 5; yy < y1; yy += Math.max(R.tie.s, 5) * 2) d.line(x + 2, yy, x + B - 2, yy, 'STIR');
       d.text(x + B + 20, (y0 + y1) / 2 + 12, R.reb.n + '-' + R.reb.bar, 13, 'REBAR');
-      d.text(x + B + 20, (y0 + y1) / 2 - 10, R.tie.bar + ' @ ' + f(R.tie.s, 1), 13, 'STIR');
+      d.text(x + B + 20, (y0 + y1) / 2 - 10, R.tie.bar + ' @ ' + RC.mm(R.tie.s), 13, 'STIR');
       d.text(x + B + 20, (y0 + y1) / 2 - 32, f(R.B, 0) + ' x ' + f(R.H, 0), 12, 'TEXT');
       if (DO.beams) (DO.beams(m) || []).forEach(function (bm, j) { /* v1.8.8 beams framing at the top of this storey */
         var right = bm.side !== 'L', L0 = 90, xb = right ? x + B : x - L0; d.rect(xb, y1 - bm.h, L0, bm.h, 'CONC'); d.line(right ? xb + L0 : xb, y1 - bm.h - 6, right ? xb + L0 : xb, y1 + 6, 'GRID');
         d.text(right ? xb + L0 + 4 : xb - 4, y1 - bm.h / 2 - 4 - (j > 1 ? 14 : 0), bm.name + ' (' + f(bm.b, 0) + 'x' + f(bm.h, 0) + ')', 10, 'TEXT', right ? 'start' : 'end'); });
-      if (DO.lap && m !== segs[0]) { var db = RC.bar(R.reb.bar).d, lap = Math.ceil(Math.max(30, 0.071 * R.fy / 10.197 * db * 10 / 10) / 5) * 5; /* compression lap ACI 25.5.5.1: 0.071 fy db (MPa, mm) ≥ 300 mm */ d.line(x - 12, y0, x - 12, y0 + lap, 'DIM').line(x - 16, y0, x - 8, y0, 'DIM').line(x - 16, y0 + lap, x - 8, y0 + lap, 'DIM'); d.text(x - 18, y0 + lap / 2, 'LAP ' + f(lap, 0) + ' cm', 9, 'TEXT', 'end'); }
+      if (DO.lap && m !== segs[0]) { var db = RC.bar(R.reb.bar).d, lap = Math.ceil(Math.max(30, 0.071 * R.fy / 10.197 * db * 10 / 10) / 5) * 5; /* compression lap ACI 25.5.5.1: 0.071 fy db (MPa, mm) ≥ 300 mm */ d.line(x - 12, y0, x - 12, y0 + lap, 'DIM').line(x - 16, y0, x - 8, y0, 'DIM').line(x - 16, y0 + lap, x - 8, y0 + lap, 'DIM'); d.text(x - 18, y0 + lap / 2, 'LAP ' + RC.mm(lap) + ' mm', 9, 'TEXT', 'end'); }
       if (DO.secMark) { var cy = (y0 + y1) / 2; d.line(x - 30, cy, x - 6, cy, 'DIM').line(x + B + 6, cy, x + B + 30, cy, 'DIM'); d.circ(x - 38, cy, 8, 'DIM'); d.text(x - 38, cy - 3, String(m.storey || ''), 8, 'TEXT', 'middle'); }
       if (DO.csec && R.reb) { var sk = RC.drawSection(R.B, R.H, ST.column.cover, R.tie.bar, { n: Math.ceil(R.reb.n / 2), bar: R.reb.bar }, { n: Math.ceil(R.reb.n / 2), bar: R.reb.bar }, 'SECTION ' + (m.storey || ''), R.tie.bar + ' @' + Math.round(R.tie.s * 10)); var kb = sk.bbox(); d.add(sk, x + B + 330 - kb.x0 * 1.5, (y0 + y1) / 2 - (kb.y0 + kb.y1) / 2 * 1.5, 1.5); }
       if (forceOf) { var first = m === segs[0]; [['P', B + 420, 1000, 't'], ['M3', B + 560, 1e5, 't·m'], ['M2', B + 700, 1e5, 't·m']].forEach(function (q) { var sr = forceOf(m.id, q[0]); if (!sr) return; if (m.bot !== undefined && sr.x) { /* stations run bottom → top */ } RC.forceStrip(d, sr, x + q[1], y0, y1 - y0, false, 45, m === segs[segs.length - 1] ? q[0] + ' env.' : '', q[3], q[2], false); }); }
@@ -3901,8 +3968,8 @@ RC.comboHasLateral = function (c, S, seen) {
     var nl = Object.keys(nodes), jn = 0; T.jmap = {}; nl.sort(function (p1, p2) { return nodes[p1][0] - nodes[p2][0] || nodes[p1][1] - nodes[p2][1]; }).forEach(function (n) { jn++; T.jmap[n] = 'J' + jn; var p = X(n); d.circ(p[0], p[1], 3, 'TEXT', true); d.text(p[0] + 6, p[1] + 6, 'J' + jn, 8, 'DIM'); });
     /* panel / span / height dimensions */
     var bx = nl.map(function (n) { return X(n)[0]; }).filter(function (v, i, a) { return a.findIndex(function (w) { return Math.abs(w - v) < 2; }) === i; }).sort(function (p1, p2) { return p1 - p2; });
-    for (var i = 0; i < bx.length - 1; i++) d.dim(bx[i], -30, bx[i + 1], -30, -10, RC.f((bx[i + 1] - bx[i]) / 100, 2), 7);
-    d.dim(0, -70, x1 - x0, -70, -10, 'SPAN ' + RC.f((x1 - x0) / 100, 2) + ' m', 9); d.dim(x1 - x0 + 40, 0, x1 - x0 + 40, y1 - y0, -12, 'H ' + RC.f((y1 - y0) / 100, 2) + ' m', 9);
+    for (var i = 0; i < bx.length - 1; i++) d.dim(bx[i], -30, bx[i + 1], -30, -10, RC.f((bx[i + 1] - bx[i]) * 10, 0), 7);
+    d.dim(0, -70, x1 - x0, -70, -10, 'SPAN ' + RC.f((x1 - x0) * 10, 0), 9); d.dim(x1 - x0 + 40, 0, x1 - x0 + 40, y1 - y0, -12, 'H ' + RC.f((y1 - y0) * 10, 0), 9);
     d.text(0, y1 - y0 + 60, 'TRUSS ' + T.name + ' — ELEVATION (' + T.m.length + ' members)', 16, 'TEXT');
     var ly = -110; d.text(0, ly, 'SECTIONS:', 10, 'TEXT'); Object.keys(secs).forEach(function (nm, k) { d.text(90 + (k % 4) * 230, ly - Math.floor(k / 4) * 16, '[' + secs[nm] + '] ' + nm, 10, 'TEXT'); });
     return d;
@@ -4559,7 +4626,7 @@ RC.comboHasLateral = function (c, S, seen) {
     var D = new RC.Drawing(), T = R.T, Lx = T.Lx * 100, Ly = T.Ly * 100, H = T.H * 100, tw = T.tw, tb = T.tb, pj = T.proj;
     /* plan */
     D.rect(-tw, -tw, Lx + 2 * tw, Ly + 2 * tw, 'CONC'); D.rect(0, 0, Lx, Ly, 'CONC'); D.rect(-tw - pj, -tw - pj, Lx + 2 * tw + 2 * pj, Ly + 2 * tw + 2 * pj, 'DIM');
-    D.dim(0, Ly + tw + pj + 10, Lx, Ly + tw + pj + 10, 14, f(Lx, 0)); D.dim(Lx + tw + pj + 10, 0, Lx + tw + pj + 10, Ly, 14, f(Ly, 0));
+    D.dim(0, Ly + tw + pj + 10, Lx, Ly + tw + pj + 10, 14, RC.mm(Lx)); D.dim(Lx + tw + pj + 10, 0, Lx + tw + pj + 10, Ly, 14, RC.mm(Ly));
     D.text(Lx / 2, -tw - pj - 30, 'PLAN ' + R.label, 14, 'TEXT', 'middle');
     /* section along x */
     var y0 = -Ly - 260, w0 = R.walls[0].design;
@@ -4568,9 +4635,9 @@ RC.comboHasLateral = function (c, S, seen) {
     D.line(0, y0 + T.hw * 100, Lx, y0 + T.hw * 100, 'GRID'); D.text(Lx / 2, y0 + T.hw * 100 + 6, '▽ WL +' + f(T.hw, 2) + ' m', 9, 'TEXT', 'middle');
     [[-tw + 5, 'vOut'], [-5, 'vIn']].forEach(function (q) { D.line(q[0], y0 - tb + 7, q[0], y0 + H - 5, 'REBAR'); });
     D.line(-tw - pj + 7, y0 - tb + 7, Lx + tw + pj - 7, y0 - tb + 7, 'REBAR'); D.line(-tw + 5, y0 - 7, Lx + tw - 5, y0 - 7, 'REBAR');
-    D.text(-tw - pj - 10, y0 + H / 2, 'out ' + w0.vOut.sel.bar + '@' + f(w0.vOut.sel.s, 0), 9, 'TEXT', 'end'); D.text(12, y0 + H / 2, 'in ' + w0.vIn.sel.bar + '@' + f(w0.vIn.sel.s, 0) + ' / H ' + w0.hIn.sel.bar + '@' + f(w0.hIn.sel.s, 0), 9, 'TEXT');
-    D.text(Lx / 2, y0 - tb - 18, 'Base ' + R.base.bot.sel.bar + '@' + f(R.base.bot.sel.s, 0) + ' bot / ' + R.base.top.sel.bar + '@' + f(R.base.top.sel.s, 0) + ' top', 9, 'TEXT', 'middle');
-    D.dim(Lx + tw + 30, y0, Lx + tw + 30, y0 + H, 14, f(H, 0)); D.text(Lx / 2, y0 + H + 40, 'SECTION A-A', 14, 'TEXT', 'middle');
+    D.text(-tw - pj - 10, y0 + H / 2, 'out ' + w0.vOut.sel.bar + '@' + RC.mm(w0.vOut.sel.s), 9, 'TEXT', 'end'); D.text(12, y0 + H / 2, 'in ' + w0.vIn.sel.bar + '@' + RC.mm(w0.vIn.sel.s) + ' / H ' + w0.hIn.sel.bar + '@' + RC.mm(w0.hIn.sel.s), 9, 'TEXT');
+    D.text(Lx / 2, y0 - tb - 18, 'Base ' + R.base.bot.sel.bar + '@' + RC.mm(R.base.bot.sel.s) + ' bot / ' + R.base.top.sel.bar + '@' + RC.mm(R.base.top.sel.s) + ' top', 9, 'TEXT', 'middle');
+    D.dim(Lx + tw + 30, y0, Lx + tw + 30, y0 + H, 14, RC.mm(H)); D.text(Lx / 2, y0 + H + 40, 'SECTION A-A', 14, 'TEXT', 'middle');
     return D;
   };
 })(RC);
@@ -5201,7 +5268,18 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>v1.8.1 เหล็กต่อเนื่องที่หัวเสา</b>: คานที่ต่อกันที่เสาเดียวกัน (แม้คนละเบอร์) จะใช้เหล็กบน/ล่างชุดเดียวกันทั้งสองฝั่ง — ใช้ฝั่งที่มากกว่าเป็นหลัก; แก้ฝั่งหนึ่งใน Section Editor แล้วกดบันทึก ช่วงข้างเคียงเปลี่ยนตามอัตโนมัติ (เฉพาะ main bar) และตรวจกำลังใหม่ ถ้าไม่ผ่าน (เช่น εt < 0.004) ดูสาเหตุใน Reports → Failure Diagnostics' },
         { x: '<b>Section Editor v1.8</b> ① เหล็กชั้น 1 ② + เหล็กชั้น 2 (เพิ่ม/ลด layer เอง) ③ ชนิดปลอก 2 / 3 / 4 ขา ④ จัดปลอกอัตโนมัติ (ระยะตามแรงออกแบบ ปัดลง 2.5 cm ไม่เกิน s,max) ⑤ ระยะปลอกที่ได้ — แล้วกดตรวจสอบหน้าตัด / บันทึก', i: 'V16_section_layers' }
       ] },
-    { id: 'faq', t: '15. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
+    { id: 'v25', t: '15. ใหม่ใน v2.5.0 — แบบหน่วย mm, เส้นบอกระยะมาตรฐาน, แบบพื้นบน+ล่าง, Footing Editor, Ratio แยกทิศ', p: 'รอบนี้ปรับแบบทุกแผ่นให้เป็นหน่วย mm และเส้นบอกระยะแบบมาตรฐาน, ปรับแบบพื้นตามตัวอย่างงานจริง, เพิ่มหน้าแก้ไขฐานรากแบบดับเบิลคลิก, เปลี่ยนขนาดปลอกแล้วจัดระยะ/จำนวนขาให้เอง และเพิ่ม Ratio ดัด/เฉือนแยกทิศในตารางผลทุกชิ้นส่วน',
+      s: [
+        { x: '<b>1) แบบทุกแผ่นเป็น mm</b> ① ขนาดหน้าตัด เช่น คาน 25×55 cm เขียนเป็น <b>(250x550)</b> ② ระยะในรูป (ระยะเหล็ก, L/4, L/2, ความหนาพื้น t = 120) เป็น mm ③ ระยะเหล็ก @ เป็น mm เช่น DB12@200 ④ ระดับ (+3.000) ยังเป็นเมตรตามมาตรฐานแบบ ⑤ รายการคำนวณ (Calc report) ยังใช้ kgf · cm · ksc เหมือนเดิม' },
+        { x: '<b>2) เส้นบอกระยะ (Dimension) แบบมาตรฐาน</b> ① เส้นช่วย (extension line) เว้นห่างจากวัตถุเล็กน้อยและยื่นเลยเส้นบอกระยะ ② ปลายเป็นขีดเฉียง 45° (oblique tick) ③ ตัวเลขอยู่เหนือเส้น แนวตั้งหมุน 90° ④ DXF: เส้นอยู่ Layer <code>DIM</code> สี 16, ตัวเลขอยู่ Layer <code>DIMTXT</code> สี 6 (Magenta) ⑤ ช่วงคานมีทั้งระยะ <b>C/C</b> (ศูนย์กลางเสา) และ <b>CLEAR</b> (ผิวถึงผิว)' },
+        { x: '<b>3) แบบพื้น</b> ① <b>SLAB LAYOUT</b> = ผังพื้น + เหล็กล่างทั้งสองทิศ (ปลายงอ 90°) ② แผ่นเพิ่ม <b>SLAB TOP + BOTTOM BAR PLAN</b> แสดงเหล็กบนทุกขอบ (ขอบต่อเนื่องยื่น L/4 เข้าทั้งสองแผ่น, ขอบไม่ต่อเนื่อง L/5 + งอ) บน Layer <code>TOPBAR</code> สีน้ำเงิน ③ รูปตัดพื้น: คานตัดเป็นรูปตัว U ที่ท้องพื้น (ไม่มีเส้นพื้นทับคาน), ป้ายสั้น <code>BOT S / BOT L / TOP S-W</code> ไม่ทับกัน, จุดเหล็กตั้งฉากใต้เหล็กบนเขียนว่า <code>TOP L … (DIST.)</code> = เหล็กกระจาย ④ เปิดได้จาก Drawings → Drawing Set (เลือก Slab Layout จะได้ทั้งสองแผ่น)' },
+        { x: '<b>4) เปลี่ยนขนาดปลอกแล้วจัดให้เอง</b> ① คาน: Section Editor เปลี่ยนขนาดปลอก (RB9 → DB10) โปรแกรมลอง 2 → 3 → 4 ขา เลือกแบบแรกที่ผ่านและระยะ ≥ 10 cm แล้วคำนวณระยะ @ ใหม่ ② เสา: Column Editor เปลี่ยนชนิดปลอก ระยะ @ และจำนวนขาถูกคำนวณใหม่อัตโนมัติ (แก้ค่าเองทับได้)' },
+        { x: '<b>5) Footing Editor</b> — ดับเบิลคลิกฐานรากในตารางผลหรือ Layout (หรือ Footing → Footing Editor) ① ซ้าย: รูป PLAN + SECTION อัปเดตทันที ② B, L, h (cm) — เว้นว่าง = Auto ③ เหล็กล่างแนว B และแนว L: เลือกขนาด (เปลี่ยนขนาดแล้วระยะ @ จัดให้เอง) หรือใส่ระยะเอง ④ ตารางตรวจสอบ: แรงดันดิน q ≤ qa, ดัดสองทิศ Mu ≤ φMn, เฉือนทางเดียว, เฉือนทะลุ, แรงแบกทาน พร้อม PASS/FAIL ⑤ Save = เก็บค่าและออกแบบใหม่ (ฐานรากที่แก้เองจะไม่ถูก Auto Group ล้างค่า) · Auto = ล้างค่าที่แก้ · Calc Report = รายการคำนวณเต็ม ⑥ ถ้าใส่ระยะเกิน s,max = min(3h, 45 cm) โปรแกรมขึ้น FAIL พร้อมข้อความ' },
+        { x: '<b>ตัวอย่างจริง Footing Editor</b> (ไฟล์ตัวอย่าง sample.std, ฐานราก F-C1 เสา 40×40 cm, fc′ = 240 ksc, fy = 4000 ksc, covering 7.5 cm, qa = 10 t/m²): Auto ได้ 1.40×1.40×0.30 m, DB12 8 เส้น @200 ทั้งสองทิศ. แก้แนว L เป็น <b>DB16 @20 cm</b>:<br>As = 8 × 2.011 = 16.088 cm² (n = (140 − 2×7.5 − 1.6)/20 = 6.17 → 7 ช่อง + 1 = 8 เส้น); As,min = 0.0018 × 140 × 30 = 7.56 cm² ✓<br>a = As·fy/(0.85·fc′·b) = 16.088 × 4000/(0.85 × 240 × 140) = 64,352/28,560 = 2.253 cm<br>φMn = 0.9 × 16.088 × 4000 × (20.1 − 2.253/2) = 57,917 × 18.973 = 1,098,878 kg·cm = 10.99 t·m<br>Mu = 1.78 t·m → Ratio = 1.78/10.99 = <b>0.162 ≤ 1.0 PASS</b><br>แรงดันดิน q max = 8.61 t/m² ≤ qa = 10 t/m² → 0.861 <b>PASS</b>; เฉือนทางเดียว 0.456, เฉือนทะลุ 0.201 <b>PASS</b>' },
+        { x: '<b>6) Ratio แยกชนิดและทิศในตารางผล</b> ① เสา: Flexure (biaxial) + <b>Flexure Mz, Flexure My</b> (แกนเดียว |M|/φMn) + <b>Shear Vy, Shear Vz</b> ② คาน: Flexure Ratio M3 (มากสุดของ ขอบ/กลาง/ขอบ บน-ล่าง) + Shear Ratio V2 (มากสุด 3 โซน) ③ พื้น: Flexure Short, Flexure Long, Shear ④ ฐานราก: Flexure L, Flexure B, One-way Shear, Punching ⑤ ฐานเสาเข็ม: Flexure L, Flexure B, One-way Shear, Punching ⑥ ช่องที่เกิน 1.0 เป็นสีแดง. ตัวอย่าง (sample.std เสาต้นแรก): Mz 0.162, My 0.058, Vy 0.082, Vz 0.025 — ค่าแกนเดียวต้องไม่เกินค่า biaxial เสมอ' },
+        { x: '<b>7) รูปตัดยาวคาน</b> ไม่แสดงข้อความ ANCHORAGE (ldh) ที่ปลายคานแล้ว เพื่อไม่ให้ทับเหล็กและเส้นบอกระยะ — ค่า ldh ยังอยู่ในรายการคำนวณ' }
+      ] },
+    { id: 'faq', t: '16. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
         { x: '<b>เสาไม่ผ่าน “Max reinforcement insufficient”</b>: ขยายหน้าตัด (Modify → Redesign Section หรือแก้ใน Column Size) แล้วกลับไปวิเคราะห์ใน STAAD/ETABS ใหม่ ถ้าเห็นข้อความ “capped at 1.4 × first-order” แปลว่าโครงสร้างอ่อนต่อแรงด้านข้างเกินไปตาม §6.2.6 ต้องเพิ่มความแข็ง' },
         { x: '<b>ผลต่างจาก RCDC</b>: ให้ตรวจการตั้งค่าเหล่านี้ให้เหมือนกัน — Frame (Auto/Braced/Sway), k, Minimum eccentricity, cover (RCDC วัดถึงผิวเหล็กยืน ส่วนโปรแกรมนี้วัดถึงผิวเหล็กปลอก), ขนาดเหล็กที่อนุญาต และ combination ที่เลือก ผลทดสอบกับ RCDC 2023 บนโมเดล TEST-10F (200 ต้น, แรงจาก STAAD ชุดเดียวกัน) พบว่า ratio ต่างกันไม่เกิน ±0.05 จำนวน 172 ต้น' },
@@ -5302,7 +5380,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       : M === 'beam' ? [['Section Editor (ขอบ / กลาง / ขอบ)', function () { sectionEditor(); }, 'redo', !has()], ['Beam Line Editor (ทุกช่วง)', function () { beamLineEditor(); }, null, !has()], '-', ['AutoGroup Beams', function () { autoGroup('beam'); }, 'grid', !has()], ['Group / Ungroup', function () { groupDlg('beam'); }, null, !has()], '-', ['Design', redesignSel, 'auto'], ['Detail', function () { openReport('elev'); }], ['Ignore Beam', toggleIgnore, 'ign'], '-', ['Edit Beam Data', redesignDlg, 'redo'], ['Edit Column Data', editColDataDlg, null, !has()], ['Ignore Level', ignoreLevel, null, !has()], ['Edit Beam Description / Prefix', prefixDlg], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]]
       : M === 'tank' ? [['Add Tank', addTank, 'new'], ['Edit Tank Data', redesignDlg, 'redo', !st.sel], ['Delete Tank', delTank, null, !st.sel], ['Ignore Tank', toggleIgnore, 'ign'], '-', ['Material & Soil', function () { setPage('in'); st.inTab.tank = 'mat'; renderIn(); }], ['Drawing Style', drawStyleToggle]]
       : M === 'pilecap' ? [['Group / Ungroup Pile Caps — Auto / Assign / Edit', function () { footingGroupDlg(); }, 'grid', !has()], ['เลือก Pile Cap จาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], '-', ['Redesign Pile Cap', redesignDlg, 'redo'], ['Ignore Pile Cap', toggleIgnore, 'ign'], ['Pile & Soil Data', function () { setPage('in'); st.inTab.pilecap = 'piles'; renderIn(); }], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]]
-      : M === 'footing' ? [['Footing Groups — Auto / Assign / Edit (จัดกลุ่มฐานราก)', function () { footingGroupDlg(); }, 'grid', !has()], ['Auto Group Footings (best ratio)', footingAutoGroup, 'grid', !has()], ['เลือกฐานรากจาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], ['Redesign Footing', redesignDlg, 'redo'], ['Ignore Footing', toggleIgnore, 'ign'], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]]
+      : M === 'footing' ? [['Footing Editor (แก้ขนาด/เหล็กฐานราก)', function () { if (st.sel) footingEditor(st.sel.id); else msg('Select a footing first', true); }, null, !st.A], ['Footing Groups — Auto / Assign / Edit (จัดกลุ่มฐานราก)', function () { footingGroupDlg(); }, 'grid', !has()], ['Auto Group Footings (best ratio)', footingAutoGroup, 'grid', !has()], ['เลือกฐานรากจาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], ['Redesign Footing', redesignDlg, 'redo'], ['Ignore Footing', toggleIgnore, 'ign'], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]]
       : M === 'steel' ? [['Steel Members (type / section / K / Lb)', function () { setPage('in'); st.inTab.steel = 'mem'; renderIn(); }, 'redo'], ['Steel Settings (code / grade)', function () { setPage('in'); st.inTab.steel = 'set'; renderIn(); }], ['Auto Member Type', function () { (st.M.steel || []).forEach(function (m) { m._st = 0; var o = st.ov.steel[m.id]; if (o) delete o.type; }); st._trussTyped = 0; steelItems(); st.res.steel = {}; renderAll(); msg('Member types re-detected — Auto Design'); }], '-', ['Truss Drawings + Joint Details', steelDrawings, 'dwg', !has()], ['Base Plates + Anchor Bolts', function () { basePlates(true); }, null, !has()], ['Ignore Member', toggleIgnore, 'ign']]
       : [['Edit Slab Data', redesignDlg, 'redo'], ['Ignore Slab', toggleIgnore, 'ign'], ['Slab Panels & Loads', function () { setPage('in'); st.inTab.slab = 'loads'; renderIn(); }], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]];
     var drawName = M === 'beam' ? 'Elevation and Section' : 'Detailed Drawing';
@@ -5999,11 +6077,13 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   function sc(R) { return R ? (R.ok ? 'st' : 'st bad') : 'st no'; }
   function barMulti(sel) { if (!sel) return '-'; var n2 = sel.n - (sel.n1 || sel.n); return (sel.n1 || sel.n) + '-' + sel.bar + (n2 > 0 ? '\n' + n2 + '-' + sel.bar : ''); }
   function mat(fc, fy) { return 'fc′' + fc + ' : SD' + Math.round(fy / 100); }
+  /* v2.5.0 ratio cell: value, bad class when > 1, '-' when missing */
+  function rtd(v) { return '<td' + (v > 1 + 1e-9 ? ' class="bad"' : '') + '>' + (v == null || !isFinite(v) ? '-' : f(v, 3)) + '</td>'; }
   function outGridHTML(mod) {
     var M = st.M, h = '', of = st.onlyFail;
     if (mod === 'steel') return steelOutHTML();
     if (mod === 'column') {
-      h = '<table class="g"><tr><th></th><th>Combined<br>Wall</th><th>Column/Wall</th><th>Level</th><th>Size<br>(cm)</th><th>Material</th><th>Frame Type</th><th>Designed As</th><th>Capacity Ratio<br>Axial</th><th>Capacity Ratio<br>Flexure</th><th>Pt Prv (%)</th><th style="min-width:200px">Main Reinforcement</th><th>Links</th><th>Ductile Links</th></tr>';
+      h = '<table class="g"><tr><th></th><th>Combined<br>Wall</th><th>Column/Wall</th><th>Level</th><th>Size<br>(cm)</th><th>Material</th><th>Frame Type</th><th>Designed As</th><th>Capacity Ratio<br>Axial</th><th>Capacity Ratio<br>Flexure (biaxial)</th><th>Flexure<br>Mz</th><th>Flexure<br>My</th><th>Shear<br>Vy</th><th>Shear<br>Vz</th><th>Pt Prv (%)</th><th style="min-width:200px">Main Reinforcement</th><th>Links</th><th>Ductile Links</th></tr>';
       M.colStacks.forEach(function (s, si) {
         s.segs.forEach(function (m) {
           var R = st.res.column[m.id], L = st.levelData[m.levelTop] || {}, ign = st.ignore.column[m.id];
@@ -6011,14 +6091,14 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
           var ax = R && R.gov ? R.pts.reduce(function (a, p) { return Math.max(a, p.Pu / (p.phiPnMax || 1)); }, 0) : null;
           var sel = st.sel && st.sel.id === m.id;
           h += '<tr class="' + (si % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + m.id + '"><td class="' + sc(R) + '"></td><td></td><td>' + esc(m.label) + '</td><td>' + f(m.botE / 100, 3).replace(/\.?0+$/, '') + ' m TO ' + f(m.topE / 100, 3).replace(/\.?0+$/, '') + ' m</td><td>' + f(R ? R.B : m.sec.h, 0) + ' X ' + f(R ? R.H : m.sec.b, 0) + '</td><td>' + mat(L.fcC || st.ST.fc, L.fyC || st.ST.fy) + '</td><td>' + esc(st.frame[m.id] || 'Lateral') + '</td><td>' + (ign ? 'Ignored' : 'COL') + '</td>' +
-            '<td' + (ax > 1 ? ' class="bad"' : '') + '>' + (ax === null ? '-' : f(ax, 3)) + '</td><td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td><td>' + (R && R.reb ? f(R.reb.rho * 100, 2) : '-') + '</td><td>' + (R && R.reb ? R.reb.n + '-' + R.reb.bar + ' (' + R.reb.nY + '×' + R.reb.nZ + ')' : '-') + '</td><td>' + (R && R.tie ? R.tie.bar + ' @ ' + f(R.tie.s, 1) : '-') + '</td><td>---</td></tr>';
+            '<td' + (ax > 1 ? ' class="bad"' : '') + '>' + (ax === null ? '-' : f(ax, 3)) + '</td><td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td>' + rtd(R && R.flexDir ? R.flexDir.z : null) + rtd(R && R.flexDir ? R.flexDir.y : null) + rtd(R && R.shearDir ? R.shearDir.y : null) + rtd(R && R.shearDir ? R.shearDir.z : null) + '<td>' + (R && R.reb ? f(R.reb.rho * 100, 2) : '-') + '</td><td>' + (R && R.reb ? R.reb.n + '-' + R.reb.bar + ' (' + R.reb.nY + '×' + R.reb.nZ + ')' : '-') + '</td><td>' + (R && R.tie ? R.tie.bar + ' @ ' + f(R.tie.s, 1) : '-') + '</td><td>---</td></tr>';
         });
       });
       return h + '</table>';
     }
     if (mod === 'beam') {
       var lv = M.levels[Math.max(0, st.level)]; if (!lv) return '';
-      h = '<table class="g"><tr><th></th><th>GRP</th><th>Beam</th><th>Type</th><th>Size<br>cm</th><th>Material</th><th>Bottom Left</th><th>Bottom Mid</th><th>Bottom Right</th><th>Top Left</th><th>Top Mid</th><th>Top Right</th><th>Shear Left</th><th>Shear Mid</th><th>Shear Right</th><th>SFR</th><th>Ratio</th></tr>';
+      h = '<table class="g"><tr><th></th><th>GRP</th><th>Beam</th><th>Type</th><th>Size<br>cm</th><th>Material</th><th>Bottom Left</th><th>Bottom Mid</th><th>Bottom Right</th><th>Top Left</th><th>Top Mid</th><th>Top Right</th><th>Shear Left</th><th>Shear Mid</th><th>Shear Right</th><th>SFR</th><th>Flexure<br>Ratio M3</th><th>Shear<br>Ratio V2</th><th>Ratio</th></tr>';
       lv.beamLines.forEach(function (ln, gi) {
         ln.members.forEach(function (m, k) {
           var R = st.res.beam[m.id], Lc = R && R.loc, L = st.levelData[lv.i] || {};
@@ -6027,7 +6107,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
           var sel = st.sel && st.sel.id === m.id;
           h += '<tr class="' + (gi % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + m.id + '"><td class="' + sc(R) + '"></td><td>' + (k === 0 ? ln.grp : '') + '</td><td>' + esc(m.bname) + '</td><td>' + (st.ignore.beam[m.id] ? 'Ign' : 'Reg') + '</td><td>' + f(R ? R.b : m.sec.b, 0) + ' x ' + f(R ? R.h : m.sec.h, 0) + '</td><td>' + mat(L.fcB || st.ST.fc, L.fyB || st.ST.fy) + '</td>' +
             ['botL', 'botM', 'botR', 'topL', 'topM', 'topR'].map(function (q) { return '<td class="multi">' + (Lc ? barMulti(Lc[q].sel) : '-') + '</td>'; }).join('') +
-            '<td>' + sh('L') + '</td><td>' + sh('M') + '</td><td>' + sh('R') + '</td><td>' + (R && R.h > 90 ? 'Skin req.' : '-') + '</td><td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
+            '<td>' + sh('L') + '</td><td>' + sh('M') + '</td><td>' + sh('R') + '</td><td>' + (R && R.h > 90 ? 'Skin req.' : '-') + '</td>' + rtd(Lc ? Math.max.apply(null, Object.keys(Lc).map(function (q) { return Lc[q].ratio || 0; })) : null) + rtd(R && R.zones ? Math.max.apply(null, Object.keys(R.zones).map(function (z) { return R.zones[z].ratio || 0; })) : null) + '<td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
         });
       });
       return h + '</table>';
@@ -6040,29 +6120,29 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       return h + '</table>';
     }
     if (mod === 'pilecap') {
-      h = '<table class="g"><tr><th></th><th>Grp.<br>No.</th><th>Pile Cap<br>Mark</th><th>Column<br>Mark</th><th>No. of<br>Piles</th><th>Material<br>Property</th><th>Cap Size (LxBxD)<br>(cm)</th><th>Max Pile<br>Load (t)</th><th>Pa (t)</th><th>Bottom @ L</th><th>Bottom @ B</th><th>Punching</th><th>Ratio</th></tr>';
+      h = '<table class="g"><tr><th></th><th>Grp.<br>No.</th><th>Pile Cap<br>Mark</th><th>Column<br>Mark</th><th>No. of<br>Piles</th><th>Material<br>Property</th><th>Cap Size (LxBxD)<br>(cm)</th><th>Max Pile<br>Load (t)</th><th>Pa (t)</th><th>Bottom @ L</th><th>Bottom @ B</th><th>Flexure<br>L</th><th>Flexure<br>B</th><th>One-way<br>Shear</th><th>Punching</th><th>Ratio</th></tr>';
       M.footings.forEach(function (ft, i) {
         var R = st.res.pilecap[ft.node], ok = R && R.lay; if (of && (!R || R.ok)) return; var sel = st.sel && st.sel.id === ft.node;
-        h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + ft.node + '"' + (st.fpick && st.fpick[ft.node] ? ' style="background:#ffe2a8"' : '') + '><td class="' + sc(R) + '"></td><td>' + (st.ov.pilecap[ft.node] && st.ov.pilecap[ft.node].grp ? '<b>' + esc(st.ov.pilecap[ft.node].grp) + '</b>' : (i + 1)) + '</td><td>' + esc(ft.label.replace('F-', 'PC')) + '</td><td>' + (ft.col ? esc(ft.col.label) : '-') + '</td><td>' + (ok ? R.n : '-') + '</td><td>' + mat(st.ST.fc, st.ST.fy) + '</td><td>' + (ok ? f(R.L, 0) + ' x ' + f(R.B, 0) + ' x ' + f(R.h, 0) : '-') + '</td><td>' + (ok ? f(R.lay.Pmax / 1000, 2) : '-') + '</td><td>' + f(st.ST.pilecap.Pa, 1) + '</td><td>' + (ok ? RC.barTag(R.flex[0].n, R.flex[0].bar, st.ST) : '-') + '</td><td>' + (ok ? RC.barTag(R.flex[1].n, R.flex[1].bar, st.ST) : '-') + '</td><td>' + (ok ? f(R.chk.punch.ratio, 3) : '-') + '</td><td>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
+        h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + ft.node + '"' + (st.fpick && st.fpick[ft.node] ? ' style="background:#ffe2a8"' : '') + '><td class="' + sc(R) + '"></td><td>' + (st.ov.pilecap[ft.node] && st.ov.pilecap[ft.node].grp ? '<b>' + esc(st.ov.pilecap[ft.node].grp) + '</b>' : (i + 1)) + '</td><td>' + esc(ft.label.replace('F-', 'PC')) + '</td><td>' + (ft.col ? esc(ft.col.label) : '-') + '</td><td>' + (ok ? R.n : '-') + '</td><td>' + mat(st.ST.fc, st.ST.fy) + '</td><td>' + (ok ? f(R.L, 0) + ' x ' + f(R.B, 0) + ' x ' + f(R.h, 0) : '-') + '</td><td>' + (ok ? f(R.lay.Pmax / 1000, 2) : '-') + '</td><td>' + f(st.ST.pilecap.Pa, 1) + '</td><td>' + (ok ? RC.barTag(R.flex[0].n, R.flex[0].bar, st.ST) : '-') + '</td><td>' + (ok ? RC.barTag(R.flex[1].n, R.flex[1].bar, st.ST) : '-') + '</td>' + rtd(ok ? R.flex[0].ratio : null) + rtd(ok ? R.flex[1].ratio : null) + rtd(ok ? Math.max(R.chk.oneway[0].ratio, R.chk.oneway[1].ratio) : null) + rtd(ok ? R.chk.punch.ratio : null) + '<td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
       });
       return h + '</table>';
     }
     if (mod === 'footing') {
-      h = '<table class="g"><tr><th></th><th>Grp.<br>No.</th><th>Footing<br>Mark</th><th>Column<br>Mark</th><th>Footing<br>Type</th><th>Material<br>Property</th><th>Column Size<br>(cm)</th><th>Footing Size (LxBxD)<br>(cm)</th><th>Loss of<br>contact (%)</th><th>Bottom @ L</th><th>Bottom @ B</th><th>Top @ L</th><th>Top @ B</th><th>q max<br>(t/m²)</th><th>Ratio</th></tr>';
+      h = '<table class="g"><tr><th></th><th>Grp.<br>No.</th><th>Footing<br>Mark</th><th>Column<br>Mark</th><th>Footing<br>Type</th><th>Material<br>Property</th><th>Column Size<br>(cm)</th><th>Footing Size (LxBxD)<br>(cm)</th><th>Loss of<br>contact (%)</th><th>Bottom @ L</th><th>Bottom @ B</th><th>Top @ L</th><th>Top @ B</th><th>q max<br>(t/m²)</th><th>Flexure<br>L</th><th>Flexure<br>B</th><th>One-way<br>Shear</th><th>Punching</th><th>Ratio</th></tr>';
       M.footings.forEach(function (ft, i) {
         var R = st.res.footing[ft.node], ok = R && R.B; if (of && (!R || R.ok)) return;
         var loss = ok && R.soil.qmin < 0 ? Math.min(100, -R.soil.qmin / (R.soil.qmax - R.soil.qmin) * 100) : 0;
         var sel = st.sel && st.sel.id === ft.node;
-        h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + ft.node + '"' + (st.fpick && st.fpick[ft.node] ? ' style="background:#ffe2a8"' : '') + '><td class="' + sc(R) + '"></td><td>' + (st.ov.footing[ft.node] && st.ov.footing[ft.node].grp ? '<b>' + esc(st.ov.footing[ft.node].grp) + '</b>' : (i + 1)) + '</td><td>' + esc(ft.label.replace('F-', 'F')) + '</td><td>' + (ft.col ? esc(ft.col.label) : '-') + '</td><td>Pad</td><td>' + mat(st.ST.fc, st.ST.fy) + '</td><td>' + (ok ? f(R.cu, 0) + ' X ' + f(R.cw, 0) : '-') + '</td><td>' + (ok ? f(R.L, 0) + ' x ' + f(R.B, 0) + ' x ' + f(R.h, 0) : '-') + '</td><td>' + f(loss, 0) + '</td><td>' + (ok && R.flex[1].sel ? R.flex[1].sel.bar + ' @ ' + f(R.flex[1].sel.s, 1) : '-') + '</td><td>' + (ok && R.flex[0].sel ? R.flex[0].sel.bar + ' @ ' + f(R.flex[0].sel.s, 1) : '-') + '</td><td>-</td><td>-</td><td>' + (ok ? f(R.soil.qmax * 10, 2) : '-') + '</td><td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
+        h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + ft.node + '"' + (st.fpick && st.fpick[ft.node] ? ' style="background:#ffe2a8"' : '') + '><td class="' + sc(R) + '"></td><td>' + (st.ov.footing[ft.node] && st.ov.footing[ft.node].grp ? '<b>' + esc(st.ov.footing[ft.node].grp) + '</b>' : (i + 1)) + '</td><td>' + esc(ft.label.replace('F-', 'F')) + '</td><td>' + (ft.col ? esc(ft.col.label) : '-') + '</td><td>Pad</td><td>' + mat(st.ST.fc, st.ST.fy) + '</td><td>' + (ok ? f(R.cu, 0) + ' X ' + f(R.cw, 0) : '-') + '</td><td>' + (ok ? f(R.L, 0) + ' x ' + f(R.B, 0) + ' x ' + f(R.h, 0) : '-') + '</td><td>' + f(loss, 0) + '</td><td>' + (ok && R.flex[1].sel ? R.flex[1].sel.bar + ' @ ' + f(R.flex[1].sel.s, 1) : '-') + '</td><td>' + (ok && R.flex[0].sel ? R.flex[0].sel.bar + ' @ ' + f(R.flex[0].sel.s, 1) : '-') + '</td><td>-</td><td>-</td><td>' + (ok ? f(R.soil.qmax * 10, 2) : '-') + '</td>' + rtd(ok ? R.flex[1].ratio : null) + rtd(ok ? R.flex[0].ratio : null) + rtd(ok && R.C ? R.C.r1 : null) + rtd(ok && R.C ? R.C.r2 : null) + '<td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
       });
       return h + '</table>';
     }
     var lv2 = M.levels[Math.max(0, st.level)]; if (!lv2) return '';
-    h = '<table class="g"><tr><th></th><th>No</th><th>Slab</th><th>Thickness<br>(cm)</th><th>Conc Grade</th><th>Steel Grade</th><th>Bottom @ Lx</th><th>Bottom @ Ly</th><th>Top @ Lx (Cont)</th><th>Top @ Lx (End)</th><th>Top @ Ly (Cont)</th><th>Top @ Ly (End)</th><th>Type</th><th>Ratio</th></tr>';
+    h = '<table class="g"><tr><th></th><th>No</th><th>Slab</th><th>Thickness<br>(cm)</th><th>Conc Grade</th><th>Steel Grade</th><th>Bottom @ Lx</th><th>Bottom @ Ly</th><th>Top @ Lx (Cont)</th><th>Top @ Lx (End)</th><th>Top @ Ly (Cont)</th><th>Top @ Ly (End)</th><th>Type</th><th>Flexure<br>Short</th><th>Flexure<br>Long</th><th>Shear</th><th>Ratio</th></tr>';
     lv2.panels.forEach(function (p, i) {
       var R = st.res.slab[p.label]; if (of && (!R || R.ok)) return;
       var g = slabBars(R), L = st.levelData[lv2.i] || {}, sel = st.sel && st.sel.id === p.label;
-      h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + p.label + '"><td class="' + sc(R) + '"></td><td>' + (i + 1) + '</td><td>' + p.label + '</td><td>' + (R ? f(R.t, 0) : '-') + '</td><td>fc′' + (L.fcB || st.ST.fc) + '</td><td>SD' + Math.round((L.fyB || st.ST.fy) / 100) + ' / SR24</td><td>' + g.bx + '</td><td>' + g.by + '</td><td>' + g.txc + '</td><td>' + g.txe + '</td><td>' + g.tyc + '</td><td>' + g.tye + '</td><td>' + (R && R.mom ? (R.oneWay ? 'One-way' : 'Case ' + R.caseNo) : '-') + '</td><td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
+      h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + p.label + '"><td class="' + sc(R) + '"></td><td>' + (i + 1) + '</td><td>' + p.label + '</td><td>' + (R ? f(R.t, 0) : '-') + '</td><td>fc′' + (L.fcB || st.ST.fc) + '</td><td>SD' + Math.round((L.fyB || st.ST.fy) / 100) + ' / SR24</td><td>' + g.bx + '</td><td>' + g.by + '</td><td>' + g.txc + '</td><td>' + g.txe + '</td><td>' + g.tyc + '</td><td>' + g.tye + '</td><td>' + (R && R.mom ? (R.oneWay ? 'One-way' : 'Case ' + R.caseNo) : '-') + '</td>' + rtd(R && R.mom ? Math.max.apply(null, R.mom.filter(function (o) { return o.dir === 'short'; }).map(function (o) { return o.des.ratio || 0; }).concat([0])) : null) + rtd(R && R.mom ? Math.max.apply(null, R.mom.filter(function (o) { return o.dir === 'long'; }).map(function (o) { return o.des.ratio || 0; }).concat([R.temp && R.temp.ratio || 0])) : null) + rtd(R && R.shear ? R.shear.ratio : null) + '<td' + (R && R.ratio > 1 ? ' class="bad"' : '') + '>' + (R ? f(R.ratio, 3) : '-') + '</td></tr>';
     });
     return h + '</table>';
   }
@@ -6077,7 +6157,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     return o;
   }
   $('outBody').addEventListener('click', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if ((st.mod === 'footing' || st.mod === 'pilecap') && (e.ctrlKey || e.shiftKey || st.fpickMode)) { select(+tr.dataset.m); footTogglePick(+tr.dataset.m); return; } select((st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m); });
-  $('outBody').addEventListener('dblclick', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if (st.mod === 'slab' && st.A) { select(tr.dataset.m); slabEditor(tr.dataset.m); return; } openReport('calc', [(st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m]); });
+  $('outBody').addEventListener('dblclick', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if (st.mod === 'slab' && st.A) { select(tr.dataset.m); slabEditor(tr.dataset.m); return; } if (st.mod === 'footing' && st.A) { select(+tr.dataset.m); footingEditor(+tr.dataset.m); return; } openReport('calc', [(st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m]); });
 
   function select(id) {
     st.sel = { m: st.mod, id: id };
@@ -6218,7 +6298,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   window.addEventListener('mousemove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true; if (drag.moved) { st.cam.ox += dx; st.cam.oy += dy; drag.x = e.clientX; drag.y = e.clientY; draw(); } });
   window.addEventListener('mouseup', function (e) { if (drag && !drag.moved) { var r = drag.cv.getBoundingClientRect(), h = hitTest(drag.cv.id, e.clientX - r.left, e.clientY - r.top); if (h) { select(h.id); if ((st.mod === 'footing' || st.mod === 'pilecap') && (st.fpickMode || e.ctrlKey || e.shiftKey)) footTogglePick(h.id); } } drag = null; });
   $('ws').addEventListener('wheel', function (e) { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); var k = e.deltaY < 0 ? 1.15 : 1 / 1.15, r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; st.cam.ox = x - (x - st.cam.ox) * k; st.cam.oy = y - (y - st.cam.oy) * k; st.cam.s *= k; draw(); }, { passive: false });
-  $('ws').addEventListener('dblclick', function (e) { if (e.target.tagName === 'CANVAS' && e.target.id !== 'fdCv' && st.sel) { if (st.mod === 'beam' && st.A) sectionEditor(st.sel.id); else if (st.mod === 'slab' && st.A) slabEditor(st.sel.id); else if (st.mod === 'column' && st.A) columnEditor(st.sel.id); else openReport('calc', [st.sel.id]); } });
+  $('ws').addEventListener('dblclick', function (e) { if (e.target.tagName === 'CANVAS' && e.target.id !== 'fdCv' && st.sel) { if (st.mod === 'beam' && st.A) sectionEditor(st.sel.id); else if (st.mod === 'slab' && st.A) slabEditor(st.sel.id); else if (st.mod === 'column' && st.A) columnEditor(st.sel.id); else if (st.mod === 'footing' && st.A) footingEditor(st.sel.id); else openReport('calc', [st.sel.id]); } });
   /* splitters */
   $('ws').addEventListener('mousedown', function (e) { var g = e.target.closest('.gutter'); if (!g) return; e.preventDefault(); var sp = $(g.dataset.split); var mv = function (ev) { var r = sp.getBoundingClientRect(); sp.style.setProperty('--leftW', RC.clamp((ev.clientX - r.left) / r.width * 100, 15, 85) + '%'); resizeCv(); }; var up = function () { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); }; window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); });
   function toggleGrid() { st.grid = !st.grid; draw(); }
@@ -6320,6 +6400,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     else if (mod === 'tank') { d = new RC.Drawing(); var x3 = 0; ids.forEach(function (id) { var R = st.res.tank[id]; if (!R || !R.walls) return; var dd = RC.drawTank(R), sz = dd.bbox(); d.add(dd, x3 - sz.x0, -sz.y1); x3 += sz.x1 - sz.x0 + 200; }); note = 'Water tank plan & section · cm'; }
     else if (mod === 'pilecap') { d = new RC.Drawing(); var x2 = 0, y2 = 0, rowH2 = 0; ids.forEach(function (id) { var R = st.res.pilecap[id]; if (!R || !R.lay) return; var dd = RC.drawPileCap(R, st.ST), sz = dd.bbox(); d.add(dd, x2 - sz.x0, y2 - sz.y1); x2 += sz.x1 - sz.x0 + 120; rowH2 = Math.max(rowH2, sz.y1 - sz.y0); if (x2 > 2400) { x2 = 0; y2 -= rowH2 + 120; rowH2 = 0; } }); note = 'Pile cap plans · piles, bars · cm'; }
     else { var lv = st.M.levels[Math.max(0, st.level)]; d = RC.drawSlabLevel(lv, st.res.slab); note = 'Slab layout ' + lvName(lv.i);
+      /* v2.5.0 extra plan: top + bottom bars on the same plan */ (function () { var pb = RC.drawSlabLevel(lv, st.res.slab, { mode: 'both' }), b0 = d.bbox(), b1 = pb.bbox(); d.add(pb, b0.x1 + 300 - b1.x0, b0.y1 - b1.y1); note += ' + top & bottom bar plan'; })();
       if (opts.ssec !== false) { var types0 = RC.slabTypes(ids.map(function (id) { return st.res.slab[id]; }).filter(Boolean)), shs = [], nS = 0; ids.forEach(function (id) { var R = st.res.slab[id]; if (!R) return; var it2 = items('slab').filter(function (q) { return q.label === id; })[0], ST2 = STfor('beam', it2 ? it2.level : 0), sup = it2 ? slabSupOf(it2) : {}; ['short', 'long'].forEach(function (dr) { shs.push(sheetOf(function (u) { return RC.drawSlabSection(R, dr, ST2, { vs: 1, u: u, sup: sup, type: types0[id] }); }, 'SLAB ' + id + ' — SECTION ' + (dr === 'short' ? 'S-S (ด้านสั้น)' : 'L-L (ด้านยาว)'), (R.oneWay ? 'ONE-WAY' : 'TWO-WAY Case ' + R.caseNo) + ' · TYPE ' + types0[id] + ' · t = ' + f(R.t, 0) + ' cm', 'SL-' + (++nS))); }); }); var sh2 = stackSheets(shs), b0 = d.bbox(), b2 = sh2.bbox(); d.add(sh2, b0.x0 - b2.x0, b0.y0 - 150 - b2.y1); note += ' + sections S-S / L-L on ' + shs.length + ' sheets (' + ((st.ST.draw || {}).paper || 'A3') + ', 1:' + shs.map(function (q) { return q.scale; }).join('/') + ')'; }
       if (opts.sched) { var srows = RC.slabScheduleRows(ids.map(function (id) { return st.res.slab[id]; }).filter(Boolean)), ssc = RC.drawSlabSchedule(srows), sb2 = ssc.bbox(); d.add(ssc, -sb2.x0, d.bbox().y0 - 120 - sb2.y1); var ty2 = RC.drawSlabTypical(), tb2 = ty2.bbox(); d.add(ty2, -tb2.x0, d.bbox().y0 - 160 - tb2.y1); note += ' + SLAB SCHEDULE (S2-03)'; } }
     addTab('dwg', mod === 'slab' ? 'Slab Drawing' : 'Detailed Drawing', 'dwg', { d: d, note: note }, (st.file || 'project').replace(/\.\w+$/, '') + '_' + mod + '_drawing');
@@ -6729,6 +6810,57 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     var legs = function (n, dim) { if (n <= 2) return 2; var sp = (dim - 2 * cov - 2 * dt - db) / (n - 1); var need = 2; var lastSup = 0; for (var i = 1; i < n - 1; i++) { if ((i - lastSup) * sp - db > 15) { need++; lastSup = i; } else if (i - lastSup >= 2) { need++; lastSup = i; } } return need; };
     return { s: s, legsY: legs(R.reb.nY || 2, B), legsZ: legs(R.reb.nZ || 2, H) };
   }
+  /* v2.5.0 Footing Editor (double-click a footing): size B x L x h, bar size + spacing per direction,
+     live check (soil q, flexure both ways, one-way shear, punching, bearing) with plan + section figure */
+  function footingEditor(node) {
+    var ft = st.M.footings.filter(function (x) { return x.node === node; })[0]; if (!ft) return;
+    if (!st.A) { msg('Run analysis first', true); return; }
+    var ov = JSON.parse(JSON.stringify(st.ov.footing[node] || {})), F0 = st.ST.footing;
+    var bars = (F0.bars || []).concat(['DB12', 'DB16', 'DB20', 'DB25']).filter(function (b, i, a) { return a.indexOf(b) === i; });
+    function des() { var R = RC.designFooting(ft, st.A, comboIds('footing'), serviceIds(), st.ST, ov), lim = +st.ST.maxRatio || 1; if (R && R.ok && R.ratio > lim + 1e-9) { R.ok = false; R.warn.push('Capacity ratio ' + f(R.ratio, 3) + ' > user limit ' + lim); } return R; }
+    function row(name, dem, cap, r, unit) { return '<tr><td>' + name + '</td><td class="n">' + dem + '</td><td class="n">' + cap + '</td><td class="n ' + (r > 1 + 1e-9 ? 'bad' : 'ok') + '">' + f(r, 3) + '</td><td class="' + (r > 1 + 1e-9 ? 'bad' : 'ok') + '"><b>' + (r > 1 + 1e-9 ? 'FAIL' : 'PASS') + '</b></td><td>' + (unit || '') + '</td></tr>'; }
+    function render() {
+      var R = des(), ok = R && R.B, h = '';
+      var qa = F0.qa, q = ok ? R.soil.qmax * 10 : 0;
+      var selOf = function (k) { return ok ? R.flex[k === 'u' ? 0 : 1].sel : null; };
+      var barSel = function (k) { var cur = ov['bar_' + k] || ov.bar || (selOf(k) ? selOf(k).bar : bars[0]); return '<select id="fe_bar_' + k + '">' + bars.map(function (b) { return '<option' + (b === cur ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>'; };
+      var fig = ok ? RC.drawFooting(R, st.ST, {}).svg(10, 0.6) : '<p class="bad">' + esc((R.warn || []).join('; ')) + '</p>';
+      h += '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div style="flex:0 0 380px;background:var(--cad,#000);border:1px solid #555;max-height:560px;overflow:auto">' + fig + '</div><div style="flex:1;min-width:420px">';
+      h += '<fieldset class="fs"><legend>Footing ' + esc(ft.label.replace('F-', 'F')) + (ft.col ? ' · Column ' + esc(ft.col.label) + ' ' + f(R.cu, 0) + ' x ' + f(R.cw, 0) + ' cm' : '') + (ov.grp ? ' · Group <b>' + esc(ov.grp) + '</b>' : '') + '</legend>' +
+        '<div class="fr"><label>B (along X)</label><input id="fe_B" value="' + (ov.B || '') + '" placeholder="' + (ok ? f(R.B, 0) : 'auto') + '"><span>cm</span></div>' +
+        '<div class="fr"><label>L (along Z)</label><input id="fe_L" value="' + (ov.L || '') + '" placeholder="' + (ok ? f(R.L, 0) : 'auto') + '"><span>cm</span></div>' +
+        '<div class="fr"><label>h (thickness)</label><input id="fe_h" value="' + (ov.h || '') + '" placeholder="' + (ok ? f(R.h, 0) : 'auto') + '"><span>cm</span></div>' +
+        '<div class="fr"><label>Bottom bar along B (X)</label>' + barSel('u') + '<input id="fe_s_u" size="4" value="' + (ov.s_u || '') + '" placeholder="' + (selOf('u') ? f(selOf('u').s, 1) : 'auto') + '"><span>@ cm</span></div>' +
+        '<div class="fr"><label>Bottom bar along L (Z)</label>' + barSel('w') + '<input id="fe_s_w" size="4" value="' + (ov.s_w || '') + '" placeholder="' + (selOf('w') ? f(selOf('w').s, 1) : 'auto') + '"><span>@ cm</span></div>' +
+        '<p class="ref" style="margin:4px 0">ช่องว่าง = Auto (ออกแบบอัตโนมัติ). เปลี่ยนขนาดเหล็กแล้วไม่ใส่ระยะ → โปรแกรมจัดระยะให้เอง · qa = ' + f(qa, 1) + ' t/m² · Df = ' + f(F0.Df, 2) + ' m</p></fieldset>';
+      if (ok) {
+        var fx = R.flex[0], fz = R.flex[1];
+        h += '<table class="g" style="margin-top:6px"><tr><th>Check</th><th>Demand</th><th>Capacity</th><th>Ratio</th><th>Status</th><th>Unit</th></tr>' +
+          row('Soil pressure q max ≤ qa', f(q, 2), f(qa, 2), q / qa, 't/m²') +
+          row('Flexure along B (X): Mu ≤ φMn' + (fx.sel ? ' — ' + fx.sel.n + '-' + fx.sel.bar + ' @' + f(fx.sel.s, 1) : ''), f(fx.Mu / 1e5, 2), f(fx.phiMn / 1e5, 2), fx.ratio, 't·m') +
+          row('Flexure along L (Z): Mu ≤ φMn' + (fz.sel ? ' — ' + fz.sel.n + '-' + fz.sel.bar + ' @' + f(fz.sel.s, 1) : ''), f(fz.Mu / 1e5, 2), f(fz.phiMn / 1e5, 2), fz.ratio, 't·m') +
+          row('One-way shear (ACI 22.5)', '-', '-', R.C.r1) + row('Punching shear (ACI 22.6)', '-', '-', R.C.r2) +
+          row('Bearing on footing (ACI 22.8)', f(R.bear.Pu / 1000, 2), f(R.bear.phiBn / 1000, 2), R.bear.ratio, 't') + '</table>' +
+          '<p class="' + (R.ok ? 'ok' : 'bad') + '" style="margin:4px 0"><b>' + (R.ok ? 'PASS' : 'FAIL') + '</b> — max ratio ' + f(R.ratio, 3) + ' · size ' + f(R.B, 0) + ' x ' + f(R.L, 0) + ' x ' + f(R.h, 0) + ' cm (' + RC.mm(R.B) + ' x ' + RC.mm(R.L) + ' x ' + RC.mm(R.h) + ' mm)' + (R.warn.length ? '<br>' + R.warn.map(esc).join('; ') : '') + '</p>';
+      }
+      $('mBody').innerHTML = h + '</div></div>'; bind();
+    }
+    function num(id) { var v = +($(id).value || '').trim(); return v > 0 ? v : 0; }
+    function readAll() {
+      ['B', 'L', 'h'].forEach(function (k) { var v = num('fe_' + k); if (v) ov[k] = v; else delete ov[k]; });
+      ['u', 'w'].forEach(function (k) { var v = num('fe_s_' + k); if (v) ov['s_' + k] = v; else delete ov['s_' + k]; });
+    }
+    function bind() {
+      ['fe_B', 'fe_L', 'fe_h', 'fe_s_u', 'fe_s_w'].forEach(function (id) { $(id).onchange = function () { readAll(); setTimeout(render, 0); }; });
+      ['u', 'w'].forEach(function (k) { $('fe_bar_' + k).onchange = function () { readAll(); ov['bar_' + k] = this.value; delete ov.bar; delete ov['s_' + k]; setTimeout(render, 0); }; }); /* size change → auto spacing */
+    }
+    modal('Footing Editor — ' + ft.label.replace('F-', 'F'), '', [['Save', function () { readAll(); delete ov.manual;
+      var keep = {}; Object.keys(ov).forEach(function (k) { if (ov[k] !== undefined && ov[k] !== '') keep[k] = ov[k]; });
+      if (['B', 'L', 'h', 's_u', 's_w', 'bar_u', 'bar_w', 'bar'].some(function (k) { return keep[k]; })) keep.manual = true; /* Auto Group keeps manual footings */
+      if (Object.keys(keep).length) st.ov.footing[node] = keep; else delete st.ov.footing[node];
+      closeModal(); redesignOne(node, 'footing'); autosave(); }, true], ['Auto (ล้างค่าที่แก้)', function () { var g = ov.grp; ov = g ? { grp: g } : {}; render(); }], ['Calc Report', function () { readAll(); openReport('calc', [node]); }], ['Cancel', closeModal]]);
+    $('modal').classList.add('wide'); render();
+  }
   function columnEditor(id) {
     var stack = st.M.colStacks.filter(function (s) { return s.segs.some(function (m) { return m.id === id; }); })[0]; if (!stack) return;
     if (!st.A) { msg('Run analysis first', true); return; }
@@ -6752,7 +6884,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     function bind() {
       [].forEach.call($('mBody').querySelectorAll('#ce_tab [data-k]'), function (e) { e.onchange = function () { var id2 = +e.closest('tr').dataset.id, o = OV[id2], k = e.dataset.k, v = e.value;
         if (k === 'B' || k === 'H') { var tr = e.closest('tr'), Bv = +tr.querySelector('[data-k="B"]').value, Hv = +tr.querySelector('[data-k="H"]').value; OV[id2] = sizeChangedCol(o, Bv, Hv); }
-        else if (k === 'bar' || k === 'tieBar') o[k] = v; else o[k] = +v || undefined;
+        else if (k === 'tieBar') { o[k] = v; delete o.tieS; delete o.legs; /* v2.5.0 new tie size → spacing and legs designed again automatically */ } else if (k === 'bar') o[k] = v; else o[k] = +v || undefined;
         if (k === 'nY' || k === 'nZ' || k === 'bar') { var tr2 = e.closest('tr'); o.bar = tr2.querySelector('[data-k="bar"]').value; o.nY = +tr2.querySelector('[data-k="nY"]').value || undefined; o.nZ = +tr2.querySelector('[data-k="nZ"]').value || undefined; }
         setTimeout(render, 0); }; });
     }
@@ -6785,7 +6917,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     if (k === 'ftgDet' && has('footing')) return capture('footing', function () { makeDwg(ids('footing'), { plan: true, fsec: true, sched: false }); }).map(function (q) { return { t: 'FOOTING DETAILS', d: q.d }; });
     if (k === 'pcap' && has('pilecap')) return capture('pilecap', function () { makeDwg(ids('pilecap'), all); }).map(function (q) { return { t: 'PILE CAPS', d: q.d }; });
     if (k === 'tank' && has('tank')) return capture('tank', function () { makeDwg(ids('tank'), all); }).map(function (q) { return { t: 'WATER TANKS', d: q.d }; });
-    if (k === 'slabLay' && has('slab')) return st.M.levels.filter(function (lv) { return lv.panels.some(function (p) { return st.res.slab[p.label]; }); }).map(function (lv) { return { t: 'SLAB LAYOUT ' + lvName(lv.i), d: RC.drawSlabLevel(lv, st.res.slab) }; });
+    if (k === 'slabLay' && has('slab')) return st.M.levels.filter(function (lv) { return lv.panels.some(function (p) { return st.res.slab[p.label]; }); }).map(function (lv) { return [{ t: 'SLAB LAYOUT ' + lvName(lv.i), d: RC.drawSlabLevel(lv, st.res.slab) }, { t: 'SLAB TOP + BOTTOM BAR PLAN ' + lvName(lv.i), d: RC.drawSlabLevel(lv, st.res.slab, { mode: 'both' }) }]; }).reduce(function (a, b) { return a.concat(b); }, []);
     if (k === 'slabSec' && has('slab')) return pack((st.slabSecs || []).map(function (sec) { var P = items('slab').filter(function (p) { return p.level === sec.level; }); return { t: 'SECTION ' + sec.mark + '-' + sec.mark, d: RC.drawSlabStrip(sec, P, st.res.slab, STfor('beam', sec.level), { vs: 1 }) }; }), c.per);
     if (k === 'slabSched' && has('slab')) return capture('slab', slabSchedule).map(function (q) { return { t: 'SLAB SCHEDULE', d: q.d }; });
     if (k === 'truss' && has('steel')) return RC.findTrusses(steelItems(), st.M.P).map(function (T) { var d = new RC.Drawing(), e = RC.drawTruss(T, st.M.P, st.res.steel), eb = e.bbox(); d.add(e, -eb.x0, -eb.y1); var y = -(eb.y1 - eb.y0) - 80, x = 0, rowH = 0, W = Math.max(1200, eb.x1 - eb.x0);
@@ -7055,6 +7187,17 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       ['L', 'M', 'R'].forEach(function (z) { var q = R.zones[z]; $('se_' + z + '_sb').value = bar; $('se_' + z + '_sl').value = q.legs; $('se_' + z + '_ss').value = q.s; });
       sketch(); seCheck(); msg('จัดปลอกอัตโนมัติ: ' + ['L', 'M', 'R'].map(function (z) { return z + ' ' + R.zones[z].legs + 'L-' + bar + '@' + f(R.zones[z].s, 1); }).join(' · '));
     };
+    /* v2.5.0 changing a stirrup size → spacing AND number of legs designed again automatically for that zone
+       (fewest legs 2 → 3 → 4 that pass with spacing ≥ 10 cm; otherwise the closest that passes) */
+    function autoStirZone(z, bar) {
+      var t = seRead(), best = null; delete t.prov[z].stir;
+      [2, 3, 4].some(function (legs) { var SB2 = Object.assign({}, SB, { beam: Object.assign({}, SB.beam, { legs: legs, stirrup: bar }) }), R = RC.designBeam(m, st.A, comboIds(), SB2, Object.assign({}, t, { stirrup: bar })), q = R.zones[z];
+        if (q && q.ok !== false && !best) best = q; if (q && q.ok !== false && q.s >= 10) { best = q; return true; } return false; });
+      if (!best) return; $('se_' + z + '_sl').value = best.legs; $('se_' + z + '_ss').value = best.s;
+      msg('ปลอก ' + ZN[z] + ' ' + bar + ' → ' + best.legs + ' ขา @' + Math.round(best.s * 10) + ' mm (จัดอัตโนมัติ)');
+    }
+    ['L', 'M', 'R'].forEach(function (z) { $('se_' + z + '_sb').addEventListener('change', function () { autoStirZone(z, this.value); sketch(); seCheck(); }); });
+    $('se_abar').addEventListener('change', function () { var bar = this.value; ['L', 'M', 'R'].forEach(function (z) { $('se_' + z + '_sb').value = bar; autoStirZone(z, bar); }); sketch(); seCheck(); });
     function seRead() {
       var v = function (k) { return $('se_' + k).value; }, t = { b: +v('b') || B0, h: +v('h') || H0, prov: {} };
       ['L', 'M', 'R'].forEach(function (z) { var t1 = +v(z + '_tn') || 0, t2 = +v(z + '_tn2') || 0, b1 = +v(z + '_bn') || 0, b2 = +v(z + '_bn2') || 0; t.prov[z] = { top: { n: t1 + t2, n1: t1, bar: v(z + '_tb') }, bot: { n: b1 + b2, n1: b1, bar: v(z + '_bb') }, stir: { bar: v(z + '_sb'), legs: +v(z + '_sl') || 2, s: +v(z + '_ss') || 15 } }; });
