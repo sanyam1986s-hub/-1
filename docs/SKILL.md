@@ -6,7 +6,7 @@ description: Use when continuing Bobo Engineering Suite, the blue-pink hub page 
 # Bobo Engineering Suite (หน้ารวมโปรแกรม Bobo)
 
 Live: https://sanyam1986s-hub.github.io/-1/  ·  Repo: sanyam1986s-hub/-1 (branch main; Pages serves branch gh-pages, push both)
-Current version: 1.3.7 (17 Dec 2026)
+Current version: 1.3.7 (18 Dec 2026)
 
 ## What it is
 Static PWA on the same origin as every app (sanyam1986s-hub.github.io), so the hub can read each app's files to detect new versions, with no CORS problems.
