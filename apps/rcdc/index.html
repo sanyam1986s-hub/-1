@@ -71,7 +71,7 @@ table.g td.multi{line-height:1.15;white-space:pre}
 .cadhdr button:hover{background:#cce4f7;border-color:#99c9ef}.cadhdr svg{width:16px;height:16px}
 .cadhdr select{height:21px;margin-left:6px;border:1px solid var(--line);background:#fff}.cadhdr .sp{flex:1}.cadhdr .hint{color:var(--mut);font-size:11px}
 .cad{position:relative;flex:1;background:var(--cad);overflow:hidden}
-.cad canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.cad canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;user-select:none}
 .cad .dwgsvg{position:absolute;inset:0;overflow:auto}
 .cad svg.dwg{display:block;background:#000;max-width:none}
 .cad svg text{font-family:"Segoe UI",Arial,sans-serif}
@@ -185,7 +185,7 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.7.3';
+RC.VERSION = '2.7.4';
 RC.BUILD_DATE = '2026-12-18';
 
   /* v2.6.0 bar notation for drawings: number of bars + spacing, e.g. 8-DB12 @200 (spacing in mm).
@@ -4590,6 +4590,367 @@ RC.comboHasLateral = function (c, S, seen) {
   };
 })(RC);
 
+/* ==== roof.js ==== */
+/* ============================================================
+   roof.js — v2.8.0 steel roof package
+   IDEA : purlins are not in the STAAD / ETABS model, so the roof is read from the model's top members
+          (rafters / truss top chords) or typed in by the user, purlin lines are laid out on every slope,
+          each purlin span is designed as a cold-formed lipped channel (AISI S100 ASD, มอก. 1228 sections),
+          sag rods and turnbuckles are sized from the down-slope reactions, and the roof framing plan +
+          purlin / sag-rod details are drawn with systematic marks (P1, SR1, TB1, RF1, TC1 …).
+   UNITS: geometry cm (model), loads kg/m², member loads kg/m, moments kg·m, stresses ksc.
+   ============================================================ */
+(function (RC) {
+  var f = RC.f || function (v, n) { return (+v).toFixed(n === undefined ? 2 : n); };
+  var PI = Math.PI;
+
+  /* ---------------- defaults (Thai practice) ---------------- */
+  RC.ROOF_DEF = {
+    src: 'auto',          /* 'auto' = read from model, 'manual' = values below */
+    /* manual geometry (m) */
+    type: 'gable', width: 20, ridge: 10, eave: 6, slope: 10, bays: '6,6,6,6',
+    /* purlin layout */
+    smax: 1.20,           /* max purlin spacing along slope (m) */
+    e1: 0.10, e2: 0.15,   /* first purlin from eave, last purlin from ridge (m, along slope) */
+    span: 'simple',       /* 'simple' | 'cont' (lapped continuous) */
+    lap: 0.60,            /* lap length for continuous purlins (m) */
+    /* loads (kg/m²) */
+    qD: 8,                /* roof sheet + insulation + fixings, roof surface */
+    qL: 30,               /* roof live load, horizontal projection (กฎกระทรวง 2566: หลังคา 30 kg/m²) */
+    qW: 50,               /* design wind pressure q (kg/m²) — DPT 1311 / มยผ. 1311-50 */
+    Cpu: -1.0,            /* net uplift coefficient (− = away from roof) */
+    Cpd: 0.0,             /* net downward coefficient (+), 0 = no downward wind case */
+    /* purlin material + checks */
+    Fy: 2450, E: 2.04e6, G: 0.785e6, Cb: 1.0, defl: 180,
+    sheetBraced: true,    /* gravity: top flange through-fastened to the sheet = laterally braced */
+    uplift: 'ltb',        /* 'ltb' = AISI F2 with Lb = sag-rod spacing, 'R' = AISI I6.2.1 R-factor */
+    sec: '',              /* '' = Auto (lightest passing), or a section name */
+    /* sag rods + turnbuckles */
+    nSag: 1, autoSag: true, rodFy: 2400, rodFu: 3900, rodMin: 12, anchor: 'ridge'
+  };
+  RC.ROOF_RODS = [9, 10, 12, 16, 20, 25];          /* round bar mm (มอก. 20 SR24) */
+  RC.ROOF_THREAD = { 9: 'M10', 10: 'M10', 12: 'M12', 16: 'M16', 20: 'M20', 25: 'M24' };
+
+  /* ---------------- geometry from the model ---------------- */
+  /* items: steel members {id, n1, n2, ...}, P(node) → {u, w, e} cm (e = elevation).
+     Returns G = {axis ('u'|'w' = rafter direction), frames [c cm], bays [cm], x0, x1, xr, h0, h1, hr, slopes [], src} or null */
+  RC.roofDetect = function (items, P) {
+    var segs = [];
+    items.forEach(function (m) { var a = P(m.n1), b = P(m.n2), du = b.u - a.u, dw = b.w - a.w, dh = Math.hypot(du, dw), de = b.e - a.e; if (dh < 20) return;
+      var ang = Math.atan2(Math.abs(de), dh) * 180 / PI; if (ang < 1.5 || ang > 45) return; segs.push({ m: m, a: a, b: b, ax: Math.abs(du) >= Math.abs(dw) ? 'u' : 'w', dh: dh }); });
+    if (segs.length < 2) return null;
+    var cu = segs.filter(function (s) { return s.ax === 'u'; }).length, axis = cu >= segs.length - cu ? 'u' : 'w', oth = axis === 'u' ? 'w' : 'u';
+    segs = segs.filter(function (s) { return s.ax === axis && Math.abs(s.b[oth] - s.a[oth]) < 0.05 * s.dh; });
+    if (!segs.length) return null;
+    /* frames = clusters along the other axis (tol 10 cm) */
+    var fr = []; segs.slice().sort(function (p, q) { return (p.a[oth] + p.b[oth]) - (q.a[oth] + q.b[oth]); }).forEach(function (s) { var c = (s.a[oth] + s.b[oth]) / 2, F = fr[fr.length - 1]; if (F && Math.abs(c - F.c) < 10) { F.s.push(s); F.c = (F.c * (F.s.length - 1) + c) / F.s.length; } else fr.push({ c: c, s: [s] }); });
+    /* upper envelope of each frame: keep segments not lying under another segment */
+    var top = function (F) { var env = function (x) { var h = -1e9; F.s.forEach(function (s) { var x1 = s.a[axis], x2 = s.b[axis]; if (x < Math.min(x1, x2) - 0.5 || x > Math.max(x1, x2) + 0.5) return; var t = (x - x1) / ((x2 - x1) || 1); h = Math.max(h, s.a.e + t * (s.b.e - s.a.e)); }); return h; };
+      return F.s.filter(function (s) { var xm = (s.a[axis] + s.b[axis]) / 2, hm = (s.a.e + s.b.e) / 2; return hm > env(xm) - 5; }); };
+    var best = null; fr.forEach(function (F) { var T = top(F); if (!T.length) return; var len = T.reduce(function (q, s) { return q + s.dh; }, 0); F.top = T; F.len = len; if (!best || len > best.len + 1) best = F; });
+    var frames = fr.filter(function (F) { return F.top && F.len > 0.6 * best.len; });
+    if (!frames.length) return null;
+    /* profile from the longest frame: x0 / x1 ends, ridge = highest point */
+    var pts = []; best.top.forEach(function (s) { pts.push([s.a[axis], s.a.e]); pts.push([s.b[axis], s.b.e]); });
+    pts.sort(function (p, q) { return p[0] - q[0]; });
+    var x0 = pts[0][0], x1 = pts[pts.length - 1][0], hAt = function (x) { var h = -1e9; best.top.forEach(function (s) { var xa = s.a[axis], xb = s.b[axis]; if (x < Math.min(xa, xb) - 0.5 || x > Math.max(xa, xb) + 0.5) return; var t = (x - xa) / ((xb - xa) || 1); h = Math.max(h, s.a.e + t * (s.b.e - s.a.e)); }); return h; };
+    var r = pts.reduce(function (p, q) { return q[1] > p[1] + 0.5 ? q : p; }, pts[0]), xr = r[0], hr = r[1], h0 = hAt(x0), h1 = hAt(x1);
+    var G = { axis: axis, oth: oth, frames: frames.map(function (F) { return F.c; }), x0: x0, x1: x1, xr: xr, h0: h0, h1: h1, hr: hr, src: 'model', rafters: [].concat.apply([], frames.map(function (F) { return F.top.map(function (s) { return s.m.id; }); })) };
+    return RC.roofFinish(G);
+  };
+  /* manual geometry (m) → G */
+  RC.roofManual = function (S) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {});
+    var W = +S.width * 100, bays = String(S.bays).split(/[,; ]+/).map(Number).filter(function (v) { return v > 0; }).map(function (v) { return v * 100; });
+    if (!bays.length) bays = [600]; var c = [0]; bays.forEach(function (b) { c.push(c[c.length - 1] + b); });
+    var th = (+S.slope || 0) * PI / 180, eave = +S.eave * 100, xr = S.type === 'mono' ? W : Math.min(W, Math.max(0, +S.ridge * 100));
+    var hr = eave + Math.tan(th) * (S.type === 'mono' ? W : Math.max(xr, W - xr));
+    var h0 = S.type === 'mono' ? eave : hr - Math.tan(th) * xr, h1 = S.type === 'mono' ? hr : hr - Math.tan(th) * (W - xr);
+    return RC.roofFinish({ axis: 'u', oth: 'w', frames: c, x0: 0, x1: W, xr: xr, h0: h0, h1: h1, hr: hr, src: 'manual', rafters: [] });
+  };
+  RC.roofFinish = function (G) {
+    G.frames.sort(function (a, b) { return a - b; }); G.bays = []; for (var i = 1; i < G.frames.length; i++) G.bays.push(G.frames[i] - G.frames[i - 1]);
+    G.length = G.frames[G.frames.length - 1] - G.frames[0]; G.width = G.x1 - G.x0;
+    var sl = [], mk = function (id, xe, he) { var dx = Math.abs(G.xr - xe), dh = G.hr - he; if (dx < 20) return; sl.push({ id: id, xe: xe, he: he, xr: G.xr, hr: G.hr, dx: dx, dh: dh, len: Math.hypot(dx, dh), th: Math.atan2(dh, dx), dir: G.xr > xe ? 1 : -1 }); };
+    mk('L', G.x0, G.h0); mk('R', G.x1, G.h1);
+    G.slopes = sl; G.type = sl.length === 2 ? 'gable' : 'mono';
+    return G;
+  };
+
+  /* ---------------- purlin layout on each slope ---------------- */
+  RC.purlinLayout = function (G, S) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {});
+    return G.slopes.map(function (sl) {
+      var L = sl.len / 100, e1 = +S.e1, e2 = G.type === 'gable' ? +S.e2 : +S.e1, use = Math.max(0.01, L - e1 - e2), n = Math.max(2, Math.ceil(use / (+S.smax) - 1e-9) + 1), s = use / (n - 1), lines = [];
+      for (var i = 0; i < n; i++) { var t = e1 + i * s, trib = (i === 0 ? s / 2 + e1 : i === n - 1 ? s / 2 + e2 : s); lines.push({ i: i, t: t, x: sl.xe + sl.dir * t * 100 * Math.cos(sl.th), h: sl.he + t * 100 * Math.sin(sl.th), trib: trib }); }
+      return { sl: sl, L: L, n: n, s: s, lines: lines, tribMax: Math.max.apply(null, lines.map(function (q) { return q.trib; })) };
+    });
+  };
+
+  /* ---------------- cold-formed lipped channel properties (AISI) ---------------- */
+  RC.lcSections = function () {
+    var L = []; (RC.STEEL.families || []).forEach(function (F) { if (F.key !== 'LC') return; F.list.forEach(function (p) { var s = RC.steelSec(p.name); if (s) L.push(s); }); });
+    return L.sort(function (a, b) { return a.w - b.w || a.Sx - b.Sx; });
+  };
+  /* centre-line shear centre x0 + warping constant Cw (AISI Manual, lipped channel), effective section at f = Fc */
+  RC.lcProps = function (s, Fy, E, fc) {
+    var t = s.t, a = s.d - t, b = s.bf - t, c = s.c - t / 2, o = {};
+    var xc = (b * b + 2 * b * c) / (a + 2 * b + 2 * c);                                         /* centroid from web centre-line */
+    var m = b * (3 * a * a * b + c * (6 * a * a - 8 * c * c)) / (a * a * a + 6 * a * a * b + c * (8 * c * c - 12 * a * c + 6 * a * a));
+    o.xc = xc; o.m = m; o.x0 = -(xc + m);
+    o.Cw = a * a * b * b * t / 12 * (2 * a * a * a * b + 3 * a * a * b * b + 48 * Math.pow(c, 4) + 112 * b * c * c * c + 8 * a * c * c * c + 48 * a * b * c * c + 12 * a * a * c * c + 12 * a * a * b * c + 6 * a * a * a * c) / (6 * a * a * b + Math.pow(a + 2 * c, 3) - 24 * a * c * c);
+    o.r0 = Math.sqrt(s.rx * s.rx + s.ry * s.ry + o.x0 * o.x0);
+    /* effective width of the compression flange (AISI S100 1.3 / B4, lip-stiffened) at stress fc */
+    fc = fc || Fy; var r = t, w = s.bf - 2 * (r + t), d = s.c - (r + t), wt = w / t, Sl = 1.28 * Math.sqrt(E / fc), k = 4, RI = 1, nexp = 1 / 3;
+    if (wt > 0.328 * Sl) { var Ia = Math.min(399 * Math.pow(t, 4) * Math.pow(wt / Sl - 0.328, 3), Math.pow(t, 4) * (115 * wt / Sl + 5)), Is = d * d * d * t / 12; RI = Math.min(Is / Ia, 1); nexp = Math.max(0.582 - wt / (4 * Sl), 1 / 3);
+      var Dw = s.c / w; k = Math.min(4, Dw <= 0.25 ? 3.57 * Math.pow(RI, nexp) + 0.43 : (4.82 - 5 * Dw) * Math.pow(RI, nexp) + 0.43); }
+    var lam = 1.052 / Math.sqrt(k) * wt * Math.sqrt(fc / E), rho = lam <= 0.673 ? 1 : (1 - 0.22 / lam) / lam;
+    o.flange = { w: w, wt: wt, S: Sl, k: k, RI: RI, lam: lam, rho: rho, be: rho * w };
+    /* web under stress gradient ψ = 1 (symmetric section): k = 4 + 2(1+ψ)³ + 2(1+ψ) = 24 */
+    var hw = s.d - 2 * (r + t), lw = 1.052 / Math.sqrt(24) * (hw / t) * Math.sqrt(fc / E), rw = lw <= 0.673 ? 1 : (1 - 0.22 / lw) / lw;
+    o.web = { h: hw, ht: hw / t, lam: lw, rho: rw };
+    /* effective section modulus: remove (1-ρ)·w of the compression flange, shift neutral axis (lines method, cm) */
+    var lost = (1 - rho) * w * t, Ix = s.Ix, A = s.A, y = s.d / 2 - t / 2;                    /* lost strip at distance y above centroid */
+    if (lost > 1e-9) { var A2 = A - lost, dy = lost * y / A2; Ix = Ix - lost * y * y + A * 0 - A2 * dy * dy; o.yc = s.d / 2 + dy; o.Se = Ix / o.yc; }
+    else { o.yc = s.d / 2; o.Se = s.Sx; }
+    if (rw < 1) o.Se *= (0.5 + 0.5 * rw);                                                       /* conservative web reduction */
+    o.Sf = s.Sx;
+    return o;
+  };
+
+  /* ---------------- design of one purlin span ----------------
+     P = {L (m), s trib (m), th (rad), qD, qL, qW, Cpu, Cpd, span, nSag, Fy, E, G, Cb, defl, sheetBraced, uplift} */
+  RC.designPurlin = function (sec, P) {
+    var s = typeof sec === 'string' ? RC.steelSec(sec) : sec; if (!s || s.fam !== 'LC') return null;
+    var Fy = +P.Fy, E = +P.E, Gs = +P.G || E / 2.6, L = +P.L, Lcm = L * 100, th = +P.th, c = Math.cos(th), sn = Math.sin(th), tr = +P.s;
+    var cont = P.span === 'cont', n = Math.max(0, Math.round(+P.nSag || 0)), txt = [], chk = [];
+    var wsw = s.w, wD = (+P.qD) * tr + wsw, wL = (+P.qL) * tr * c, wWu = (+P.qW) * (+P.Cpu) * tr, wWd = (+P.qW) * (+P.Cpd || 0) * tr;
+    txt.push('น้ำหนัก (ต่อความยาวแป, tributary s = ' + f(tr, 3) + ' m, θ = ' + f(th * 180 / PI, 2) + '°): wD = qD·s + w(แป) = ' + f(P.qD, 1) + '×' + f(tr, 3) + ' + ' + f(wsw, 2) + ' = <b>' + f(wD, 2) + ' kg/m</b>; wLr = qL·s·cosθ = ' + f(P.qL, 1) + '×' + f(tr, 3) + '×' + f(c, 4) + ' = <b>' + f(wL, 2) + ' kg/m</b>; wW(uplift) = q·Cpu·s = ' + f(P.qW, 1) + '×(' + f(P.Cpu, 2) + ')×' + f(tr, 3) + ' = <b>' + f(wWu, 2) + ' kg/m</b>' + (wWd ? '; wW(down) = ' + f(P.qW, 1) + '×' + f(P.Cpd, 2) + '×' + f(tr, 3) + ' = ' + f(wWd, 2) + ' kg/m' : ''));
+    var CB = [{ id: 'C1', t: 'D + Lr', n: (wD + wL) * c, p: (wD + wL) * sn }, { id: 'C3', t: '0.6D + W (uplift)', n: 0.6 * wD * c + wWu, p: 0.6 * wD * sn }];
+    if (wWd > 0) CB.splice(1, 0, { id: 'C2', t: 'D + 0.75Lr + 0.75W', n: (wD + 0.75 * wL) * c + 0.75 * wWd, p: (wD + 0.75 * wL) * sn });
+    /* moment / shear coefficients */
+    var kM = cont ? 10 : 8, kV = cont ? 0.6 : 0.5, kD = cont ? 1 / 185 : 5 / 384;
+    var Ls = L / (n + 1), kMy = [1 / 8, 1 / 32, 1 / 90, 0.1071 / 16][Math.min(n, 3)], kR = [0, 0.625, 0.3667, 0.2857][Math.min(n, 3)];
+    var LP = RC.lcProps(s, Fy, E, Fy), Om = 1.67, Ov = 1.60;
+    /* strong-axis capacities */
+    var Mfy = LP.Se * Fy / Om / 100;                                                           /* kg·m, flange braced */
+    var Lb = Ls * 100, sey = PI * PI * E / Math.pow(Lb / s.ry, 2), st = (Gs * s.J + PI * PI * E * LP.Cw / (Lb * Lb)) / (s.A * LP.r0 * LP.r0);
+    var Fe = (+P.Cb || 1) * LP.r0 * s.A / s.Sx * Math.sqrt(sey * st), Fc = Fe >= 2.78 * Fy ? Fy : Fe > 0.56 * Fy ? 10 / 9 * Fy * (1 - 10 * Fy / (36 * Fe)) : Fe;
+    var LPc = RC.lcProps(s, Fy, E, Fc), Mltb = LPc.Se * Fc / Om / 100;
+    var Rf = s.d * 10 <= 165 ? 0.70 : s.d * 10 <= 216 ? 0.65 : 0.40; if (cont) Rf = 0.60;
+    var MR = Rf * LP.Se * Fy / Om / 100, Mup = P.uplift === 'R' ? MR : Mltb;
+    var Mgr = P.sheetBraced === false ? Mltb : Mfy;
+    var May = (s.Sy) * Fy / Om / 100;                                                           /* weak axis, full section */
+    var ht = LP.web.h / s.t, lim = Math.sqrt(E * 5.34 / Fy), Fv = ht <= lim ? 0.6 * Fy : ht <= 1.51 * lim ? 0.6 * Math.sqrt(E * 5.34 * Fy) / ht : 0.904 * E * 5.34 / (ht * ht), Va = LP.web.h * s.t * Fv / Ov;
+    txt.push('หน้าตัด ' + s.name + ': A = ' + f(s.A, 3) + ' cm², Ix = ' + f(s.Ix, 2) + ' cm⁴, Sx = ' + f(s.Sx, 3) + ' cm³, Sy = ' + f(s.Sy, 3) + ' cm³, ry = ' + f(s.ry, 3) + ' cm, J = ' + f(s.J, 4) + ' cm⁴, Cw = ' + f(LP.Cw, 1) + ' cm⁶, x0 = ' + f(LP.x0, 3) + ' cm, r0 = √(rx² + ry² + x0²) = ' + f(LP.r0, 3) + ' cm, w = ' + f(s.w, 2) + ' kg/m');
+    txt.push('ปีกรับแรงอัด (AISI 1.3, ขอบพับ B4): w = b − 2(r+t) = ' + f(LP.flange.w * 10, 1) + ' mm, w/t = ' + f(LP.flange.wt, 2) + ', k = ' + f(LP.flange.k, 3) + ', λ = 1.052/√k·(w/t)·√(Fy/E) = 1.052/√' + f(LP.flange.k, 3) + '×' + f(LP.flange.wt, 2) + '×√(' + Fy + '/' + E + ') = ' + f(LP.flange.lam, 3) + (LP.flange.rho < 1 ? ' > 0.673 → ρ = (1 − 0.22/λ)/λ = ' + f(LP.flange.rho, 3) : ' ≤ 0.673 → มีประสิทธิผลเต็ม ρ = 1') + '; เอว h/t = ' + f(LP.web.ht, 1) + ', λ = ' + f(LP.web.lam, 3) + ' → Se = ' + f(LP.Se, 3) + ' cm³');
+    txt.push('Ma (ปีกบนยึดแผ่นหลังคา) = Se·Fy/Ωb = ' + f(LP.Se, 3) + '×' + Fy + '/1.67/100 = <b>' + f(Mfy, 1) + ' kg·m</b>');
+    txt.push('LTB (AISI F2.1, Lb = L/(n+1) = ' + f(L, 2) + '/' + (n + 1) + ' = ' + f(Ls, 3) + ' m): σey = π²E/(Lb/ry)² = π²×' + E + '/(' + f(Lb, 1) + '/' + f(s.ry, 3) + ')² = ' + f(sey, 1) + ' ksc; σt = [GJ + π²ECw/Lb²]/(A·r0²) = [' + Gs + '×' + f(s.J, 4) + ' + π²×' + E + '×' + f(LP.Cw, 1) + '/' + f(Lb, 1) + '²]/(' + f(s.A, 3) + '×' + f(LP.r0, 3) + '²) = ' + f(st, 1) + ' ksc; Fe = Cb·r0·A·√(σey·σt)/Sf = ' + f(P.Cb || 1, 2) + '×' + f(LP.r0, 3) + '×' + f(s.A, 3) + '×√(' + f(sey, 1) + '×' + f(st, 1) + ')/' + f(s.Sx, 3) + ' = ' + f(Fe, 1) + ' ksc → Fc = ' + f(Fc, 1) + ' ksc; Ma = Sc·Fc/Ωb = ' + f(LPc.Se, 3) + '×' + f(Fc, 1) + '/1.67/100 = <b>' + f(Mltb, 1) + ' kg·m</b>' + (P.uplift === 'R' ? '; R-factor (AISI I6.2.1) R = ' + Rf + ' → Ma = R·Se·Fy/Ωb = ' + Rf + '×' + f(LP.Se, 3) + '×' + Fy + '/1.67/100 = <b>' + f(MR, 1) + ' kg·m</b> (ใช้ค่านี้รับแรงยก)' : ''));
+    txt.push('May = Sy·Fy/Ωb = ' + f(s.Sy, 3) + '×' + Fy + '/1.67/100 = <b>' + f(May, 1) + ' kg·m</b>; แรงเฉือน h/t = ' + f(ht, 1) + (ht <= lim ? ' ≤ √(E·kv/Fy) = ' + f(lim, 1) + ' → Fv = 0.6Fy = ' + f(Fv, 0) : ' → Fv = ' + f(Fv, 0)) + ' ksc, Va = h·t·Fv/Ωv = ' + f(LP.web.h, 2) + '×' + f(s.t, 2) + '×' + f(Fv, 0) + '/1.60 = <b>' + f(Va, 0) + ' kg</b>');
+    var worst = 0, rows = [];
+    CB.forEach(function (q) {
+      var Mx = Math.abs(q.n) * L * L / kM, My = Math.abs(q.p) * L * L * kMy, V = Math.abs(q.n) * L * kV, up = q.n < 0, Ma = up ? Mup : Mgr;
+      var rB = Mx / Ma + My / May, rV = V / Va, rMV = cont ? Math.sqrt(Math.pow(Mx / Ma, 2) + rV * rV) : 0, r = Math.max(rB, rV, rMV);
+      worst = Math.max(worst, r);
+      rows.push({ id: q.id, t: q.t, wn: q.n, wp: q.p, Mx: Mx, My: My, V: V, Ma: Ma, rB: rB, rV: rV, rMV: rMV, r: r, up: up });
+      txt.push('<b>' + q.id + ' ' + q.t + '</b>: wn = ' + f(q.n, 2) + ' kg/m (' + (up ? 'แรงยก → ปีกล่างรับแรงอัด' : 'กดลง') + '), wp = ' + f(q.p, 2) + ' kg/m; Mx = wn·L²/' + kM + ' = ' + f(Math.abs(q.n), 2) + '×' + f(L, 2) + '²/' + kM + ' = ' + f(Mx, 1) + ' kg·m; My = wp·L²·' + (n === 0 ? '1/8' : n === 1 ? '1/32' : n === 2 ? '1/90' : '0.107/16') + ' = ' + f(My, 2) + ' kg·m; V = ' + kV + '·wn·L = ' + f(V, 1) + ' kg → Mx/Ma + My/May = ' + f(Mx, 1) + '/' + f(Ma, 1) + ' + ' + f(My, 2) + '/' + f(May, 1) + ' = <b>' + f(rB, 3) + '</b>; V/Va = ' + f(rV, 3) + (cont ? '; √[(M/Ma)² + (V/Va)²] = ' + f(rMV, 3) : '') + ' → <b class="' + (r <= 1 ? 'ok' : 'bad') + '">' + (r <= 1 ? 'PASS' : 'FAIL') + '</b>');
+    });
+    /* deflection: service D + Lr and wind uplift alone (normal component) */
+    var EI = E * s.Ix / 1e4, d1 = kD * (wD + wL) * c * Math.pow(L, 4) / EI * 1e2, d2 = kD * Math.abs(wWu) * Math.pow(L, 4) / EI * 1e2, dl = Lcm / (+P.defl || 180), rD = Math.max(d1, d2) / dl;
+    /* EI in kg·m² (E ksc × I cm⁴ /1e4), δ in cm = (w kg/m × L⁴ m⁴ / EI kg·m²) × 100 */
+    txt.push('การแอ่นตัว: δ = ' + (cont ? 'w·L⁴/(185EI)' : '5wL⁴/(384EI)') + '; D+Lr: ' + f((wD + wL) * c, 2) + ' kg/m → δ = ' + f(d1, 3) + ' cm; W(uplift): ' + f(Math.abs(wWu), 2) + ' kg/m → δ = ' + f(d2, 3) + ' cm; δall = L/' + (+P.defl || 180) + ' = ' + f(Lcm, 0) + '/' + (+P.defl || 180) + ' = ' + f(dl, 3) + ' cm → ratio ' + f(rD, 3) + ' <b class="' + (rD <= 1 ? 'ok' : 'bad') + '">' + (rD <= 1 ? 'PASS' : 'FAIL') + '</b>');
+    worst = Math.max(worst, rD);
+    /* sag rod reaction per purlin line (down-slope), governing combination */
+    var wpMax = Math.max.apply(null, CB.map(function (q) { return Math.abs(q.p); })), Rsag = kR * wpMax * L;
+    if (n) txt.push('Sag rod: แรงต่อแป 1 เส้น (แนวลาด) R = ' + kR + '·wp·L = ' + kR + '×' + f(wpMax, 2) + '×' + f(L, 2) + ' = <b>' + f(Rsag, 1) + ' kg</b> (' + (n === 1 ? '2 ช่วงต่อเนื่อง: 1.25·wp·L/2' : n === 2 ? '3 ช่วงต่อเนื่อง: 1.10·wp·L/3' : '4 ช่วงต่อเนื่อง: 1.143·wp·L/4') + ')');
+    return { sec: s, name: s.name, L: L, s: tr, th: th, n: n, cont: cont, LP: LP, Fc: Fc, Fe: Fe, Ma: { grav: Mgr, up: Mup, y: May, R: MR, ltb: Mltb, braced: Mfy }, Va: Va, rows: rows, defl: { d1: d1, d2: d2, all: dl, r: rD }, ratio: worst, ok: worst <= 1 + 1e-9, Rsag: Rsag, wp: wpMax, w: { D: wD, L: wL, Wu: wWu, Wd: wWd }, txt: txt };
+  };
+
+  /* ---------------- sag rod + turnbuckle ----------------
+     T kg → smallest round bar ≥ min with Ta = 0.33·Fu·Ab (AISC ASD 89 J3.2 threaded part, nominal body area) */
+  RC.designSagRod = function (T, S) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {}); var pick = null, rows = [];
+    RC.ROOF_RODS.forEach(function (d) { if (d < +S.rodMin) return; var Ab = PI * d * d / 400, Ta = 0.33 * (+S.rodFu) * Ab; rows.push({ d: d, Ab: Ab, Ta: Ta }); if (!pick && Ta >= T) pick = { d: d, Ab: Ab, Ta: Ta }; });
+    if (!pick) pick = rows[rows.length - 1];
+    var th = RC.ROOF_THREAD[pick.d] || 'M' + pick.d;
+    return { T: T, d: pick.d, Ab: pick.Ab, Ta: pick.Ta, ratio: T / pick.Ta, ok: T <= pick.Ta + 1e-9, thread: th, bar: 'RB' + pick.d, tb: { thread: th, swl: T * 1.0, note: 'Turnbuckle ' + th + ' — SWL (safe working load) ≥ ' + f(T, 0) + ' kg' },
+      txt: 'T = ' + f(T, 1) + ' kg; RB' + pick.d + ': Ab = π·d²/4 = π×' + f(pick.d / 10, 1) + '²/4 = ' + f(pick.Ab, 3) + ' cm²; Ta = 0.33·Fu·Ab = 0.33×' + S.rodFu + '×' + f(pick.Ab, 3) + ' = ' + f(pick.Ta, 1) + ' kg → T/Ta = ' + f(T / pick.Ta, 3) + ' ' + (T <= pick.Ta ? 'PASS' : 'FAIL') + '; Turnbuckle เกลียว ' + th + ' ต้องรับแรงใช้งาน (SWL) ≥ ' + f(T, 0) + ' kg' };
+  };
+
+  /* ---------------- whole roof: layout + design + groups ---------------- */
+  RC.designRoof = function (G, S, o) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {}); o = o || {};
+    var LY = RC.purlinLayout(G, S), cands = RC.lcSections(), spans = {}, out = { G: G, S: S, LY: LY, spans: [], groups: [], rods: [], warn: [] };
+    G.bays.forEach(function (b) { spans[(b / 100).toFixed(3)] = 1; });
+    var thMax = Math.max.apply(null, G.slopes.map(function (q) { return q.th; })), sMax = Math.max.apply(null, LY.map(function (q) { return q.tribMax; }));
+    var base = function (L, nS) { return { L: L, s: sMax, th: thMax, qD: S.qD, qL: S.qL, qW: S.qW, Cpu: S.Cpu, Cpd: S.Cpd, span: S.span, nSag: nS, Fy: S.Fy, E: S.E, G: S.G, Cb: S.Cb, defl: S.defl, sheetBraced: S.sheetBraced, uplift: S.uplift }; };
+    Object.keys(spans).map(Number).sort(function (a, b) { return a - b; }).forEach(function (L) {
+      var nS = +S.nSag, R = null, tries = S.autoSag ? [nS, nS + 1, nS + 2].filter(function (v) { return v <= 3; }) : [nS];
+      if (S.sec) { tries.some(function (k) { R = RC.designPurlin(S.sec, base(L, k)); return R && R.ok; }); }
+      else tries.some(function (k) { R = null; cands.some(function (c) { var r = RC.designPurlin(c, base(L, k)); if (r && r.ok) { R = r; return true; } return false; }); return !!R; });
+      if (!R) { R = RC.designPurlin(S.sec || cands[cands.length - 1], base(L, tries[tries.length - 1])); out.warn.push('Purlin span ' + f(L, 2) + ' m: no lip channel passes — heaviest shown'); }
+      out.spans.push({ L: L, R: R });
+    });
+    /* groups by section: P1 = heaviest … (systematic, marks used on every drawing) */
+    var bySec = {}; out.spans.forEach(function (q) { (bySec[q.R.name] = bySec[q.R.name] || []).push(q); });
+    Object.keys(bySec).map(function (k) { return bySec[k]; }).sort(function (a, b) { return b[0].R.sec.w - a[0].R.sec.w; }).forEach(function (L, i) { var mk = 'P' + (i + 1); L.forEach(function (q) { q.mark = mk; }); out.groups.push({ mark: mk, sec: L[0].R.name, w: L[0].R.sec.w, spans: L.map(function (q) { return q.L; }), ratio: Math.max.apply(null, L.map(function (q) { return q.R.ratio; })), ok: L.every(function (q) { return q.R.ok; }) }); });
+    var spanOf = function (L) { return out.spans.filter(function (q) { return Math.abs(q.L - L) < 1e-3; })[0]; };
+    /* purlin pieces + quantity */
+    var nLines = LY.reduce(function (q, l) { return q + l.n; }, 0), lap = S.span === 'cont' ? +S.lap : 0;
+    out.pieces = []; G.bays.forEach(function (b, i) { var sp = spanOf(b / 100); out.pieces.push({ bay: i + 1, L: b / 100, mark: sp.mark, sec: sp.R.name, n: nLines, cut: b / 100 + lap }); });
+    out.groups.forEach(function (g) { var P = out.pieces.filter(function (p) { return p.mark === g.mark; }); g.n = P.reduce(function (q, p) { return q + p.n; }, 0); g.Lt = P.reduce(function (q, p) { return q + p.n * p.cut; }, 0); g.kg = g.Lt * g.w; });
+    /* sag rods: per slope, force accumulates from eave towards the anchor (ridge: balanced through a ridge tie) */
+    var nSagUsed = Math.max.apply(null, out.spans.map(function (q) { return q.R.n; }));
+    out.nSag = nSagUsed;
+    if (nSagUsed > 0) {
+      LY.forEach(function (ly, k) {
+        var Lmax = Math.max.apply(null, G.bays) / 100, sp = spanOf(Lmax), kR = [0, 0.625, 0.3667, 0.2857][Math.min(sp.R.n || nSagUsed, 3)];
+        var per = ly.lines.map(function (q) { var wD = (+S.qD) * q.trib + sp.R.sec.w, wL = (+S.qL) * q.trib * Math.cos(ly.sl.th); return kR * (wD + wL) * Math.sin(ly.sl.th) * Lmax; });
+        var T = per.reduce(function (q, v) { return q + v; }, 0), Rd = RC.designSagRod(T, S);
+        out.rods.push({ slope: ly.sl.id, per: per, T: T, R: Rd, anchor: S.anchor, n: nSagUsed, Lseg: ly.s, nLines: ly.n });
+      });
+      /* one rod size for the roof */
+      var big = out.rods.reduce(function (p, q) { return q.R.d > p.R.d ? q : p; }, out.rods[0]); out.rod = big.R; out.rodMark = 'SR1'; out.tbMark = 'TB1';
+      out.rodQty = { lines: G.bays.length * nSagUsed * LY.length, Lt: G.bays.length * nSagUsed * LY.reduce(function (q, l) { return q + l.sl.len / 100; }, 0) };
+      if (G.type === 'gable' && S.anchor === 'ridge') { var Td = Math.abs(out.rods[0].T - (out.rods[1] ? out.rods[1].T : 0)); out.ridgeTie = { T: Math.max.apply(null, out.rods.map(function (r) { return r.T; })), unbalanced: Td }; }
+    }
+    out.ratio = Math.max.apply(null, out.spans.map(function (q) { return q.R.ratio; }).concat(out.rods.map(function (r) { return r.R.ratio; })));
+    out.ok = out.ratio <= 1 + 1e-9;
+    out.kg = out.groups.reduce(function (q, g) { return q + g.kg; }, 0) + (out.rodQty ? out.rodQty.Lt * (0.00617 * out.rod.d * out.rod.d) : 0);
+    return out;
+  };
+
+  /* ---------------- systematic names for steel members ----------------
+     prefixes: SC column, RF rafter (sloped beam), SB horizontal beam, TC truss chord, TW truss web, RB roof brace,
+     WB wall brace, BR other brace, P purlin. Within a prefix: heaviest section = 1, then by position (grid order). */
+  RC.ROOF_PFX = { column: 'SC', rafter: 'RF', beam: 'SB', chord: 'TC', web: 'TW', rbrace: 'RB', wbrace: 'WB', brace: 'BR', purlin: 'P' };
+  RC.roofSysNames = function (list, P) {
+    /* list: {id, n1, n2, type, sec, w} */
+    var at = {}; list.forEach(function (m) { (at[m.n1] = at[m.n1] || []).push(m); (at[m.n2] = at[m.n2] || []).push(m); });
+    var vec = function (m) { var a = P(m.n1), b = P(m.n2), L = Math.hypot(b.u - a.u, b.w - a.w, b.e - a.e) || 1; return [(b.u - a.u) / L, (b.w - a.w) / L, (b.e - a.e) / L, a, b, L]; };
+    var sub = function (m) {
+      var v = vec(m), hz = Math.hypot(v[0], v[1]), vert = hz < 0.05, ang = Math.atan2(Math.abs(v[2]), hz) * 180 / PI;
+      if (m.type === 'column') return 'column';
+      if (m.type === 'purlin') return 'purlin';
+      if (m.type === 'truss') { var coll = [m.n1, m.n2].some(function (n) { return (at[n] || []).some(function (q) { if (q === m || q.type !== 'truss') return false; var u = vec(q); return Math.abs(Math.abs(u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) - 1) < 0.004; }); }); return coll ? 'chord' : 'web'; }
+      if (m.type === 'xbrace' || m.type === 'brace') { if (vert || ang > 30) return 'wbrace'; return ang < 30 && Math.abs(v[2]) < 0.6 && (m.type === 'xbrace') ? 'rbrace' : 'brace'; }
+      if (m.type === 'beam') return vert ? 'column' : ang > 1.5 ? 'rafter' : 'beam';
+      return 'beam';
+    };
+    var key = {}, pos = function (m) { var a = P(m.n1), b = P(m.n2); return [Math.min(a.e, b.e), Math.min(a.w, b.w), Math.min(a.u, b.u)]; };
+    list.forEach(function (m) { var s = sub(m), k = s + '|' + (m.sec || '-'); (key[k] = key[k] || { s: s, sec: m.sec || '-', w: m.w || 0, m: [] }).m.push(m); });
+    var byP = {}; Object.keys(key).forEach(function (k) { var g = key[k], p = RC.ROOF_PFX[g.s] || 'ST'; (byP[p] = byP[p] || []).push(g); });
+    var out = {}, names = [];
+    Object.keys(byP).forEach(function (p) { byP[p].sort(function (a, b) { if (b.w !== a.w) return b.w - a.w; var pa = pos(a.m[0]), pb = pos(b.m[0]); return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]; });
+      byP[p].forEach(function (g, i) { var nm = p + (i + 1); names.push({ name: nm, sec: g.sec, kind: g.s, n: g.m.length }); g.m.forEach(function (m) { out[m.id] = nm; }); }); });
+    return { map: out, names: names };
+  };
+
+  /* ---------------- drawings ---------------- */
+  var dashLine = function (d, x1, y1, x2, y2, ly, dl, gl) { var L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, s = 0; dl = dl || 12; gl = gl || 6; while (s < L) { var e = Math.min(L, s + dl); d.line(x1 + ux * s, y1 + uy * s, x1 + ux * e, y1 + uy * e, ly); s = e + gl; } };
+  var bubble = function (d, x, y, t, r) { d.circ(x, y, r, 'GRID', false); d.text(x, y - r * 0.35, t, r * 0.9, 'GRID', 'middle'); };
+  RC.roofDashLine = dashLine;
+  /* turnbuckle symbol (plan), centred at x,y along unit vector ux,uy */
+  var tbSym = function (d, x, y, ux, uy, k) { var nx = -uy, ny = ux, a = 10 * k, b = 3.5 * k; d.poly([[x - ux * a + nx * b, y - uy * a + ny * b], [x + ux * a + nx * b, y + uy * a + ny * b], [x + ux * a - nx * b, y + uy * a - ny * b], [x - ux * a - nx * b, y - uy * a - ny * b]], 'REBAR', false); d.line(x - ux * a * 0.4 + nx * b, y - uy * a * 0.4 + ny * b, x - ux * a * 0.4 - nx * b, y - uy * a * 0.4 - ny * b, 'REBAR').line(x + ux * a * 0.4 + nx * b, y + uy * a * 0.4 + ny * b, x + ux * a * 0.4 - nx * b, y + uy * a * 0.4 - ny * b, 'REBAR'); };
+  RC.roofTbSym = tbSym;
+
+  /* ROOF FRAMING PLAN — drawing x = along the building (frames 1, 2 …), y = across (eave A → ridge → eave B), cm
+     o: {rafterMark(frameIndex) → text, braces: [{x1,y1,x2,y2 (plan cm), mark}], title} */
+  RC.drawRoofPlan = function (RR, o) {
+    o = o || {}; var d = new RC.Drawing(), G = RR.G, S = RR.S, k = Math.max(1, G.length / 2400), h = 9 * k, fx = function (c) { return c - G.frames[0]; }, fy = function (x) { return x - G.x0; };
+    var Lx = G.length, Wy = G.width, ext = 120 * k;
+    /* grids: frames 1..n (vertical lines), A / B eaves (horizontal) */
+    G.frames.forEach(function (c, i) { var x = fx(c); dashLine(d, x, -ext, x, Wy + ext, 'GRID', 30 * k, 8 * k); bubble(d, x, -ext - 18 * k, String(i + 1), 16 * k); bubble(d, x, Wy + ext + 18 * k, String(i + 1), 16 * k); });
+    [['A', 0], ['B', Wy]].forEach(function (q) { dashLine(d, -ext, q[1], Lx + ext, q[1], 'GRID', 30 * k, 8 * k); bubble(d, -ext - 18 * k, q[1], q[0], 16 * k); });
+    /* eave + ridge lines */
+    d.line(0, 0, Lx, 0, 'CONC').line(0, Wy, Lx, Wy, 'CONC').line(0, 0, 0, Wy, 'CONC').line(Lx, 0, Lx, Wy, 'CONC');
+    if (G.type === 'gable') { var yr = fy(G.xr); d.line(0, yr, Lx, yr, 'CONC'); d.text(Lx + 30 * k, yr, 'RIDGE (สันหลังคา) EL. +' + f(G.hr / 100, 3), h, 'TEXT'); }
+    /* rafters / truss top chords on every frame */
+    G.frames.forEach(function (c, i) { var x = fx(c); d.line(x - 3 * k, 0, x - 3 * k, Wy, 'STIR').line(x + 3 * k, 0, x + 3 * k, Wy, 'STIR');
+      var mk = o.rafterMark ? o.rafterMark(i) : 'RF1'; var tp = { t: 't', x: x - 8 * k, y: Wy * 0.25, s: RC.drawText(mk), h: h, ly: 'TEXT', a: 'middle', rot: 90 }; d.p.push(tp); });
+    /* purlins */
+    var spanOf = function (L) { return RR.spans.filter(function (q) { return Math.abs(q.L - L) < 1e-3; })[0]; };
+    RR.LY.forEach(function (ly) { ly.lines.forEach(function (q) { var y = fy(q.x); d.line(0, y, Lx, y, 'TOPBAR'); }); });
+    /* purlin marks in each bay (first slope, middle line) */
+    G.bays.forEach(function (b, i) { var sp = spanOf(b / 100), x = fx(G.frames[i]) + b / 2, ly = RR.LY[0], q = ly.lines[Math.floor(ly.n / 2)]; d.text(x, fy(q.x) + 4 * k, sp.mark + ' ' + sp.R.name, h * 0.9, 'DIMTXT', 'middle'); });
+    var ly0 = RR.LY[0]; d.text(fx(G.frames[0]) + 10 * k, fy(ly0.lines[0].x) - 14 * k, 'PURLIN @ ' + f(ly0.s, 3) + ' m (ตามแนวลาด) · ' + ly0.n + ' เส้น/ด้าน', h * 0.85, 'DIMTXT');
+    /* sag rods: zig-zag free line at L/(n+1) in every bay, from eave purlin to ridge purlin */
+    if (RR.nSag > 0) {
+      G.bays.forEach(function (b, i) { for (var j = 1; j <= RR.nSag; j++) { var x = fx(G.frames[i]) + b * j / (RR.nSag + 1);
+        RR.LY.forEach(function (ly) { var ya = fy(ly.lines[0].x), yb = fy(ly.lines[ly.n - 1].x); dashLine(d, x, ya, x, yb, 'REBAR', 10 * k, 5 * k); tbSym(d, x, ya + (yb - ya) * 0.06, 0, yb > ya ? 1 : -1, k); }); } });
+      if (G.type === 'gable' && S.anchor === 'ridge') { var yr2 = fy(G.xr); G.bays.forEach(function (b, i) { for (var j = 1; j <= RR.nSag; j++) { var x = fx(G.frames[i]) + b * j / (RR.nSag + 1); d.line(x - 8 * k, yr2, x + 8 * k, yr2, 'REBAR'); } }); }
+      var xs = fx(G.frames[0]) + G.bays[0] / (RR.nSag + 1); d.text(xs + 6 * k, fy(RR.LY[0].lines[1] ? RR.LY[0].lines[1].x : RR.LY[0].lines[0].x) + 14 * k, RR.rodMark + ' ' + RR.rod.bar + ' + ' + RR.tbMark + ' ' + RR.rod.thread, h * 0.85, 'REBAR');
+    }
+    /* roof bracing from the model (projected) */
+    (o.braces || []).forEach(function (q) { var x1 = fx(q.x1), y1 = fy(q.y1), x2 = fx(q.x2), y2 = fy(q.y2), L = Math.hypot(x2 - x1, y2 - y1) || 1; d.line(x1, y1, x2, y2, 'STIR2'); if (q.tb) tbSym(d, (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / L, (y2 - y1) / L, k); if (q.mark) d.text((x1 + x2) / 2 + 6 * k, (y1 + y2) / 2 + 6 * k, q.mark, h * 0.85, 'TEXT'); });
+    /* slope arrows */
+    G.slopes.forEach(function (sl) { var ym = (fy(sl.xe) + fy(sl.xr)) / 2, x = Lx * 0.5, dir = sl.dir; d.line(x, ym + dir * 30 * k, x, ym - dir * 30 * k, 'TEXT').line(x, ym - dir * 30 * k, x - 5 * k, ym - dir * 22 * k, 'TEXT').line(x, ym - dir * 30 * k, x + 5 * k, ym - dir * 22 * k, 'TEXT');
+      d.text(x + 10 * k, ym, 'SLOPE ' + f(Math.tan(sl.th) * 100, 1) + '% (' + f(sl.th * 180 / PI, 1) + '°)', h * 0.85, 'TEXT'); });
+    /* dimensions */
+    G.bays.forEach(function (b, i) { d.dim(fx(G.frames[i]), 0, fx(G.frames[i + 1]), 0, -60 * k, undefined, h); });
+    d.dim(0, 0, Lx, 0, -90 * k, undefined, h);
+    if (G.type === 'gable') { d.dim(0, 0, 0, fy(G.xr), -60 * k, undefined, h).dim(0, fy(G.xr), 0, Wy, -60 * k, undefined, h); }
+    d.dim(0, 0, 0, Wy, -90 * k, undefined, h);
+    d.text(Lx / 2, -ext - 60 * k, o.title || 'ROOF FRAMING PLAN (แปลนโครงหลังคา)', h * 1.8, 'TEXT', 'middle');
+    d.text(Lx / 2, -ext - 80 * k, 'SCALE: N.T.S. · มาตราส่วนตามแผ่น · ระยะเป็นมิลลิเมตร', h, 'TEXT', 'middle');
+    /* legend */
+    var lg = RC.roofLegend(RR, o), lb = lg.bbox(); d.add(lg, Lx + 200 * k - lb.x0, Wy + ext - lb.y1);
+    return d;
+  };
+  RC.roofLegend = function (RR, o) {
+    var rows = RR.groups.map(function (g) { return [g.mark, 'แป (Purlin)', g.sec, String(g.n), f(g.Lt, 1), f(g.kg, 1), g.ok ? 'PASS' : 'FAIL']; });
+    if (RR.rod) { rows.push([RR.rodMark, 'Sag rod', RR.rod.bar + ' (SR24)', String(RR.rodQty.lines), f(RR.rodQty.Lt, 1), f(RR.rodQty.Lt * 0.00617 * RR.rod.d * RR.rod.d, 1), RR.rod.ok ? 'PASS' : 'FAIL']); rows.push([RR.tbMark, 'Turnbuckle', RR.rod.thread + ' SWL ≥ ' + f(RR.rod.T, 0) + ' kg', String(RR.rodQty.lines), '-', '-', RR.rod.ok ? 'PASS' : 'FAIL']); }
+    (o && o.names || []).forEach(function (q) { rows.push([q.name, q.kind, q.sec, String(q.n), '-', '-', '']); });
+    return RC.drawTableD('ROOF MEMBER SCHEDULE (ตารางชิ้นส่วนหลังคา)', [['MARK', 60], ['DESCRIPTION', 110], ['SECTION', 170], ['QTY', 45], ['L (m)', 65], ['kg', 70], ['STATUS', 60]], rows, { bad: function (k) { return rows[k] && rows[k][6] === 'FAIL'; } });
+  };
+  /* PURLIN / SAG ROD / TURNBUCKLE DETAILS (N.T.S., mm labels) */
+  RC.drawRoofDetails = function (RR) {
+    var d = new RC.Drawing(), g = RR.groups[0], s = RC.steelSec(g.sec), k = 4, x = 0;
+    /* 1) purlin section on the rafter with cleat */
+    var H = s.d * 10 / k * 2.2, B = s.bf * 10 / k * 2.2, C = s.c * 10 / k * 2.2, t = Math.max(1.2, s.t * 10 / k * 2.2);
+    d.poly([[B, H - C], [B, H], [0, H], [0, 0], [B, 0], [B, C], [B - t, C], [B - t, t], [t, t], [t, H - t], [B - t, H - t], [B - t, H - C]], 'CONC', false);
+    d.rect(-6, -10, B + 40, 10, 'STIR'); d.text(B + 44, -8, 'RAFTER / TOP CHORD', 7, 'TEXT');
+    d.rect(-14, -2, 8, H * 0.75, 'STIR2'); d.text(-16, H * 0.8, 'CLEAT PL 6 mm + 2-M12', 7, 'TEXT', 'end'); d.circ(-10, H * 0.25, 2.2, 'REBAR', false); d.circ(-10, H * 0.55, 2.2, 'REBAR', false);
+    d.line(-30, H + 4, B + 30, H + 4, 'TOPBAR'); d.text(B + 34, H + 2, 'ROOF SHEET (แผ่นหลังคา)', 7, 'TEXT');
+    d.dim(0, H, B, H, 14, RC.mm(s.bf), 7).dim(0, 0, 0, H, -26, RC.mm(s.d), 7); d.text(B + 4, H - C / 2, 'lip ' + RC.mm(s.c), 6.5, 'DIMTXT'); d.text(B / 2, H / 2, 't ' + f(s.t * 10, 1), 6.5, 'DIMTXT', 'middle');
+    d.text(B / 2, -26, 'DETAIL 1: ' + g.mark + ' ' + g.sec + ' ON RAFTER', 8.5, 'TEXT', 'middle');
+    x = B + 170;
+    /* 2) sag rod + turnbuckle elevation between two purlins */
+    if (RR.rod) { var y0 = 0, gap = 150, r = RR.rod;
+      [0, 1].forEach(function (j) { var yy = y0 + j * gap; d.rect(x, yy, 18, 46, 'CONC'); d.text(x + 22, yy + 20, j ? 'PURLIN (upper)' : 'PURLIN (lower)', 6.5, 'TEXT'); });
+      d.line(x + 9, 46, x + 9, gap, 'REBAR'); d.line(x + 7, 46, x + 7, gap, 'REBAR');
+      d.rect(x + 3, 80, 10, 30, 'REBAR'); d.text(x + 18, 95, RR.tbMark + ' TURNBUCKLE ' + r.thread + ' (SWL ≥ ' + f(r.T, 0) + ' kg)', 6.5, 'REBAR');
+      [46, gap].forEach(function (yy) { d.rect(x + 2, yy - 3, 14, 3, 'STIR'); }); d.text(x + 18, 54, 'NUT + WASHER 2 ด้าน', 6.5, 'TEXT');
+      d.text(x + 18, 130, RR.rodMark + ' ' + r.bar + ' SR24 เกลียว ' + r.thread, 6.5, 'TEXT');
+      d.text(x + 9, -26, 'DETAIL 2: SAG ROD + TURNBUCKLE', 8.5, 'TEXT', 'middle');
+      x += 230;
+      /* 3) ridge tie (gable) */
+      if (RR.G.type === 'gable') { d.line(x, 40, x + 70, 70, 'CONC').line(x + 70, 70, x + 140, 40, 'CONC'); d.rect(x + 50, 46, 10, 20, 'CONC'); d.rect(x + 80, 46, 10, 20, 'CONC'); d.line(x + 60, 56, x + 80, 56, 'REBAR'); d.text(x + 70, 30, 'RIDGE TIE ' + r.bar, 6.5, 'REBAR', 'middle'); d.text(x + 70, -26, 'DETAIL 3: RIDGE PURLINS + TIE', 8.5, 'TEXT', 'middle'); }
+    }
+    return d;
+  };
+
+  /* ---------------- calculation sheet (Thai, full substitution) ---------------- */
+  RC.roofReport = function (RR) {
+    var G = RR.G, S = RR.S, h = '';
+    h += '<h3>1) รูปทรงหลังคา (Roof geometry) — ' + (G.src === 'model' ? 'อ่านจากโมเดล (จันทัน / คอร์ดบนของโครงถัก)' : 'กำหนดเอง') + '</h3><table class="rep"><tr><th>รายการ</th><th>ค่า</th></tr>' +
+      '<tr><td>ชนิด</td><td>' + (G.type === 'gable' ? 'หลังคาจั่ว 2 ด้าน (Gable)' : 'หลังคาเพิงด้านเดียว (Mono-slope)') + '</td></tr><tr><td>ความกว้าง (ตามจันทัน)</td><td>' + f(G.width / 100, 3) + ' m</td></tr><tr><td>ความยาวอาคาร / จำนวนช่วง</td><td>' + f(G.length / 100, 3) + ' m / ' + G.bays.length + ' ช่วง (' + G.bays.map(function (b) { return f(b / 100, 2); }).join(', ') + ' m)</td></tr>' +
+      G.slopes.map(function (sl) { return '<tr><td>ด้าน ' + sl.id + '</td><td>θ = atan(' + f(sl.dh, 1) + '/' + f(sl.dx, 1) + ') = ' + f(sl.th * 180 / PI, 2) + '°, ยาวตามลาด = √(' + f(sl.dx, 1) + '² + ' + f(sl.dh, 1) + '²) = ' + f(sl.len / 100, 3) + ' m</td></tr>'; }).join('') + '</table>';
+    h += '<h3>2) การวางแป (Purlin layout)</h3><table class="rep"><tr><th>ด้าน</th><th>ยาวลาด L (m)</th><th>จำนวนเส้น n</th><th>ระยะ s (m)</th><th>tributary สูงสุด (m)</th></tr>' + RR.LY.map(function (ly) { return '<tr><td>' + ly.sl.id + '</td><td>' + f(ly.L, 3) + '</td><td>n = ⌈(L − e1 − e2)/smax⌉ + 1 = ⌈(' + f(ly.L, 3) + ' − ' + f(S.e1, 2) + ' − ' + f(RR.G.type === 'gable' ? S.e2 : S.e1, 2) + ')/' + f(S.smax, 2) + '⌉ + 1 = ' + ly.n + '</td><td>' + f(ly.s, 3) + '</td><td>' + f(ly.tribMax, 3) + '</td></tr>'; }).join('') + '</table>';
+    h += '<p class="ref">น้ำหนัก: qD = ' + S.qD + ' kg/m² (แผ่นหลังคา + ฉนวน ตามพื้นที่ลาด), qL = ' + S.qL + ' kg/m² (หลังคา ตามกฎกระทรวง 2566, พื้นที่ฉาย), แรงลม q = ' + S.qW + ' kg/m² Cpu = ' + S.Cpu + (+S.Cpd ? ', Cpd = ' + S.Cpd : '') + ' · มาตรฐาน AISI S100 (ASD) Ωb = 1.67, Ωv = 1.60, Fy = ' + S.Fy + ' ksc (มอก. 1228 SSC400) · ' + (S.span === 'cont' ? 'แปต่อเนื่อง (ทาบ ' + S.lap + ' m)' : 'แปช่วงเดียว (simple span)') + '</p>';
+    RR.spans.forEach(function (q, i) { h += '<h3>3.' + (i + 1) + ') แป ' + q.mark + ' ช่วง L = ' + f(q.L, 3) + ' m — ' + q.R.name + ' · Sag rod ' + q.R.n + ' แนว/ช่วง → <b class="' + (q.R.ok ? 'ok' : 'bad') + '">' + (q.R.ok ? 'PASS' : 'FAIL') + '</b> ratio ' + f(q.R.ratio, 3) + '</h3><div class="calc">' + q.R.txt.join('<br>') + '</div>'; });
+    if (RR.rods.length) {
+      h += '<h3>4) Sag rod + Turnbuckle</h3><div class="calc">';
+      RR.rods.forEach(function (r) { h += 'ด้าน ' + r.slope + ': แรงจากแปแต่ละเส้น (ล่าง → บน) = ' + r.per.map(function (v) { return f(v, 1); }).join(' + ') + ' = <b>T = ' + f(r.T, 1) + ' kg</b> (สะสมไปยึดที่' + (r.anchor === 'ridge' ? 'สันหลังคา' : 'ชายคา') + ')<br>' + r.R.txt + '<br>'; });
+      if (RR.ridgeTie) h += 'Ridge tie: แรงจาก 2 ด้านถ่ายผ่านเหล็กยึดที่สัน T = ' + f(RR.ridgeTie.T, 1) + ' kg, ส่วนต่าง (ต้องถ่ายเข้าจันทัน) = ' + f(RR.ridgeTie.unbalanced, 1) + ' kg<br>';
+      h += 'ใช้ <b>' + RR.rodMark + ' ' + RR.rod.bar + '</b> + <b>' + RR.tbMark + ' Turnbuckle ' + RR.rod.thread + '</b> ทุกแนว (' + RR.rodQty.lines + ' แนว, ยาวรวม ' + f(RR.rodQty.Lt, 1) + ' m)</div>';
+    }
+    h += '<h3>5) สรุปชิ้นส่วนหลังคา</h3><table class="rep"><tr><th>Mark</th><th>Section</th><th>ช่วง (m)</th><th>จำนวน (ท่อน)</th><th>ยาวรวม (m)</th><th>น้ำหนัก (kg)</th><th>ratio</th><th>Status</th></tr>' + RR.groups.map(function (g) { return '<tr><td>' + g.mark + '</td><td>' + g.sec + '</td><td>' + g.spans.map(function (v) { return f(v, 2); }).join(', ') + '</td><td>' + g.n + '</td><td>' + f(g.Lt, 1) + '</td><td>' + f(g.kg, 1) + '</td><td>' + f(g.ratio, 3) + '</td><td class="' + (g.ok ? 'ok' : 'bad') + '">' + (g.ok ? 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table>';
+    if (RR.warn.length) h += '<p class="bad">' + RR.warn.join('<br>') + '</p>';
+    return h;
+  };
+})(RC);
+
 /* ==== etabs.js ==== */
 /* ============================================================
  * etabs.js — v1.5 RCDC_ETABS mode
@@ -6377,7 +6738,13 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>8) ชุดแบบโครงสร้างเหล็กรูปพรรณ</b> Reports → <b>ชุดแบบเหล็กรูปพรรณ (Steel Drawing Set)</b>: เลือกความยาวเหล็กขาย 6 หรือ 12 m → ได้ Framing Plan + Elevation ทุกแนว (Grid line + bubble, ระยะช่วง, EL. ระดับ, ตำแหน่งต่อเหล็ก SP + ระยะจากกริด), ตาราง Section Schedule ตามชื่อกลุ่ม, Steel Cut List (CSV/DXF), แบบขยายหน้าตัด, ชุดรวม. ตัวอย่างทดสอบ: คานยาวต่อเนื่อง 24 m เหล็กยาว 12 m → ต่อที่จุดต่อสุดท้ายก่อนเกิน 12 m ที่ <b>8 m และ 16 m</b> → ชิ้นตัด 8,000 mm × 3; น้ำหนักรวมโครง 3 ช่วง × 2 ชั้น = <b>7,910.7 kg</b> (ตรงกับคำนวณมือ)' },
         { x: '<b>9) สีแบบ (Drawing Colors)</b> Modify → <b>สีแบบ / Drawing Colors</b>: ค่าเริ่มต้น กรอบ/คอนกรีต = ขาว (ACI 7), ตัวหนังสือ/รายการ = น้ำเงิน (ACI 5), ค่าที่ระบุ/ตัวเลขระยะ = ชมพู (ACI 6). เลือกสีแต่ละ Layer ได้ ใช้ทั้งบนจอและ DXF; ปุ่ม Default กลับค่าเดิม' }
       ] },
-    { id: 'faq', t: '20. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
+    { id: 'v274', t: '20. ใหม่ใน v2.7.4 — เลือกชิ้นส่วนแบบลากครอบได้ทันทีในทุก Layout', p: 'แก้ปัญหา “เลือกครอบไม่ได้”: เดิมการลากในโหมดคลิกเป็นการเลื่อนภาพ (ต้องกด Shift ค้างจึงจะครอบ) ตอนนี้ลากเมาส์ปุ่มซ้ายบน Layout = เลือกแบบครอบทันทีเหมือน AutoCAD ใช้ได้ทั้งเมาส์ ปากกา และจอสัมผัส', s: [
+        { x: '<b>ขั้นตอนใช้งาน</b> ① เปิด Layout ของ เสา / คาน / พื้น / ฐานราก / Pile cap / เหล็กรูปพรรณ ② <b>ลากจากซ้ายไปขวา</b> (กรอบเส้นทึบสีฟ้า) = Window เลือกเฉพาะชิ้นที่อยู่ในกรอบทั้งชิ้น ③ <b>ลากจากขวาไปซ้าย</b> (กรอบเส้นประสีเขียว) = Crossing เลือกทุกชิ้นที่แตะกรอบ ④ กด <b>Shift</b> ค้างขณะลาก = เพิ่มเข้าชุดที่เลือก, <b>Ctrl</b> = เอาออก ⑤ <b>Alt+ลาก</b> หรือปุ่ม <b>อิสระ</b> = วาดเส้นรอบแบบ Lasso ⑥ กดปุ่ม <b>จัดกลุ่ม (n)</b> เพื่อตั้งชื่อกลุ่มและออกแบบ' },
+        { x: '<b>เลื่อนภาพ (Pan)</b>: ลากด้วย<b>ปุ่มกลางเมาส์ (ล้อ)</b> หรือกด <b>Space ค้าง + ลาก</b> ได้ทุกโหมด หรือกดปุ่ม <b>Pan</b> (รูปมือ) บนแถบเครื่องมือ Layout แล้วลากปุ่มซ้าย กดปุ่ม Pan อีกครั้งเพื่อกลับไปโหมดเลือก · หมุนล้อ = ซูม' },
+        { x: '<b>ครอบแล้วไม่โดนชิ้นไหนทั้งชิ้น</b> (เช่นลากกรอบเล็กกลางคานยาว): โปรแกรมเปลี่ยนเป็น Crossing ให้อัตโนมัติและแจ้งที่แถบสถานะ “ใช้แบบแตะกรอบ (Crossing) แทน”' },
+        { x: '<b>ตัวอย่างจริง (โมเดลตัวอย่าง STAAD 10 ชั้น)</b>: Design Element = Beam, ชั้น 1 → ลากซ้าย→ขวาครอบทั้งแปลน = เลือกคานครบทุกตัวในชั้น → ปุ่มจัดกลุ่มแสดงจำนวนที่เลือก → ตั้งชื่อ B9 → ได้ชื่อ B9-1 (25x50), B9-2 (25x50) … · ลากขวา→ซ้ายจากกลางแปลน = เลือกคานที่แตะกรอบครึ่งซ้าย · Ctrl+ลากครอบทั้งแปลน = ล้างที่เลือกทั้งหมด' },
+      ] },
+    { id: 'faq', t: '21. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
         { x: '<b>เสาไม่ผ่าน “Max reinforcement insufficient”</b>: ขยายหน้าตัด (Modify → Redesign Section หรือแก้ใน Column Size) แล้วกลับไปวิเคราะห์ใน STAAD/ETABS ใหม่ ถ้าเห็นข้อความ “capped at 1.4 × first-order” แปลว่าโครงสร้างอ่อนต่อแรงด้านข้างเกินไปตาม §6.2.6 ต้องเพิ่มความแข็ง' },
         { x: '<b>ผลต่างจาก RCDC</b>: ให้ตรวจการตั้งค่าเหล่านี้ให้เหมือนกัน — Frame (Auto/Braced/Sway), k, Minimum eccentricity, cover (RCDC วัดถึงผิวเหล็กยืน ส่วนโปรแกรมนี้วัดถึงผิวเหล็กปลอก), ขนาดเหล็กที่อนุญาต และ combination ที่เลือก ผลทดสอบกับ RCDC 2023 บนโมเดล TEST-10F (200 ต้น, แรงจาก STAAD ชุดเดียวกัน) พบว่า ratio ต่างกันไม่เกิน ±0.05 จำนวน 172 ต้น' },
@@ -7430,8 +7797,8 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
 
   /* ================= CAD LAYOUT (black) ================= */
   function buildCadHdr(el) {
-    el.innerHTML = (st.A && (st.mod === 'beam' || st.mod === 'column') ? '<button data-c="frc" title="แสดงแรง (Force diagram) ของชั้นนี้ — P V2 V3 T M2 M3" style="width:auto;padding:0 6px;font-weight:600">M V แรง</button>' : '') + '<button data-c="dxf" title="Save layout as DXF">' + ic('save') + '</button><button data-c="in" title="Zoom in">' + ic('zin') + '</button><button data-c="out" title="Zoom out">' + ic('zout') + '</button><button data-c="fit" title="Zoom extents">' + ic('zoom') + '</button><button data-c="pan" title="Pan: drag with mouse">' + ic('pan') + '</button><button data-c="grid" title="Grid lines">' + ic('grid') + '</button>' + (st.M && st.mod !== 'tank' ? '<span class="selTools" style="display:inline-flex;gap:2px;margin:0 4px">' + [['click', 'คลิก', 'เลือกแบบคลิก (Ctrl/Shift = เพิ่ม/ลด)'], ['box', 'ครอบ', 'เลือกแบบครอบ: ซ้าย→ขวา = Window · ขวา→ซ้าย = Crossing'], ['lasso', 'อิสระ', 'เลือกแบบอิสระ (Lasso)']].map(function (q) { return '<button data-c="st_' + q[0] + '" title="' + q[2] + '" style="width:auto;padding:0 6px' + ((st.selTool || 'click') === q[0] ? ';background:#ffcf70;font-weight:700' : '') + '">' + q[1] + '</button>'; }).join('') + (st.mod !== 'footing' && st.mod !== 'pilecap' ? '<button data-c="sgrp" title="จัดกลุ่มชิ้นส่วนที่เลือก (ตั้งชื่อ + ออกแบบตามกลุ่ม / แยก)" style="width:auto;padding:0 6px;font-weight:600">จัดกลุ่ม (' + selIds().length + ')</button>' : '') + '<button data-c="sauto" title="จัดกลุ่มอัตโนมัติแบบประหยัด" style="width:auto;padding:0 6px">Auto ประหยัด</button>' + (st.mod === 'beam' ? '<button data-c="bname" title="ตั้งชื่อคานทุกชั้น: B1-1, B1-2 … (ขนาด)" style="width:auto;padding:0 6px">ชื่อคาน Auto</button>' : '') + '<button data-c="sclr" title="ล้างที่เลือก" style="width:auto;padding:0 6px">ล้าง</button></span>' : '') + (st.A && (st.mod === 'footing' || st.mod === 'pilecap') ? '<button data-c="fpick" title="โหมดเลือกฐานราก (คลิกหลายต้น)" style="width:auto;padding:0 6px' + (st.fpickMode ? ';background:#ffcf70' : '') + '">เลือกฐานราก</button><button data-c="fasg" title="รวมฐานรากที่เลือกเป็นกลุ่ม" style="width:auto;padding:0 6px;font-weight:600">Assign Group (' + Object.keys(st.fpick || {}).length + ')</button><button data-c="fgrp" title="Footing Groups — Auto / Edit" style="width:auto;padding:0 6px">Groups…</button>' : '') + '<span class="sp"></span><span class="hint">click = select · Shift+drag = ครอบ · Alt+drag = อิสระ · wheel = zoom · drag = pan · ' + (st.M ? esc(st.mod === 'footing' ? 'Foundation' : lvName(Math.max(0, st.level))) : '') + '</span>';
-    el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var c = b.dataset.c, cv = el.parentElement.querySelector('canvas'), r = cv.getBoundingClientRect(); if (c === 'in' || c === 'out') { var k = c === 'in' ? 1.25 : 0.8; st.cam.ox = r.width / 2 - (r.width / 2 - st.cam.ox) * k; st.cam.oy = r.height / 2 - (r.height / 2 - st.cam.oy) * k; st.cam.s *= k; draw(); } else if (c === 'fit') { fit(); draw(); } else if (c === 'grid') toggleGrid(); else if (c === 'dxf') layoutDXF(); else if (c === 'fpick') footingPickMode(!st.fpickMode); else if (c === 'fasg') footAssignDlg(); else if (c === 'fgrp') footingGroupDlg(); else if (c === 'pan') selTool('click'); else if (c.indexOf('st_') === 0) selTool(c.slice(3)); else if (c === 'sgrp') selGroupAction(); else if (c === 'sauto') selAutoDlg(); else if (c === 'sclr') { selClear(); selRefresh(); } else if (c === 'bname') beamAutoNames(); else if (c === 'frc') { fdState(); var li = Math.max(0, st.level), lv = st.M.levels[li]; if (st.mod === 'beam' && lv) { st.fd.view = { kind: 'plan', li: li, e0: lv.elev }; st.fd.k = 'M3'; } else { var ss = st.sel && st.FE.mem[st.sel.id], pu = ss ? st.M.P(ss.n1) : null; st.fd.view = pu ? { kind: 'elevX', g: Math.round(pu.w) } : { kind: '3d', az: -0.65, el: 0.5 }; st.fd.k = 'M3'; } st.fd.cam = null; st.fd.values = true; if (st.sel && st.FE.mem[st.sel.id]) { st.fd.sel = st.sel.id; st.fd.x = 0; } openForceDiagrams(); } };
+    el.innerHTML = (st.A && (st.mod === 'beam' || st.mod === 'column') ? '<button data-c="frc" title="แสดงแรง (Force diagram) ของชั้นนี้ — P V2 V3 T M2 M3" style="width:auto;padding:0 6px;font-weight:600">M V แรง</button>' : '') + '<button data-c="dxf" title="Save layout as DXF">' + ic('save') + '</button><button data-c="in" title="Zoom in">' + ic('zin') + '</button><button data-c="out" title="Zoom out">' + ic('zout') + '</button><button data-c="fit" title="Zoom extents">' + ic('zoom') + '</button><button data-c="pan" title="Pan: ลากเพื่อเลื่อนภาพ (หรือ ลากปุ่มกลางเมาส์ / Space+ลาก ได้ทุกโหมด)"' + (st.selTool === 'pan' ? ' style="background:#ffcf70"' : '') + '>' + ic('pan') + '</button><button data-c="grid" title="Grid lines">' + ic('grid') + '</button>' + (st.M && st.mod !== 'tank' ? '<span class="selTools" style="display:inline-flex;gap:2px;margin:0 4px">' + [['click', 'คลิก', 'เลือกแบบคลิก + ลากครอบได้ทันที (Ctrl/Shift = เพิ่ม/ลด)'], ['box', 'ครอบ', 'เลือกแบบครอบ: ซ้าย→ขวา = Window · ขวา→ซ้าย = Crossing'], ['lasso', 'อิสระ', 'เลือกแบบอิสระ (Lasso)']].map(function (q) { return '<button data-c="st_' + q[0] + '" title="' + q[2] + '" style="width:auto;padding:0 6px' + ((st.selTool || 'click') === q[0] ? ';background:#ffcf70;font-weight:700' : '') + '">' + q[1] + '</button>'; }).join('') + (st.mod !== 'footing' && st.mod !== 'pilecap' ? '<button data-c="sgrp" title="จัดกลุ่มชิ้นส่วนที่เลือก (ตั้งชื่อ + ออกแบบตามกลุ่ม / แยก)" style="width:auto;padding:0 6px;font-weight:600">จัดกลุ่ม (' + selIds().length + ')</button>' : '') + '<button data-c="sauto" title="จัดกลุ่มอัตโนมัติแบบประหยัด" style="width:auto;padding:0 6px">Auto ประหยัด</button>' + (st.mod === 'beam' ? '<button data-c="bname" title="ตั้งชื่อคานทุกชั้น: B1-1, B1-2 … (ขนาด)" style="width:auto;padding:0 6px">ชื่อคาน Auto</button>' : '') + '<button data-c="sclr" title="ล้างที่เลือก" style="width:auto;padding:0 6px">ล้าง</button></span>' : '') + (st.A && (st.mod === 'footing' || st.mod === 'pilecap') ? '<button data-c="fpick" title="โหมดเลือกฐานราก (คลิกหลายต้น)" style="width:auto;padding:0 6px' + (st.fpickMode ? ';background:#ffcf70' : '') + '">เลือกฐานราก</button><button data-c="fasg" title="รวมฐานรากที่เลือกเป็นกลุ่ม" style="width:auto;padding:0 6px;font-weight:600">Assign Group (' + Object.keys(st.fpick || {}).length + ')</button><button data-c="fgrp" title="Footing Groups — Auto / Edit" style="width:auto;padding:0 6px">Groups…</button>' : '') + '<span class="sp"></span><span class="hint">click = เลือก · ลาก = ครอบ (ซ้าย→ขวา Window · ขวา→ซ้าย Crossing) · Alt+ลาก = อิสระ · Shift = เพิ่ม · Ctrl = ลด · wheel = zoom · ปุ่มกลาง/Space+ลาก = เลื่อนภาพ · ' + (st.M ? esc(st.mod === 'footing' ? 'Foundation' : lvName(Math.max(0, st.level))) : '') + '</span>';
+    el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var c = b.dataset.c, cv = el.parentElement.querySelector('canvas'), r = cv.getBoundingClientRect(); if (c === 'in' || c === 'out') { var k = c === 'in' ? 1.25 : 0.8; st.cam.ox = r.width / 2 - (r.width / 2 - st.cam.ox) * k; st.cam.oy = r.height / 2 - (r.height / 2 - st.cam.oy) * k; st.cam.s *= k; draw(); } else if (c === 'fit') { fit(); draw(); } else if (c === 'grid') toggleGrid(); else if (c === 'dxf') layoutDXF(); else if (c === 'fpick') footingPickMode(!st.fpickMode); else if (c === 'fasg') footAssignDlg(); else if (c === 'fgrp') footingGroupDlg(); else if (c === 'pan') selTool(st.selTool === 'pan' ? 'click' : 'pan'); else if (c.indexOf('st_') === 0) selTool(c.slice(3)); else if (c === 'sgrp') selGroupAction(); else if (c === 'sauto') selAutoDlg(); else if (c === 'sclr') { selClear(); selRefresh(); } else if (c === 'bname') beamAutoNames(); else if (c === 'frc') { fdState(); var li = Math.max(0, st.level), lv = st.M.levels[li]; if (st.mod === 'beam' && lv) { st.fd.view = { kind: 'plan', li: li, e0: lv.elev }; st.fd.k = 'M3'; } else { var ss = st.sel && st.FE.mem[st.sel.id], pu = ss ? st.M.P(ss.n1) : null; st.fd.view = pu ? { kind: 'elevX', g: Math.round(pu.w) } : { kind: '3d', az: -0.65, el: 0.5 }; st.fd.k = 'M3'; } st.fd.cam = null; st.fd.values = true; if (st.sel && st.FE.mem[st.sel.id]) { st.fd.sel = st.sel.id; st.fd.x = 0; } openForceDiagrams(); } };
   }
   function cvs() { return [$('cvIn'), $('cvOut')].filter(function (c) { return c && c.offsetParent !== null; }); }
   function resizeCv() { cvs().forEach(function (cv) { var r = cv.parentElement.getBoundingClientRect(), dp = window.devicePixelRatio || 1; cv.width = Math.max(10, r.width * dp); cv.height = Math.max(10, r.height * dp); cv.getContext('2d').setTransform(dp, 0, 0, dp, 0, 0); }); if (!st.fitted && st.M) { fit(); st.fitted = true; } draw(); }
@@ -7543,7 +7910,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
      selection store: footing / pilecap → st.fpick · steel → st.selS · column / beam / slab → st.msel[mod] (ids as in the layout hits) */
   function selSet(mod) { mod = mod || st.mod; if (mod === 'footing' || mod === 'pilecap') return st.fpick = st.fpick || {}; if (mod === 'steel') return st.selS = st.selS || {}; st.msel = st.msel || {}; return st.msel[mod] = st.msel[mod] || {}; }
   function selIds(mod) { mod = mod || st.mod; var S = selSet(mod); return Object.keys(S).filter(function (k) { return S[k]; }).map(function (k) { return mod === 'slab' ? k : +k; }); }
-  function selValid(mod, id) { if (mod === 'tank') return false; if (mod === 'slab') return typeof id === 'string'; if (typeof id !== 'number') return false; if (mod === 'beam') return !!(st.FE.mem[id] && st.FE.mem[id].type === 'beam'); return true; }
+  function selValid(mod, id) { if (mod === 'tank') return false; if (mod === 'slab') return typeof id === 'string'; if (mod === 'steel') return id !== undefined && id !== null && id !== ''; if (typeof id === 'string' && /^\d+$/.test(id)) id = +id; if (typeof id !== 'number') return false; if (mod === 'beam') return !!(st.FE.mem[id] && st.FE.mem[id].type === 'beam'); return true; }
   function selClear(mod) { mod = mod || st.mod; var S = selSet(mod); Object.keys(S).forEach(function (k) { delete S[k]; }); }
   function selRefresh(note) {
     var n = selIds().length;
@@ -7572,6 +7939,10 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       if (ok) { seen[h.id] = 1; out.push(h.id); } });
     return out;
   }
+  function selPickBox(cvId, kind, pts) { /* v2.7.4: a window (L→R) that encloses nothing falls back to crossing, so a drag across members always picks them */
+    var ids = selPick(cvId, kind, pts); if (ids.length || kind !== 'box' || pts.length < 2 || pts[pts.length - 1][0] < pts[0][0]) return ids;
+    var b = pts[pts.length - 1], q = [[b[0], pts[0][1]], [pts[0][0], b[1]]]; ids = selPick(cvId, 'box', q); if (ids.length) msg('ไม่มีชิ้นส่วนอยู่ในกรอบทั้งชิ้น → ใช้แบบแตะกรอบ (Crossing) แทน: ' + ids.length + ' ชิ้น'); return ids;
+  }
   function selApply(ids, how) { var S = selSet(); if (how === 'set') selClear(); ids.forEach(function (id) { if (how === 'sub') delete S[id]; else S[id] = 1; }); selRefresh(); }
   function selOverlay(cv) { /* highlight of the multi-selection on column / beam / slab layouts (footing + steel draw their own) */
     var mod = st.mod; if (mod !== 'column' && mod !== 'beam' && mod !== 'slab') return; var S = selSet(mod), ks = Object.keys(S); if (!ks.length) return;
@@ -7587,7 +7958,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     else { var a = P[0], b = P[P.length - 1], win = b[0] >= a[0]; ctx.strokeStyle = win ? '#3c8cff' : '#2ecc40'; ctx.fillStyle = win ? 'rgba(60,140,255,0.12)' : 'rgba(46,204,64,0.12)'; ctx.lineWidth = 1.5; if (!win) ctx.setLineDash([6, 3]); ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
     ctx.restore();
   }
-  function selTool(t) { st.selTool = t; renderAll(); msg({ click: 'โหมดคลิก: คลิก = เลือก 1 ชิ้น · Ctrl/Shift+คลิก = เพิ่ม/ลด · Shift+ลาก = ครอบ · Alt+ลาก = อิสระ · ลาก = เลื่อนภาพ', box: 'โหมดครอบ: ลากซ้าย→ขวา = เลือกที่อยู่ในกรอบทั้งชิ้น (Window) · ขวา→ซ้าย = เลือกที่แตะกรอบ (Crossing) · Shift = เพิ่ม · Ctrl = ลด', lasso: 'โหมดอิสระ (Lasso): ลากวาดรูปปิดรอบชิ้นส่วน (จุดกึ่งกลางอยู่ในรูป) · Shift = เพิ่ม · Ctrl = ลด' }[t]); }
+  function selTool(t) { st.selTool = t; renderAll(); msg({ click: 'โหมดคลิก: คลิก = เลือก 1 ชิ้น · ลาก = ครอบ (ซ้าย→ขวา = Window ทั้งชิ้นอยู่ในกรอบ · ขวา→ซ้าย = Crossing แตะกรอบ) · Alt+ลาก = อิสระ · Shift = เพิ่ม · Ctrl = ลด · ปุ่มกลาง/Space+ลาก = เลื่อนภาพ', box: 'โหมดครอบ: ลากซ้าย→ขวา = เลือกที่อยู่ในกรอบทั้งชิ้น (Window) · ขวา→ซ้าย = เลือกที่แตะกรอบ (Crossing) · Shift = เพิ่ม · Ctrl = ลด', lasso: 'โหมดอิสระ (Lasso): ลากวาดรูปปิดรอบชิ้นส่วน (จุดกึ่งกลางอยู่ในรูป) · Shift = เพิ่ม · Ctrl = ลด', pan: 'โหมดเลื่อนภาพ (Pan): ลากเพื่อเลื่อนภาพ · กดปุ่ม Pan อีกครั้งเพื่อกลับไปโหมดเลือก' }[t]); }
   /* group the current selection: footing / pile cap → Assign Group; steel → steel group (design by group or each); column / beam / slab → name group (+ marks) and design group or individual */
   function selGroupAction() {
     var mod = st.mod, ids = selIds(mod); if (!ids.length) { msg('เลือกชิ้นส่วนก่อน (คลิก / ครอบ / อิสระ)', true); return; }
@@ -7738,9 +8109,26 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     return best;
   }
   var drag = null;
-  $('ws').addEventListener('mousedown', function (e) { if (e.target.tagName !== 'CANVAS') return; var r0 = e.target.getBoundingClientRect(), t = st.selTool || 'click', sm = e.target.id !== 'fdCv' && st.mod !== 'tank' && (t !== 'click' || e.shiftKey || e.altKey) ? (t === 'lasso' || (t === 'click' && e.altKey) ? 'lasso' : 'box') : null; drag = { x: e.clientX, y: e.clientY, moved: false, cv: e.target, sel: sm, how: e.ctrlKey || e.metaKey ? 'sub' : e.shiftKey ? 'add' : 'set', pts: [[e.clientX - r0.left, e.clientY - r0.top]] }; });
-  window.addEventListener('mousemove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true; if (drag.sel) { if (drag.moved) { var r1 = drag.cv.getBoundingClientRect(), q = [e.clientX - r1.left, e.clientY - r1.top]; if (drag.sel === 'lasso') drag.pts.push(q); else drag.pts = [drag.pts[0], q]; draw(); } return; } if (drag.moved) { st.cam.ox += dx; st.cam.oy += dy; drag.x = e.clientX; drag.y = e.clientY; draw(); } });
-  window.addEventListener('mouseup', function (e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = null; var ids = selPick(d0.cv.id, d0.sel, d0.pts); selApply(ids, d0.how); return; } if (drag && !drag.moved) { var r = drag.cv.getBoundingClientRect(), h = hitTest(drag.cv.id, e.clientX - r.left, e.clientY - r.top), mk = e.ctrlKey || e.shiftKey || e.metaKey; if (h) { if (st.mod === 'steel') { st.selS = mk ? (st.selS || {}) : {}; if (mk && st.selS[h.id]) delete st.selS[h.id]; else st.selS[h.id] = 1; } else if ((st.mod === 'column' || st.mod === 'beam' || st.mod === 'slab') && selValid(st.mod, h.id)) { var S = selSet(); if (!mk) selClear(); if (mk && S[h.id]) delete S[h.id]; else S[h.id] = 1; } select(h.id); if ((st.mod === 'footing' || st.mod === 'pilecap') && (st.fpickMode || mk)) footTogglePick(h.id); else if (st.mod !== 'footing' && st.mod !== 'pilecap' && drag.cv.id !== 'fdCv') selRefresh(false); } else if (!mk && drag.cv.id !== 'fdCv' && (st.mod === 'column' || st.mod === 'beam' || st.mod === 'slab' || st.mod === 'steel') && selIds().length) { selClear(); selRefresh(false); } } drag = null; });
+  /* v2.7.4 pointer handling (mouse + pen + touch): left-drag = box select (L→R window, R→L crossing) in every tool except Pan;
+     Alt+drag or Lasso tool = free lasso; middle-button drag, Space+drag or the Pan tool = pan; a click without moving = pick one */
+  var spaceDown = false;
+  window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) { spaceDown = true; } });
+  window.addEventListener('keyup', function (e) { if (e.code === 'Space') spaceDown = false; });
+  function ptrDown(e) { if (e.target.tagName !== 'CANVAS') return; if (e.button !== undefined && e.button !== 0 && e.button !== 1) return;
+    var r0 = e.target.getBoundingClientRect(), t = st.selTool || 'click', pan = t === 'pan' || e.button === 1 || spaceDown, canSel = e.target.id !== 'fdCv' && st.mod !== 'tank' && !!st.M;
+    var sm = !pan && canSel ? (t === 'lasso' || e.altKey ? 'lasso' : 'box') : null; if (e.button === 1) e.preventDefault();
+    if (e.pointerId !== undefined && e.target.setPointerCapture) { try { e.target.setPointerCapture(e.pointerId); } catch (er) { } }
+    drag = { x: e.clientX, y: e.clientY, moved: false, cv: e.target, sel: sm, how: e.ctrlKey || e.metaKey ? 'sub' : e.shiftKey ? 'add' : 'set', pts: [[e.clientX - r0.left, e.clientY - r0.top]] }; }
+  function ptrMove(e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.sel) { if (drag.moved) { var r1 = drag.cv.getBoundingClientRect(), q = [e.clientX - r1.left, e.clientY - r1.top]; if (drag.sel === 'lasso') drag.pts.push(q); else drag.pts = [drag.pts[0], q]; draw(); } return; } if (drag.moved) { st.cam.ox += dx; st.cam.oy += dy; drag.x = e.clientX; drag.y = e.clientY; draw(); } }
+function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = null; var ids = selPickBox(d0.cv.id, d0.sel, d0.pts); selApply(ids, d0.how); return; } if (drag && !drag.moved) { var r = drag.cv.getBoundingClientRect(), h = hitTest(drag.cv.id, e.clientX - r.left, e.clientY - r.top), mk = e.ctrlKey || e.shiftKey || e.metaKey; if (h) { if (st.mod === 'steel') { st.selS = mk ? (st.selS || {}) : {}; if (mk && st.selS[h.id]) delete st.selS[h.id]; else st.selS[h.id] = 1; } else if ((st.mod === 'column' || st.mod === 'beam' || st.mod === 'slab') && selValid(st.mod, h.id)) { var S = selSet(); if (!mk) selClear(); if (mk && S[h.id]) delete S[h.id]; else S[h.id] = 1; } select(h.id); if ((st.mod === 'footing' || st.mod === 'pilecap') && (st.fpickMode || mk)) footTogglePick(h.id); else if (st.mod !== 'footing' && st.mod !== 'pilecap' && drag.cv.id !== 'fdCv') selRefresh(false); } else if (!mk && drag.cv.id !== 'fdCv' && (st.mod === 'column' || st.mod === 'beam' || st.mod === 'slab' || st.mod === 'steel') && selIds().length) { selClear(); selRefresh(false); } } drag = null; }
+  var PE = !!window.PointerEvent;
+  $('ws').addEventListener(PE ? 'pointerdown' : 'mousedown', ptrDown);
+  window.addEventListener(PE ? 'pointermove' : 'mousemove', ptrMove);
+  window.addEventListener(PE ? 'pointerup' : 'mouseup', ptrUp);
+  if (PE) window.addEventListener('pointercancel', function () { drag = null; draw(); });
+  $('ws').addEventListener('auxclick', function (e) { if (e.button === 1 && e.target.tagName === 'CANVAS') e.preventDefault(); });
+  $('ws').addEventListener('mousedown', function (e) { if (e.button === 1 && e.target.tagName === 'CANVAS') e.preventDefault(); }); // stop Windows middle-button autoscroll
+  window.addEventListener('blur', function () { spaceDown = false; if (drag) { drag = null; draw(); } }); // Space/drag not stuck after Alt+Tab
   $('ws').addEventListener('wheel', function (e) { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); var k = e.deltaY < 0 ? 1.15 : 1 / 1.15, r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; st.cam.ox = x - (x - st.cam.ox) * k; st.cam.oy = y - (y - st.cam.oy) * k; st.cam.s *= k; draw(); }, { passive: false });
   $('ws').addEventListener('dblclick', function (e) { if (e.target.tagName === 'CANVAS' && e.target.id !== 'fdCv' && st.sel) { if (st.mod === 'beam' && st.A) sectionEditor(st.sel.id); else if (st.mod === 'slab' && st.A) slabEditor(st.sel.id); else if (st.mod === 'column' && st.A) columnEditor(st.sel.id); else if (st.mod === 'footing' && st.A) footingEditor(st.sel.id); else if (st.mod === 'pilecap' && st.A) pileCapEditor(st.sel.id); else if (st.mod === 'steel' && st.A) steelEditor(st.sel.id); else openReport('calc', [st.sel.id]); } });
   /* splitters */
