@@ -74,7 +74,7 @@ setTimeout(() => {
     w.dispatchEvent(new w.Event('scroll'));
     setTimeout(() => {
       t('header compacts on scroll', $('.top').classList.contains('scrolled'));
-      t('drive card shows latest Drive file date', /ไฟล์ล่าสุดใน Drive/.test((d.querySelector('[data-id="office"]') || d.body).textContent));
+      t('drive card shows latest Drive file date', /ไฟล์ล่าสุดใน Drive/.test((d.querySelector('[data-id="permit"]') || d.body).textContent));
       // v1.2.0: the 5 programs hosted in the hub open from their icon (apps/<id>/)
       for (const k of ['rcdc', 'steel', 'warehouse', 'detailing', 'bolt', 'rcslender', 'sdweb']) {
         const card = d.querySelector('[data-id="' + k + '"]');

@@ -9,7 +9,7 @@
  *  - CDN libraries/fonts used by the apps: stale-while-revalidate
  *  Bump HUB_VERSION with every release (also in js/hub.js, index.html, version.json, manifest).
  * ========================================================================== */
-const HUB_VERSION = '1.3.3';
+const HUB_VERSION = '1.3.4';
 const SHELL = 'bobo-hub-shell-v' + HUB_VERSION;
 const APPS_CACHE = 'bobo-hub-apps';   // kept across hub versions (offline copies)
 const CDN_CACHE = 'bobo-hub-cdn';
@@ -21,7 +21,7 @@ const SHELL_FILES = [
   'css/hub.css?v=' + HUB_VERSION, 'js/hub.js?v=' + HUB_VERSION, 'js/version-core.js?v=' + HUB_VERSION, 'js/fx.js?v=' + HUB_VERSION,
   'icons/logo.svg', 'icons/mascot.svg', 'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'icons/apps/anchor.svg', 'icons/apps/sa2d.svg', 'icons/apps/ai3d.svg', 'icons/apps/plan2boq.svg', 'icons/apps/rcdc.svg',
-  'icons/apps/office.svg', 'icons/apps/warehouse.svg', 'icons/apps/detailing.svg', 'icons/apps/bolt.svg', 'icons/apps/steel.svg', 'icons/apps/permit.svg', 'icons/apps/rcslender.svg', 'icons/apps/sdweb.svg'
+  'icons/apps/office.svg', 'icons/apps/warehouse.svg', 'icons/apps/detailing.svg', 'icons/apps/bolt.svg', 'icons/apps/steel.svg', 'icons/apps/permit.svg', 'icons/apps/site.svg', 'icons/apps/rcslender.svg', 'icons/apps/sdweb.svg'
 ];
 const BASE = new URL('./', self.location).href;        // e.g. https://sanyam1986s-hub.github.io/-1/
 const RUN = BASE + 'run/';
