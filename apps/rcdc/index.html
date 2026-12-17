@@ -185,7 +185,7 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.8.0';
+RC.VERSION = '2.8.1';
 RC.BUILD_DATE = '2026-12-18';
 
   /* v2.6.0 bar notation for drawings: number of bars + spacing, e.g. 8-DB12 @200 (spacing in mm).
@@ -4842,8 +4842,12 @@ RC.comboHasLateral = function (c, S, seen) {
     var cont = P.span === 'cont', n = Math.max(0, Math.round(+P.nSag || 0)), txt = [], chk = [];
     var wsw = s.w, wD = (+P.qD) * tr + wsw, wL = (+P.qL) * tr * c, wWu = (+P.qW) * (+P.Cpu) * tr, wWd = (+P.qW) * (+P.Cpd || 0) * tr;
     txt.push('น้ำหนัก (ต่อความยาวแป, tributary s = ' + f(tr, 3) + ' m, θ = ' + f(th * 180 / PI, 2) + '°): wD = qD·s + w(แป) = ' + f(P.qD, 1) + '×' + f(tr, 3) + ' + ' + f(wsw, 2) + ' = <b>' + f(wD, 2) + ' kg/m</b>; wLr = qL·s·cosθ = ' + f(P.qL, 1) + '×' + f(tr, 3) + '×' + f(c, 4) + ' = <b>' + f(wL, 2) + ' kg/m</b>; wW(uplift) = q·Cpu·s = ' + f(P.qW, 1) + '×(' + f(P.Cpu, 2) + ')×' + f(tr, 3) + ' = <b>' + f(wWu, 2) + ' kg/m</b>' + (wWd ? '; wW(down) = ' + f(P.qW, 1) + '×' + f(P.Cpd, 2) + '×' + f(tr, 3) + ' = ' + f(wWd, 2) + ' kg/m' : ''));
+    var girt = P.mode === 'girt';
     var CB = [{ id: 'C1', t: 'D + Lr', n: (wD + wL) * c, p: (wD + wL) * sn }, { id: 'C3', t: '0.6D + W (uplift)', n: 0.6 * wD * c + wWu, p: 0.6 * wD * sn }];
     if (wWd > 0) CB.splice(1, 0, { id: 'C2', t: 'D + 0.75Lr + 0.75W', n: (wD + 0.75 * wL) * c + 0.75 * wWd, p: (wD + 0.75 * wL) * sn });
+    /* v2.8.1 wall girt: web horizontal, wind normal to the wall = strong axis, sheet + self weight = weak axis (carried by sag rods) */
+    if (girt) { txt[0] = 'น้ำหนัก (ต่อความยาวแปผนัง, tributary s = ' + f(tr, 3) + ' m): wD = qDw·s + w(แป) = ' + f(P.qD, 1) + '×' + f(tr, 3) + ' + ' + f(wsw, 2) + ' = <b>' + f(wD, 2) + ' kg/m</b> (แนวดิ่ง = แกนอ่อน); wW(แรงดัน) = q·Cp+·s = ' + f(P.qW, 1) + '×' + f(P.Cpd, 2) + '×' + f(tr, 3) + ' = <b>' + f(wWd, 2) + ' kg/m</b>; wW(แรงดูด) = q·Cp−·s = ' + f(P.qW, 1) + '×(' + f(P.Cpu, 2) + ')×' + f(tr, 3) + ' = <b>' + f(wWu, 2) + ' kg/m</b> (ตั้งฉากผนัง = แกนแข็ง)';
+      CB = [{ id: 'W1', t: 'D + W (แรงดัน)', n: wWd, p: wD }, { id: 'W2', t: '0.6D + W (แรงดูด)', n: wWu, p: 0.6 * wD }]; }
     /* moment / shear coefficients */
     var kM = cont ? 10 : 8, kV = cont ? 0.6 : 0.5, kD = cont ? 1 / 185 : 5 / 384;
     var Ls = L / (n + 1), kMy = [1 / 8, 1 / 32, 1 / 90, 0.1071 / 16][Math.min(n, 3)], kR = [0, 0.625, 0.3667, 0.2857][Math.min(n, 3)];
@@ -4872,9 +4876,9 @@ RC.comboHasLateral = function (c, S, seen) {
       txt.push('<b>' + q.id + ' ' + q.t + '</b>: wn = ' + f(q.n, 2) + ' kg/m (' + (up ? 'แรงยก → ปีกล่างรับแรงอัด' : 'กดลง') + '), wp = ' + f(q.p, 2) + ' kg/m; Mx = wn·L²/' + kM + ' = ' + f(Math.abs(q.n), 2) + '×' + f(L, 2) + '²/' + kM + ' = ' + f(Mx, 1) + ' kg·m; My = wp·L²·' + (n === 0 ? '1/8' : n === 1 ? '1/32' : n === 2 ? '1/90' : '0.107/16') + ' = ' + f(My, 2) + ' kg·m; V = ' + kV + '·wn·L = ' + f(V, 1) + ' kg → Mx/Ma + My/May = ' + f(Mx, 1) + '/' + f(Ma, 1) + ' + ' + f(My, 2) + '/' + f(May, 1) + ' = <b>' + f(rB, 3) + '</b>; V/Va = ' + f(rV, 3) + (cont ? '; √[(M/Ma)² + (V/Va)²] = ' + f(rMV, 3) : '') + ' → <b class="' + (r <= 1 ? 'ok' : 'bad') + '">' + (r <= 1 ? 'PASS' : 'FAIL') + '</b>');
     });
     /* deflection: service D + Lr and wind uplift alone (normal component) */
-    var EI = E * s.Ix / 1e4, d1 = kD * (wD + wL) * c * Math.pow(L, 4) / EI * 1e2, d2 = kD * Math.abs(wWu) * Math.pow(L, 4) / EI * 1e2, dl = Lcm / (+P.defl || 180), rD = Math.max(d1, d2) / dl;
+    var EI = E * s.Ix / 1e4, d1 = kD * (girt ? wWd : (wD + wL) * c) * Math.pow(L, 4) / EI * 1e2, d2 = kD * Math.abs(wWu) * Math.pow(L, 4) / EI * 1e2, dl = Lcm / (+P.defl || 180), rD = Math.max(d1, d2) / dl;
     /* EI in kg·m² (E ksc × I cm⁴ /1e4), δ in cm = (w kg/m × L⁴ m⁴ / EI kg·m²) × 100 */
-    txt.push('การแอ่นตัว: δ = ' + (cont ? 'w·L⁴/(185EI)' : '5wL⁴/(384EI)') + '; D+Lr: ' + f((wD + wL) * c, 2) + ' kg/m → δ = ' + f(d1, 3) + ' cm; W(uplift): ' + f(Math.abs(wWu), 2) + ' kg/m → δ = ' + f(d2, 3) + ' cm; δall = L/' + (+P.defl || 180) + ' = ' + f(Lcm, 0) + '/' + (+P.defl || 180) + ' = ' + f(dl, 3) + ' cm → ratio ' + f(rD, 3) + ' <b class="' + (rD <= 1 ? 'ok' : 'bad') + '">' + (rD <= 1 ? 'PASS' : 'FAIL') + '</b>');
+    txt.push('การแอ่นตัว: δ = ' + (cont ? 'w·L⁴/(185EI)' : '5wL⁴/(384EI)') + (girt ? '; W(แรงดัน): ' + f(wWd, 2) : '; D+Lr: ' + f((wD + wL) * c, 2)) + ' kg/m → δ = ' + f(d1, 3) + (girt ? ' cm; W(แรงดูด): ' : ' cm; W(uplift): ') + f(Math.abs(wWu), 2) + ' kg/m → δ = ' + f(d2, 3) + ' cm; δall = L/' + (+P.defl || 180) + ' = ' + f(Lcm, 0) + '/' + (+P.defl || 180) + ' = ' + f(dl, 3) + ' cm → ratio ' + f(rD, 3) + ' <b class="' + (rD <= 1 ? 'ok' : 'bad') + '">' + (rD <= 1 ? 'PASS' : 'FAIL') + '</b>');
     worst = Math.max(worst, rD);
     /* sag rod reaction per purlin line (down-slope), governing combination */
     var wpMax = Math.max.apply(null, CB.map(function (q) { return Math.abs(q.p); })), Rsag = kR * wpMax * L;
@@ -4932,6 +4936,11 @@ RC.comboHasLateral = function (c, S, seen) {
     }
     out.ratio = Math.max.apply(null, out.spans.map(function (q) { return q.R.ratio; }).concat(out.rods.map(function (r) { return r.R.ratio; })));
     out.ok = out.ratio <= 1 + 1e-9;
+    /* v2.8.1 wall girts + gutters (roofx.js) — reported separately, okAll = whole roof package */
+    if (RC.designWalls && !o.noExt) { try { out.wall = RC.designWalls(G, S, out); } catch (e) { out.warn.push('Wall girts: ' + e.message); } }
+    if (RC.designGutter && !o.noExt) { try { out.gut = RC.designGutter(G, S, out); } catch (e) { out.warn.push('Gutter: ' + e.message); } }
+    out.ratioAll = Math.max(out.ratio, out.wall && out.wall.ratio || 0, out.gut && out.gut.ratio || 0);
+    out.okAll = out.ratioAll <= 1 + 1e-9;
     out.kg = out.groups.reduce(function (q, g) { return q + g.kg; }, 0) + (out.rodQty ? out.rodQty.Lt * (0.00617 * out.rod.d * out.rod.d) : 0);
     return out;
   };
@@ -5016,6 +5025,7 @@ RC.comboHasLateral = function (c, S, seen) {
   RC.roofLegend = function (RR, o) {
     var rows = RR.groups.map(function (g) { return [g.mark, 'แป (Purlin)', g.sec, String(g.n), f(g.Lt, 1), f(g.kg, 1), g.ok ? 'PASS' : 'FAIL']; });
     if (RR.rod) { rows.push([RR.rodMark, 'Sag rod', RR.rod.bar + ' (SR24)', String(RR.rodQty.lines), f(RR.rodQty.Lt, 1), f(RR.rodQty.Lt * 0.00617 * RR.rod.d * RR.rod.d, 1), RR.rod.ok ? 'PASS' : 'FAIL']); rows.push([RR.tbMark, 'Turnbuckle', RR.rod.thread + ' SWL ≥ ' + f(RR.rod.T, 0) + ' kg', String(RR.rodQty.lines), '-', '-', RR.rod.ok ? 'PASS' : 'FAIL']); }
+    if (RC.roofLegendExt) rows = rows.concat(RC.roofLegendExt(RR));
     (o && o.names || []).forEach(function (q) { rows.push([q.name, q.kind, q.sec, String(q.n), '-', '-', '']); });
     return RC.drawTableD('ROOF MEMBER SCHEDULE (ตารางชิ้นส่วนหลังคา)', [['MARK', 60], ['DESCRIPTION', 110], ['SECTION', 170], ['QTY', 45], ['L (m)', 65], ['kg', 70], ['STATUS', 60]], rows, { bad: function (k) { return rows[k] && rows[k][6] === 'FAIL'; } });
   };
@@ -5134,8 +5144,393 @@ RC.comboHasLateral = function (c, S, seen) {
       h += 'ใช้ <b>' + RR.rodMark + ' ' + RR.rod.bar + '</b> + <b>' + RR.tbMark + ' Turnbuckle ' + RR.rod.thread + '</b> ทุกแนว (' + RR.rodQty.lines + ' แนว, ยาวรวม ' + f(RR.rodQty.Lt, 1) + ' m)</div>';
     }
     h += '<h3>5) สรุปชิ้นส่วนหลังคา</h3><table class="rep"><tr><th>Mark</th><th>Section</th><th>ช่วง (m)</th><th>จำนวน (ท่อน)</th><th>ยาวรวม (m)</th><th>น้ำหนัก (kg)</th><th>ratio</th><th>Status</th></tr>' + RR.groups.map(function (g) { return '<tr><td>' + g.mark + '</td><td>' + g.sec + '</td><td>' + g.spans.map(function (v) { return f(v, 2); }).join(', ') + '</td><td>' + g.n + '</td><td>' + f(g.Lt, 1) + '</td><td>' + f(g.kg, 1) + '</td><td>' + f(g.ratio, 3) + '</td><td class="' + (g.ok ? 'ok' : 'bad') + '">' + (g.ok ? 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table>';
+    if (RC.roofReportExt) h += RC.roofReportExt(RR);
     if (RR.warn.length) h += '<p class="bad">' + RR.warn.join('<br>') + '</p>';
     return h;
+  };
+})(RC);
+
+/* ==== roofx.js ==== */
+/* ============================================================
+   roofx.js — v2.8.1 steel building envelope (adds to roof.js)
+   IDEA : the walls and the rain water of the same building that roof.js designs:
+          · wall girts (cold-formed lipped channel, web horizontal) for wind pressure / suction on the side walls
+            and the gable end walls, wall sag rods, end-wall wind posts (hot-rolled H, AISC ASD 89 F1);
+          · eave / box gutters (Manning, rectangular) + downpipes (IPC Table 1106.2 vertical conductor capacity)
+            from the rainfall intensity: Q = C·i·A / 3600;
+          · building elevations, gutter plan + section + downpipe detail, installation details (N.T.S.).
+   UNITS: geometry cm, loads kg/m², kg/m, kg·m, ksc; rainfall mm/hr, flow L/s, gutter cm.
+   ============================================================ */
+(function (RC) {
+  var f = RC.f || function (v, n) { return (+v).toFixed(n === undefined ? 2 : n); };
+  var PI = Math.PI;
+
+  Object.assign(RC.ROOF_DEF, {
+    /* walls */
+    wall: 'sheet',        /* 'sheet' = metal sheet on girts (designed), 'none' = open / masonry */
+    gMax: 1.50,           /* max girt spacing (m) */
+    gBase: 1.20,          /* first girt = top of the dado wall above floor (m) */
+    gTop: 0.20,           /* top girt below the eave strut / rafter (m) */
+    qDw: 6,               /* wall sheet + fixings (kg/m²) */
+    CpwP: 1.1,            /* net wall pressure coefficient (+), e.g. 0.8 windward + 0.3 internal suction */
+    CpwN: -1.0,           /* net wall suction coefficient (−), e.g. −0.7 side wall − 0.3 internal pressure */
+    gSpan: 'simple', gDefl: 150, gNSag: 1, gSec: '',
+    ewMax: 6.0,           /* max spacing of end-wall wind posts (m) */
+    /* gutters + downpipes */
+    gut: 'eave',          /* 'eave' = hung eave gutter, 'box' = box gutter behind a parapet, 'none' */
+    rain: 150,            /* design rainfall intensity i (mm/hr) */
+    Crun: 1.0,            /* runoff coefficient (metal roof = 1.0) */
+    gutSlope: 0.5,        /* gutter fall (%) = 1:200 */
+    gutN: 0.012,          /* Manning n (galvanised / stainless sheet) */
+    gutFb: 25,            /* freeboard (% of gutter depth) */
+    gutMinB: 20,          /* min gutter width (cm) for cleaning */
+    dpMax: 20,            /* max spacing of downpipes along a gutter (m) */
+    dpMin: 4,             /* smallest downpipe (inch) */
+    dpSize: 0             /* 0 = auto, or a fixed size (inch) */
+  });
+  /* vertical conductor (downpipe) capacity, IPC Table 1106.2: 2880 / 8800 / 18400 / 34600 / 54000 / 116000 ft² at 1 in/h → L/s */
+  RC.DP_PIPES = [{ d: 2, Q: 1.89 }, { d: 3, Q: 5.77 }, { d: 4, Q: 12.07 }, { d: 5, Q: 22.69 }, { d: 6, Q: 35.42 }, { d: 8, Q: 76.09 }];
+  RC.GUT_SIZES = [[15, 10], [20, 15], [25, 15], [30, 20], [40, 25], [50, 30], [60, 35], [80, 40]];
+
+  /* roof elevation (cm) at a plan position x across the building (concave, max at the ridge) */
+  RC.roofHeightAt = function (G) {
+    var P = [[G.x0, G.h0], [G.xr, G.hr], [G.x1, G.h1]].sort(function (a, b) { return a[0] - b[0]; });
+    return function (x) { if (x <= P[0][0]) return P[0][1]; for (var i = 1; i < P.length; i++) if (x <= P[i][0]) { var dx = P[i][0] - P[i - 1][0]; return dx < 1e-6 ? Math.max(P[i][1], P[i - 1][1]) : P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (x - P[i - 1][0]) / dx; } return P[P.length - 1][1]; };
+  };
+  /* x-range [xa, xb] where the roof is at or above elevation t (null if nowhere) */
+  RC.roofSpanAbove = function (G, t) {
+    var L = [[G.x0, G.h0], [G.xr, G.hr]], R = [[G.xr, G.hr], [G.x1, G.h1]], top = Math.max(G.h0, G.hr, G.h1);
+    if (top < t - 1e-6) return null;
+    var cut = function (a, b, side) { if (side === 'L') { if (a[1] >= t) return a[0]; if (b[1] < t) return b[0]; return a[0] + (t - a[1]) / (b[1] - a[1]) * (b[0] - a[0]); } if (b[1] >= t) return b[0]; if (a[1] < t) return a[0]; return a[0] + (a[1] - t) / (a[1] - b[1]) * (b[0] - a[0]); };
+    return [cut(L[0], L[1], 'L'), cut(R[0], R[1], 'R')];
+  };
+
+  /* girt lines on a wall of height H (cm above floor) */
+  RC.girtLayout = function (H, S) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {});
+    var z0 = +S.gBase * 100, z1 = H - (+S.gTop) * 100, zone = z1 - z0;
+    if (zone < 0) return null;
+    var n = zone < 30 ? 1 : Math.max(2, Math.ceil(zone / ((+S.gMax) * 100) - 1e-9) + 1), s = n > 1 ? zone / (n - 1) : 0, lines = [];
+    for (var i = 0; i < n; i++) { var t = n === 1 ? (z1 - z0) / 2 + (+S.gTop) * 50 + 40 : i === 0 ? s / 2 : i === n - 1 ? s / 2 + (+S.gTop) * 50 : s; lines.push({ i: i, z: z0 + i * s, trib: t / 100 }); }
+    return { n: n, s: s / 100, z0: z0, z1: z1, H: H, lines: lines, tribMax: Math.max.apply(null, lines.map(function (q) { return q.trib; })) };
+  };
+
+  /* ---------------- walls: girts + wall sag rods + end-wall wind posts ---------------- */
+  RC.designWalls = function (G, S, RR) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {}); if (S.wall === 'none') return null;
+    var base = G.base || 0, cands = RC.lcSections(), out = { walls: [], groups: [], designs: [], rods: [], warn: [], base: base }, hAt = RC.roofHeightAt(G);
+    var par = function (L, tr, k) { return { L: L, s: tr, th: PI / 2, qD: S.qDw, qL: 0, qW: S.qW, Cpu: S.CpwN, Cpd: S.CpwP, span: S.gSpan, nSag: k, Fy: S.Fy, E: S.E, G: S.G, Cb: S.Cb, defl: S.gDefl, sheetBraced: true, uplift: S.uplift, mode: 'girt' }; };
+    var design = function (L, tr, wid) {
+      var nS = Math.max(0, Math.round(+S.gNSag)), tries = [nS, nS + 1, nS + 2].filter(function (v) { return v <= 3; }), R = null;
+      if (S.gSec) tries.some(function (k) { R = RC.designPurlin(S.gSec, par(L, tr, k)); return R && R.ok; });
+      else tries.some(function (k) { R = null; cands.some(function (c) { var r = RC.designPurlin(c, par(L, tr, k)); if (r && r.ok) { R = r; return true; } return false; }); return !!R; });
+      if (!R) { R = RC.designPurlin(S.gSec || cands[cands.length - 1], par(L, tr, tries[tries.length - 1])); out.warn.push('Wall girt ' + wid + ' span ' + f(L, 2) + ' m: no lip channel passes — heaviest shown'); }
+      var D = { wall: wid, L: L, trib: tr, R: R }; out.designs.push(D); return D;
+    };
+    /* side walls (eave sides A, B) — girt span = frame bay */
+    var sides = [['A', G.h0], ['B', G.h1]];
+    sides.forEach(function (q) {
+      var H = q[1] - base, LY = RC.girtLayout(H, S); if (!LY) { out.warn.push('Side wall ' + q[0] + ': eave ' + f(H / 100, 2) + ' m ≤ dado + top gap — no girts'); return; }
+      var spans = {}; G.bays.forEach(function (b) { spans[(b / 100).toFixed(3)] = 1; });
+      var D = Object.keys(spans).map(Number).sort(function (a, b) { return a - b; }).map(function (L) { return design(L, LY.tribMax, 'side ' + q[0]); });
+      out.walls.push({ id: q[0], kind: 'side', H: H, LY: LY, D: D, len: G.length / 100, pieces: LY.n * G.bays.length });
+    });
+    /* gable / end walls (first + last frame) — girt span = wind-post spacing */
+    var W = G.width, nEW = Math.max(1, Math.ceil(W / 100 / (+S.ewMax) - 1e-9)), Lsp = W / nEW, Hr = G.hr - base, LYe = RC.girtLayout(Hr, S);
+    out.nEW = nEW; out.Lsp = Lsp / 100;
+    if (LYe) {
+      /* pieces: every span a girt line reaches (cut to the rafter at the top) */
+      var pcs = 0; LYe.lines.forEach(function (ln) { var rg = RC.roofSpanAbove(G, base + ln.z + (+S.gTop) * 100); if (!rg) { ln.none = true; return; } ln.xa = rg[0]; ln.xb = rg[1]; for (var j = 0; j < nEW; j++) { var a = G.x0 + j * Lsp, b = a + Lsp; if (b > rg[0] + 1 && a < rg[1] - 1) pcs++; } });
+      LYe.lines = LYe.lines.filter(function (q) { return !q.none; }); LYe.n = LYe.lines.length;
+      var De = [design(Lsp / 100, LYe.tribMax, 'end')];
+      ['1', String(G.frames.length)].forEach(function (id) { out.walls.push({ id: id, kind: 'end', H: Hr, LY: LYe, D: De, len: W / 100, pieces: pcs }); });
+      /* wind posts: inner end-wall columns, pinned at the floor and the rafter, tallest governs */
+      var posts = []; for (var j = 1; j < nEW; j++) { var x = G.x0 + j * Lsp; posts.push({ x: x, H: hAt(x) - base }); }
+      out.posts = posts;
+      if (posts.length) out.post = RC.designWindPost(Math.max.apply(null, posts.map(function (p) { return p.H; })) / 100, Lsp / 100, S);
+    }
+    /* groups by section: GT1 = heaviest */
+    var bySec = {}; out.designs.forEach(function (q) { (bySec[q.R.name] = bySec[q.R.name] || []).push(q); });
+    Object.keys(bySec).map(function (k) { return bySec[k]; }).sort(function (a, b) { return b[0].R.sec.w - a[0].R.sec.w; }).forEach(function (L, i) {
+      var mk = 'GT' + (i + 1); L.forEach(function (q) { q.mark = mk; });
+      out.groups.push({ mark: mk, sec: L[0].R.name, w: L[0].R.sec.w, walls: L.map(function (q) { return q.wall + ' ' + f(q.L, 2) + ' m'; }), ratio: Math.max.apply(null, L.map(function (q) { return q.R.ratio; })), ok: L.every(function (q) { return q.R.ok; }) });
+    });
+    /* quantity: side walls lines × bays (cut = bay), end walls pieces × Lsp */
+    out.groups.forEach(function (g) { g.n = 0; g.Lt = 0; });
+    var gOf = function (mk) { return out.groups.filter(function (g) { return g.mark === mk; })[0]; };
+    out.walls.forEach(function (w) { if (w.kind === 'side') G.bays.forEach(function (b) { var D = w.D.filter(function (q) { return Math.abs(q.L - b / 100) < 1e-3; })[0], g = gOf(D.mark); g.n += w.LY.n; g.Lt += w.LY.n * b / 100; });
+      else { var g2 = gOf(w.D[0].mark); g2.n += w.pieces; g2.Lt += w.pieces * w.D[0].L; } });
+    out.groups.forEach(function (g) { g.kg = g.Lt * g.w; });
+    /* wall sag rods: hang from the eave strut, T = Σ kR·(qDw·trib + w)·L over the girt lines below */
+    out.walls.forEach(function (w) {
+      var D = w.D.reduce(function (p, q) { return q.L > p.L ? q : p; }, w.D[0]), n = D.R.n; if (!n) return;
+      var kR = [0, 0.625, 0.3667, 0.2857][Math.min(n, 3)], per = w.LY.lines.map(function (q) { return kR * ((+S.qDw) * q.trib + D.R.sec.w) * D.L; }), T = per.reduce(function (a, b) { return a + b; }, 0);
+      out.rods.push({ wall: w.id, kind: w.kind, n: n, kR: kR, per: per, T: T, L: D.L, R: RC.designSagRod(T, S) });
+    });
+    if (out.rods.length) { var big = out.rods.reduce(function (p, q) { return q.R.d > p.R.d || (q.R.d === p.R.d && q.T > p.T) ? q : p; }, out.rods[0]); out.rod = big.R; out.rodMark = 'SR2';
+      out.rodQty = { lines: 0, Lt: 0 }; out.walls.forEach(function (w) { var r = out.rods.filter(function (q) { return q.wall === w.id; })[0]; if (!r) return; var nb = w.kind === 'side' ? G.bays.length : nEW, ln = nb * r.n, Lr = (w.LY.z1 - w.LY.z0) / 100 + (+S.gTop); out.rodQty.lines += ln; out.rodQty.Lt += ln * Lr; }); }
+    out.ratio = Math.max.apply(null, out.designs.map(function (q) { return q.R.ratio; }).concat(out.rods.map(function (r) { return r.R.ratio; }), out.post ? [out.post.ratio] : [0]));
+    out.ok = out.ratio <= 1 + 1e-9;
+    out.kg = out.groups.reduce(function (q, g) { return q + g.kg; }, 0) + (out.rodQty ? out.rodQty.Lt * 0.00617 * out.rod.d * out.rod.d : 0) + (out.post ? out.post.sec.w * out.posts.reduce(function (q, p) { return q + p.H / 100; }, 0) * 2 : 0);
+    return out;
+  };
+
+  /* end-wall wind post: simply supported (floor → rafter), uniform wind w = q·|Cp|·Lsp, AISC ASD 89 F1 (Lb = 2 girt spacings with fly braces) */
+  RC.designWindPost = function (H, Lsp, S) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {});
+    var Fy = +S.Fy || 2450, E = +S.E || 2.04e6, Cp = Math.max(Math.abs(+S.CpwP), Math.abs(+S.CpwN)), w = (+S.qW) * Cp * Lsp, M = w * H * H / 8, V = w * H / 2, Lb = Math.min(H, 2 * (+S.gMax)) * 100, dl = H * 100 / (+S.gDefl || 150);
+    var H_ = (RC.STEEL.families.filter(function (F) { return F.key === 'H'; })[0] || { list: [] }).list.map(function (p) { return RC.steelSec(p.name); }).filter(Boolean).sort(function (a, b) { return a.w - b.w || a.Sx - b.Sx; });
+    var chk = function (s) {
+      var Af = s.bf * s.tf, Lc = Math.min(637 * s.bf / Math.sqrt(Fy), 1.406e6 * Af / (s.d * Fy)), Fb = Lb <= Lc ? 0.6 * Fy : Math.min(0.6 * Fy, 843700 * (+S.Cb || 1) * Af / (Lb * s.d));
+      var fb = M * 100 / s.Sx, fv = V / (s.d * s.tw), Fv = 0.4 * Fy, d = 5 * w * Math.pow(H, 4) / (384 * E * s.Ix / 1e4) * 100;
+      var r = Math.max(fb / Fb, fv / Fv, d / dl); return { s: s, Af: Af, Lc: Lc, Fb: Fb, fb: fb, fv: fv, Fv: Fv, d: d, r: r };
+    };
+    var pick = null; H_.some(function (s) { var c = chk(s); if (c.r <= 1) { pick = c; return true; } return false; }); if (!pick && H_.length) pick = chk(H_[H_.length - 1]);
+    if (!pick) return null;
+    var c = pick, s = c.s;
+    var txt = 'เสารับลมผนังสกัด (Wind post) สูง H = ' + f(H, 3) + ' m, ระยะเสา = ' + f(Lsp, 3) + ' m: w = q·|Cp|·ระยะ = ' + f(S.qW, 1) + '×' + f(Cp, 2) + '×' + f(Lsp, 3) + ' = <b>' + f(w, 2) + ' kg/m</b>; M = w·H²/8 = ' + f(w, 2) + '×' + f(H, 3) + '²/8 = <b>' + f(M, 1) + ' kg·m</b>; V = w·H/2 = ' + f(V, 1) + ' kg<br>' +
+      s.name + ': Sx = ' + f(s.Sx, 2) + ' cm³, Ix = ' + f(s.Ix, 1) + ' cm⁴, Af = bf·tf = ' + f(s.bf, 1) + '×' + f(s.tf, 2) + ' = ' + f(c.Af, 2) + ' cm²; Lb = 2 ช่วงแปผนัง (fly brace) = ' + f(Lb, 1) + ' cm, Lc = min(637·bf/√Fy, 1.406×10⁶·Af/(d·Fy)) = ' + f(c.Lc, 1) + ' cm → Fb = ' + f(c.Fb, 0) + ' ksc (AISC ASD 89 F1)<br>' +
+      'fb = M/Sx = ' + f(M * 100, 0) + '/' + f(s.Sx, 2) + ' = ' + f(c.fb, 0) + ' ksc → fb/Fb = ' + f(c.fb / c.Fb, 3) + '; fv = V/(d·tw) = ' + f(V, 1) + '/(' + f(s.d, 1) + '×' + f(s.tw, 2) + ') = ' + f(c.fv, 1) + ' ksc ≤ 0.4Fy = ' + f(c.Fv, 0) + '; δ = 5wH⁴/(384EI) = ' + f(c.d, 3) + ' cm ≤ H/' + (+S.gDefl || 150) + ' = ' + f(dl, 3) + ' cm → ratio <b>' + f(c.r, 3) + '</b> <b class="' + (c.r <= 1 ? 'ok' : 'bad') + '">' + (c.r <= 1 ? 'PASS' : 'FAIL') + '</b>';
+    return { sec: s, name: s.name, mark: 'WP1', H: H, Lsp: Lsp, w: w, M: M, V: V, Fb: c.Fb, fb: c.fb, fv: c.fv, d: c.d, dl: dl, Lb: Lb, Lc: c.Lc, ratio: c.r, ok: c.r <= 1 + 1e-9, txt: txt };
+  };
+
+  /* ---------------- gutters + downpipes ---------------- */
+  RC.gutterCap = function (b, h, S) {   /* Manning, rectangular b × h cm, flow depth y = (1 − fb)·h → L/s */
+    var y = h * (1 - (+S.gutFb) / 100) / 100, B = b / 100, A = B * y, P = B + 2 * y, R = A / P, s0 = (+S.gutSlope) / 100;
+    return { y: y * 100, A: A, P: P, R: R, Q: 1000 / (+S.gutN) * A * Math.pow(R, 2 / 3) * Math.sqrt(s0) };
+  };
+  RC.designGutter = function (G, S, RR) {
+    S = Object.assign({}, RC.ROOF_DEF, S || {}); if (S.gut === 'none') return null;
+    var Lb = G.length / 100, out = { runs: [], i: +S.rain, C: +S.Crun, warn: [] };
+    G.slopes.forEach(function (sl, k) {
+      var Ah = sl.dx / 100 * Lb, Q = (+S.Crun) * (+S.rain) * Ah / 3600, nSp = Math.max(1, Math.ceil(Lb / (+S.dpMax) - 1e-9)), pipe = null, n = nSp;
+      var pipes = RC.DP_PIPES.filter(function (p) { return S.dpSize ? p.d === +S.dpSize : p.d >= +S.dpMin; });
+      if (!pipes.length) { pipes = [RC.DP_PIPES[RC.DP_PIPES.length - 1]]; if (k === 0) out.warn.push('Downpipe: no standard size ≥ ' + (S.dpSize || S.dpMin) + '" (largest Ø' + pipes[0].d + '" used)'); }
+      if (S.dpSize) { pipe = pipes[0]; n = Math.max(nSp, Math.ceil(Q / pipe.Q - 1e-9)); }
+      else { pipes.some(function (p) { if (Q / nSp <= p.Q) { pipe = p; return true; } return false; }); if (!pipe) { pipe = pipes[pipes.length - 1]; n = Math.max(nSp, Math.ceil(Q / pipe.Q - 1e-9)); } }
+      var gut = null, cands = RC.GUT_SIZES.filter(function (g) { return g[0] >= +S.gutMinB; });
+      if (!cands.length) { cands = [RC.GUT_SIZES[RC.GUT_SIZES.length - 1]]; if (k === 0) out.warn.push('Gutter: min width ' + S.gutMinB + ' cm > largest standard ' + cands[0][0] + 'x' + cands[0][1] + ' cm (used)'); }
+      var pick = function (Qg) { var r = null; cands.some(function (g) { var c = RC.gutterCap(g[0], g[1], S); if (c.Q >= Qg) { r = { b: g[0], h: g[1], cap: c }; return true; } return false; }); return r; };
+      gut = pick(Q / (2 * n)); var n0 = n;
+      while (!gut && n < 200) { n++; gut = pick(Q / (2 * n)); }   /* v2.8.1: largest gutter too small → more outlets */
+      if (!gut) { var gl = cands[cands.length - 1]; gut = { b: gl[0], h: gl[1], cap: RC.gutterCap(gl[0], gl[1], S) }; out.warn.push('Gutter ' + sl.id + ': largest gutter too small even with ' + n + ' outlets'); }
+      else if (n > n0) out.warn.push('Gutter ' + sl.id + ': downpipes increased ' + n0 + ' → ' + n + ' so that the largest gutter ' + gut.b + 'x' + gut.h + ' cm carries Q/(2n)');
+      var Qdp = Q / n, Qg = Q / (2 * n);
+      var pos = []; for (var j = 0; j < n; j++) pos.push(G.frames[0] + G.length * (j + 0.5) / n);
+      var run = Lb / (2 * n), fall = run * (+S.gutSlope);   /* cm over the run to the outlet */
+      var r = Math.max(Qdp / pipe.Q, Qg / gut.cap.Q);
+      out.runs.push({ id: sl.id, xe: sl.xe, he: sl.he, A: Ah, Q: Q, n: n, nSp: nSp, pipe: pipe, Qdp: Qdp, Qg: Qg, gut: gut, pos: pos, run: run, fall: fall, ratio: r, ok: r <= 1 + 1e-9, mark: 'GU' + (k + 1), dpMark: 'DP' + (k + 1) });
+    });
+    out.ratio = Math.max.apply(null, out.runs.map(function (q) { return q.ratio; }).concat([0])); out.ok = out.ratio <= 1 + 1e-9;
+    out.nDP = out.runs.reduce(function (q, r) { return q + r.n; }, 0);
+    return out;
+  };
+
+  /* ---------------- calculation sheet (appended to RC.roofReport) ---------------- */
+  RC.roofReportExt = function (RR) {
+    var S = RR.S, h = '', W = RR.wall, U = RR.gut, base = W ? W.base : 0;
+    if (W) {
+      h += '<h3>6) แปผนังรับแรงลม (Wall girts) — AISC/AISI S100 ASD, เอวแนวนอน</h3><p class="ref">แผ่นผนัง qDw = ' + S.qDw + ' kg/m² · แรงลม q = ' + S.qW + ' kg/m², Cp+ = ' + S.CpwP + ' (แรงดันสุทธิรวมแรงดูดภายใน), Cp− = ' + S.CpwN + ' (แรงดูดสุทธิรวมแรงดันภายใน) · แปผนังเส้นแรกที่ ' + S.gBase + ' m (บนผนังก่อ), ระยะห่างไม่เกิน ' + S.gMax + ' m, เส้นบนต่ำกว่าชายคา ' + S.gTop + ' m · แรงดัน: ปีกนอกยึดแผ่นผนัง (ค้ำยันเต็ม) · แรงดูด: ปีกในรับแรงอัด Lb = ระยะ sag rod · แอ่นยอมให้ L/' + S.gDefl + '</p>';
+      h += '<table class="rep"><tr><th>ผนัง</th><th>สูง H (m)</th><th>จำนวนเส้น n</th><th>ระยะ s (m)</th><th>tributary สูงสุด (m)</th><th>ช่วงแป (m)</th></tr>' + W.walls.map(function (w) {
+        var zone = (w.LY.z1 - w.LY.z0) / 100;
+        return '<tr><td>' + (w.kind === 'side' ? 'ผนังข้าง ' + w.id : 'ผนังสกัด (จั่ว) โครง ' + w.id) + '</td><td>' + f(w.H / 100, 3) + '</td><td>n = ⌈(H − ' + S.gTop + ' − ' + S.gBase + ')/' + S.gMax + '⌉ + 1 = ⌈' + f(zone, 3) + '/' + S.gMax + '⌉ + 1 = ' + w.LY.n + '</td><td>' + f(w.LY.s, 3) + '</td><td>' + f(w.LY.tribMax, 3) + '</td><td>' + w.D.map(function (q) { return f(q.L, 2); }).join(', ') + '</td></tr>'; }).join('') + '</table>';
+      var seen = {}; W.designs.forEach(function (q, i) { var key = q.wall.replace(/ [AB]$/, '') + q.L.toFixed(3) + q.R.name + q.trib.toFixed(3); if (seen[key]) return; seen[key] = 1;
+        h += '<h3>6.' + (i + 1) + ') ' + q.mark + ' ' + (q.wall === 'end' ? 'ผนังสกัด' : 'ผนังข้าง ' + q.wall.slice(-1)) + ' ช่วง L = ' + f(q.L, 3) + ' m — ' + q.R.name + ' · sag rod ' + q.R.n + ' แนว/ช่วง → <b class="' + (q.R.ok ? 'ok' : 'bad') + '">' + (q.R.ok ? 'PASS' : 'FAIL') + '</b> ratio ' + f(q.R.ratio, 3) + '</h3><div class="calc">' + q.R.txt.join('<br>') + '</div>'; });
+      if (W.rods.length) { h += '<h3>6.r) Sag rod ผนัง ' + W.rodMark + ' (แขวนจากแปชายคา / Eave strut)</h3><div class="calc">';
+        W.rods.forEach(function (r) { h += 'ผนัง ' + r.wall + ': แรงจากแปผนังแต่ละเส้น R = kR·(qDw·trib + w)·L, kR = ' + r.kR + ', L = ' + f(r.L, 2) + ' m: ' + r.per.map(function (v) { return f(v, 1); }).join(' + ') + ' = <b>T = ' + f(r.T, 1) + ' kg</b> → ' + r.R.txt.replace(/; Turnbuckle.*$/, '') + '<br>'; });
+        h += 'ใช้ <b>' + W.rodMark + ' ' + W.rod.bar + '</b> ทุกแนว (' + W.rodQty.lines + ' แนว, ยาวรวม ' + f(W.rodQty.Lt, 1) + ' m) · ปลายบนยึดแปชายคา ปลายล่างยึดแปผนังเส้นล่าง</div>'; }
+      if (W.post) h += '<h3>6.w) เสารับลมผนังสกัด ' + W.post.mark + ' — ' + W.post.name + ' (' + W.posts.length + ' ต้น/ด้าน × 2 ด้าน) → <b class="' + (W.post.ok ? 'ok' : 'bad') + '">' + (W.post.ok ? 'PASS' : 'FAIL') + '</b></h3><div class="calc">' + W.post.txt + '<br>หมายเหตุ: ใส่ fly brace ที่ปีกด้านในทุก 2 แนวแปผนัง · ปลายบนยึดจันทันแบบให้เคลื่อนตัวแนวดิ่งได้ (slotted hole)</div>';
+      h += '<table class="rep"><tr><th>Mark</th><th>Section</th><th>ใช้ที่</th><th>จำนวน (ท่อน)</th><th>ยาวรวม (m)</th><th>น้ำหนัก (kg)</th><th>ratio</th><th>Status</th></tr>' + W.groups.map(function (g) { return '<tr><td>' + g.mark + '</td><td>' + g.sec + '</td><td>' + g.walls.join(', ') + '</td><td>' + g.n + '</td><td>' + f(g.Lt, 1) + '</td><td>' + f(g.kg, 1) + '</td><td>' + f(g.ratio, 3) + '</td><td class="' + (g.ok ? 'ok' : 'bad') + '">' + (g.ok ? 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table>';
+      if (W.warn.length) h += '<p class="bad">' + W.warn.join('<br>') + '</p>';
+    }
+    if (U) {
+      h += '<h3>7) รางน้ำฝน + ท่อลง (Gutter + Downpipe)</h3><p class="ref">ความเข้มฝนออกแบบ i = ' + U.i + ' mm/hr, C = ' + U.C + ' (หลังคาเหล็ก) · Q = C·i·A/3600 (L/s, A = พื้นที่ฉายแนวราบ m²) · ท่อลงตามความจุท่อแนวดิ่ง IPC Table 1106.2 (2" 1.89, 3" 5.77, 4" 12.07, 5" 22.69, 6" 35.42, 8" 76.09 L/s) · รางน้ำ: Manning Q = (1/n)·A·R^(2/3)·√S, n = ' + S.gutN + ', ลาด ' + S.gutSlope + '% (1:' + f(100 / S.gutSlope, 0) + '), เผื่อขอบ ' + S.gutFb + '% · ท่อลงห่างไม่เกิน ' + S.dpMax + ' m</p><div class="calc">';
+      U.runs.forEach(function (r) {
+        var g = r.gut, c = g.cap;
+        h += '<b>' + r.mark + ' ชายคาด้าน ' + r.id + '</b>: A = ' + f(r.A / (RR.G.length / 100), 3) + ' × ' + f(RR.G.length / 100, 3) + ' = ' + f(r.A, 2) + ' m²; Q = ' + U.C + '×' + U.i + '×' + f(r.A, 2) + '/3600 = <b>' + f(r.Q, 2) + ' L/s</b><br>' +
+          'ท่อลง: n ≥ ⌈L/' + S.dpMax + '⌉ = ⌈' + f(RR.G.length / 100, 2) + '/' + S.dpMax + '⌉ = ' + r.nSp + (r.n > r.nSp ? ', ตามความจุ ⌈Q/Qp⌉ = ' + r.n : '') + ' → ใช้ <b>' + r.n + ' × ' + r.dpMark + ' Ø' + r.pipe.d + '"</b>: Q/ท่อ = ' + f(r.Q, 2) + '/' + r.n + ' = ' + f(r.Qdp, 2) + ' L/s ≤ Qp = ' + f(r.pipe.Q, 2) + ' L/s → ' + f(r.Qdp / r.pipe.Q, 3) + ' <b class="' + (r.Qdp <= r.pipe.Q ? 'ok' : 'bad') + '">' + (r.Qdp <= r.pipe.Q ? 'PASS' : 'FAIL') + '</b><br>' +
+          'รางน้ำ: ไหลเข้าจุดลง 2 ข้าง Qg = Q/(2n) = ' + f(r.Q, 2) + '/(2×' + r.n + ') = ' + f(r.Qg, 2) + ' L/s; ราง <b>' + g.b + '×' + g.h + ' cm</b>: y = ' + f(c.y, 2) + ' cm, A = ' + f(g.b / 100, 2) + '×' + f(c.y / 100, 4) + ' = ' + f(c.A, 5) + ' m², P = ' + f(c.P, 4) + ' m, R = A/P = ' + f(c.R, 5) + ' m, Qcap = 1000/' + S.gutN + '×' + f(c.A, 5) + '×' + f(c.R, 5) + '^(2/3)×√' + f(S.gutSlope / 100, 4) + ' = <b>' + f(c.Q, 2) + ' L/s</b> → ' + f(r.Qg / c.Q, 3) + ' <b class="' + (r.Qg <= c.Q ? 'ok' : 'bad') + '">' + (r.Qg <= c.Q ? 'PASS' : 'FAIL') + '</b>; ระยะไหลถึงจุดลง ' + f(r.run, 2) + ' m → ลาดลง ' + f(r.fall, 1) + ' cm<br>';
+      });
+      h += 'หมายเหตุ: ทำช่องน้ำล้น (overflow) ที่ปลายราง · ตะแกรงกันใบไม้ที่ปากท่อลง · ' + (S.gut === 'box' ? 'รางใน (box gutter) ทำช่องระบายฉุกเฉินผ่านผนังกันตก' : 'ขอรับรางแขวนทุก 0.90–1.00 m') + '</div>';
+    }
+    return h;
+  };
+  RC.roofLegendExt = function (RR) {
+    var rows = [], W = RR.wall, U = RR.gut;
+    if (W) { W.groups.forEach(function (g) { rows.push([g.mark, 'แปผนัง (Wall girt)', g.sec, String(g.n), f(g.Lt, 1), f(g.kg, 1), g.ok ? 'PASS' : 'FAIL']); });
+      if (W.rod) rows.push([W.rodMark, 'Wall sag rod', W.rod.bar + ' (SR24)', String(W.rodQty.lines), f(W.rodQty.Lt, 1), f(W.rodQty.Lt * 0.00617 * W.rod.d * W.rod.d, 1), W.rod.ok ? 'PASS' : 'FAIL']);
+      if (W.post) rows.push([W.post.mark, 'Wind post', W.post.name, String(2 * W.posts.length), f(2 * W.posts.reduce(function (q, p) { return q + p.H / 100; }, 0), 1), f(2 * W.post.sec.w * W.posts.reduce(function (q, p) { return q + p.H / 100; }, 0), 1), W.post.ok ? 'PASS' : 'FAIL']); }
+    if (U) U.runs.forEach(function (r) { rows.push([r.mark, 'Gutter (รางน้ำ)', r.gut.b + 'x' + r.gut.h + ' cm', '1', f(RR.G.length / 100, 1), '-', r.Qg <= r.gut.cap.Q ? 'PASS' : 'FAIL']); rows.push([r.dpMark, 'Downpipe (ท่อลง)', 'PVC Ø' + r.pipe.d + '"', String(r.n), '-', '-', r.Qdp <= r.pipe.Q ? 'PASS' : 'FAIL']); });
+    return rows;
+  };
+
+  /* ---------------- drawings ---------------- */
+  var dash = function (d, x1, y1, x2, y2, ly, a, b) { RC.roofDashLine(d, x1, y1, x2, y2, ly, a, b); };
+  var bubble = function (d, x, y, t, r) { d.circ(x, y, r, 'GRID', false); d.text(x, y - r * 0.35, t, r * 0.9, 'GRID', 'middle'); };
+  var level = function (d, x, y, t, k, left) { var s = 6 * k; d.poly([[x, y], [x - s, y + s * 1.3], [x + s, y + s * 1.3]], 'DIM', false); d.line(x - 30 * k, y, x + 30 * k, y, 'DIM'); d.text(left ? x - 34 * k : x + 34 * k, y + 2 * k, t, 8 * k, 'DIMTXT', left ? 'end' : 'start'); };
+  var hatch = function (d, x0, y0, x1, y1, sp, ly) { for (var c = x0 - (y1 - y0); c < x1; c += sp) { var xa = Math.max(x0, c), xb = Math.min(x1, c + (y1 - y0)); if (xb <= xa) continue; d.line(xa, y0 + (xa - c), xb, y0 + (xb - c), ly || 'DIM'); } };
+  var el = function (v) { return 'EL. ' + (v >= 0 ? '+' : '') + f(v / 100, 3); };
+
+  /* SIDE + END ELEVATIONS (drawing y = height above floor, cm) */
+  RC.drawElevations = function (RR) {
+    var G = RR.G, S = RR.S, W = RR.wall, U = RR.gut, base = W ? W.base : (G.base || 0), d = new RC.Drawing(), k = Math.max(1, G.length / 2400), h = 9 * k, Lx = G.length, gap = 500 * k;
+    var dadoH = W ? +S.gBase * 100 : 0;
+    var side = function (id, x0) {
+      var He = (id === 'A' ? G.h0 : G.h1) - base, Hr = G.hr - base, w = W && W.walls.filter(function (q) { return q.id === id; })[0];
+      d.line(x0 - 60 * k, 0, x0 + Lx + 60 * k, 0, 'CONC'); hatch(d, x0 - 60 * k, -20 * k, x0 + Lx + 60 * k, 0, 18 * k, 'DIM');
+      G.frames.forEach(function (c, i) { var x = x0 + c - G.frames[0]; d.line(x - 10, 0, x - 10, He, 'CONC').line(x + 10, 0, x + 10, He, 'CONC'); dash(d, x, -30 * k, x, -60 * k, 'GRID', 10 * k, 5 * k); bubble(d, x, -80 * k, String(i + 1), 16 * k); });
+      d.line(x0, He, x0 + Lx, He, 'CONC').line(x0 - 30, He + 15, x0 + Lx + 30, He + 15, 'CONC');
+      if (G.type === 'gable' || Math.abs(Hr - He) > 5) dash(d, x0, Hr, x0 + Lx, Hr, 'STIR2', 20 * k, 8 * k);
+      if (dadoH) { d.rect(x0, 0, Lx, dadoH, 'CONC'); hatch(d, x0, 0, x0 + Lx, dadoH, 30 * k, 'DIM'); d.text(x0 + 20 * k, dadoH / 2, 'DADO WALL H = ' + f(dadoH / 100, 2) + ' m (ผนังก่อ/คสล.)', h * 0.85, 'TEXT'); }
+      if (w) { w.LY.lines.forEach(function (q) { d.line(x0, q.z, x0 + Lx, q.z, 'TOPBAR'); });
+        var D = w.D[0]; d.text(x0 + (G.bays[0] || 600) / 2, w.LY.lines[Math.min(1, w.LY.n - 1)].z + 6 * k, D.mark + ' ' + D.R.name + ' @ ' + f(w.LY.s, 2) + ' m', h * 0.85, 'DIMTXT', 'middle');
+        var nS = D.R.n; if (nS) G.bays.forEach(function (b, i) { for (var j = 1; j <= nS; j++) { var x = x0 + G.frames[i] - G.frames[0] + b * j / (nS + 1); dash(d, x, w.LY.lines[0].z, x, He - 8, 'REBAR', 10 * k, 5 * k); } });
+        if (nS) d.text(x0 + (G.bays[0] || 600) / (nS + 1) + 6 * k, (w.LY.lines[0].z + He) / 2, W.rodMark + ' ' + W.rod.bar, h * 0.8, 'REBAR');
+        level(d, x0 + Lx + 80 * k, w.LY.lines[0].z, el(w.LY.lines[0].z), k); }
+      d.text(x0 + Lx / 2, He - 30 * k, 'METAL SHEET WALL (ผนังแผ่นเหล็ก)', h * 0.85, 'TEXT', 'middle');
+      var u = U && U.runs.filter(function (r) { return r.id === (id === 'A' ? 'L' : 'R'); })[0];
+      if (u) { var gh = u.gut.h; d.rect(x0 - 20, He + 15 - gh, Lx + 40, gh, 'STIR2'); d.text(x0 + Lx + 40 * k, He + 15 - gh / 2, u.mark + ' ' + u.gut.b + 'x' + u.gut.h, h * 0.8, 'DIMTXT');
+        u.pos.forEach(function (px) { var x = x0 + px - G.frames[0]; d.line(x - 5, He + 15 - gh, x - 5, 15, 'STIR2').line(x + 5, He + 15 - gh, x + 5, 15, 'STIR2').line(x - 5, 15, x + 15, 0, 'STIR2'); d.text(x + 10, He / 2, u.dpMark + ' Ø' + u.pipe.d + '"', h * 0.8, 'DIMTXT'); }); }
+      level(d, x0 + Lx + 80 * k, 0, '±0.000 (FL.)', k); level(d, x0 + Lx + 80 * k, He, el(He) + ' EAVE', k); if (Math.abs(Hr - He) > 5) level(d, x0 + Lx + 80 * k, Hr, el(Hr) + ' RIDGE', k);
+      G.bays.forEach(function (b, i) { d.dim(x0 + G.frames[i] - G.frames[0], 0, x0 + G.frames[i + 1] - G.frames[0], 0, -110 * k, undefined, h); }); d.dim(x0, 0, x0 + Lx, 0, -140 * k, undefined, h);
+      d.dim(x0, 0, x0, He, -40 * k, undefined, h);
+      d.text(x0 + Lx / 2, -200 * k, 'SIDE ELEVATION ' + id + ' (รูปด้านข้าง ' + id + ')', h * 1.8, 'TEXT', 'middle'); d.text(x0 + Lx / 2, -222 * k, 'SCALE: N.T.S. · ระยะเป็นมิลลิเมตร', h, 'TEXT', 'middle');
+    };
+    side('A', 0);
+    var twoSides = G.type === 'mono' || Math.abs(G.h0 - G.h1) > 5;
+    var y2 = -(Math.max(G.hr - base, 0) + 450 * k);
+    var shift = function (fn, dx, dy) { var t = d; d = new RC.Drawing(); fn(); t.add(d, dx, dy); d = t; };
+    if (twoSides) shift(function () { side('B', 0); }, 0, y2);
+    /* end elevation at frame 1 (x = across from eave A) */
+    var end = function () {
+      var Wd = G.width, hA = G.h0 - base, hB = G.h1 - base, xr = G.xr - G.x0, Hr = G.hr - base, w = W && W.walls.filter(function (q) { return q.kind === 'end'; })[0];
+      d.line(-60 * k, 0, Wd + 60 * k, 0, 'CONC'); hatch(d, -60 * k, -20 * k, Wd + 60 * k, 0, 18 * k, 'DIM');
+      d.poly([[0, hA], [xr, Hr], [Wd, hB]], 'CONC', false); d.poly([[-30, hA - 4], [xr, Hr + 12], [Wd + 30, hB - 4]], 'CONC', false);
+      [[0, hA, 'A'], [Wd, hB, 'B']].forEach(function (q) { d.line(q[0] - 15, 0, q[0] - 15, q[1], 'CONC').line(q[0] + 15, 0, q[0] + 15, q[1], 'CONC'); dash(d, q[0], -30 * k, q[0], -60 * k, 'GRID', 10 * k, 5 * k); bubble(d, q[0], -80 * k, q[2], 16 * k); });
+      if (W && W.posts) W.posts.forEach(function (p) { var x = p.x - G.x0; d.line(x - 8, 0, x - 8, p.H, 'CONC').line(x + 8, 0, x + 8, p.H, 'CONC'); if (W.post) d.text(x + 12 * k, p.H * 0.35, W.post.mark, h * 0.85, 'DIMTXT'); });
+      if (dadoH) { d.rect(0, 0, Wd, dadoH, 'CONC'); hatch(d, 0, 0, Wd, dadoH, 30 * k, 'DIM'); }
+      if (w) { w.LY.lines.forEach(function (q) { d.line(q.xa - G.x0, q.z, q.xb - G.x0, q.z, 'TOPBAR'); });
+        d.text(Wd * 0.25, w.LY.lines[Math.min(1, w.LY.n - 1)].z + 6 * k, w.D[0].mark + ' ' + w.D[0].R.name, h * 0.85, 'DIMTXT', 'middle'); }
+      if (U) U.runs.forEach(function (u) { var x = u.xe - G.x0, hh = (u.he - base), sg = x < Wd / 2 ? -1 : 1, b = u.gut.b, gh = u.gut.h; d.rect(x + (sg < 0 ? -b - 10 : 10), hh - gh, b, gh, 'STIR2'); var xp = x + sg * (10 + b / 2); d.line(xp - 5, hh - gh, xp - 5, 15, 'STIR2').line(xp + 5, hh - gh, xp + 5, 15, 'STIR2'); });
+      level(d, Wd + 80 * k, 0, '±0.000 (FL.)', k); level(d, Wd + 80 * k, Math.max(hA, hB), el(Math.max(hA, hB)) + ' EAVE', k); if (Hr - Math.max(hA, hB) > 5) level(d, Wd + 80 * k, Hr, el(Hr) + ' RIDGE', k);
+      if (W && W.posts && W.posts.length) { var xs = [0].concat(W.posts.map(function (p) { return p.x - G.x0; }), [Wd]); for (var i = 1; i < xs.length; i++) d.dim(xs[i - 1], 0, xs[i], 0, -110 * k, undefined, h); }
+      d.dim(0, 0, Wd, 0, -140 * k, undefined, h); d.dim(Wd, 0, Wd, Hr, 60 * k, undefined, h);
+      d.text(Wd / 2, Hr + 40 * k, 'SLOPE ' + f(Math.tan(G.slopes[0].th) * 100, 1) + '% (' + f(G.slopes[0].th * 180 / PI, 1) + '°)', h * 0.85, 'TEXT', 'middle');
+      d.text(Wd / 2, -200 * k, 'END ELEVATION 1 (รูปด้านสกัด 1)', h * 1.8, 'TEXT', 'middle'); d.text(Wd / 2, -222 * k, 'END ELEVATION ' + G.frames.length + ' : SIMILAR (กลับด้าน) · SCALE: N.T.S.', h, 'TEXT', 'middle');
+    };
+    shift(end, Lx + gap, 0);
+    if (!twoSides) d.text(Lx / 2, -250 * k, 'SIDE ELEVATION B : SIMILAR (รูปด้านข้าง B เหมือนด้าน A)', h, 'TEXT', 'middle');
+    return d;
+  };
+
+  /* GUTTER PLAN + GUTTER SECTION + DOWNPIPE DETAIL + SCHEDULE */
+  RC.drawGutter = function (RR) {
+    var G = RR.G, S = RR.S, U = RR.gut, d = new RC.Drawing(); if (!U) { d.text(0, 0, 'NO GUTTER (ไม่มีรางน้ำ)', 12, 'TEXT'); return d; }
+    var k = Math.max(1, G.length / 2400), h = 9 * k, Lx = G.length, Wy = G.width, ext = 80 * k, gw = Math.max(40 * k, 25);
+    /* plan: x along the building, y across (A = 0) */
+    G.frames.forEach(function (c, i) { var x = c - G.frames[0]; dash(d, x, -ext, x, Wy + ext, 'GRID', 30 * k, 8 * k); bubble(d, x, Wy + ext + 18 * k, String(i + 1), 16 * k); });
+    d.rect(0, 0, Lx, Wy, 'CONC'); if (G.type === 'gable') { var yr = G.xr - G.x0; dash(d, 0, yr, Lx, yr, 'STIR2', 20 * k, 8 * k); d.text(Lx + 20 * k, yr, 'RIDGE', h, 'TEXT'); }
+    U.runs.forEach(function (r) {
+      var y = r.xe - G.x0, sg = y < Wy / 2 ? -1 : 1, ya = y + sg * 10, yb = y + sg * (10 + gw);
+      d.rect(0, Math.min(ya, yb), Lx, Math.abs(yb - ya), 'STIR2');
+      r.pos.forEach(function (px, j) { var x = px - G.frames[0], ym = (ya + yb) / 2; d.circ(x, ym, gw * 0.32, 'REBAR', false); d.text(x, ym + sg * gw * 0.9 + (sg < 0 ? -h : 0), r.dpMark + '-' + (j + 1), h * 0.85, 'DIMTXT', 'middle');
+        /* flow arrows towards the outlet from both sides */
+        [-1, 1].forEach(function (s2) { var xa = x + s2 * Lx / (2 * r.n) * 0.85, xb = x + s2 * gw * 0.6; if ((s2 < 0 && xa < 0) || (s2 > 0 && xa > Lx)) xa = Math.max(0, Math.min(Lx, xa)); d.line(xa, ym, xb, ym, 'TEXT').line(xb, ym, xb + s2 * 8 * k, ym + 4 * k, 'TEXT').line(xb, ym, xb + s2 * 8 * k, ym - 4 * k, 'TEXT'); }); });
+      d.text(Lx / 2, (y + (r.id === 'L' ? Wy * 0.25 : -Wy * 0.25)), 'A' + r.id + ' = ' + f(r.A, 1) + ' m² · Q = ' + f(r.Q, 2) + ' L/s', h, 'TEXT', 'middle');
+      d.text(Lx + 30 * k, (ya + yb) / 2, r.mark + ' ' + r.gut.b + 'x' + r.gut.h + ' cm · SLOPE 1:' + f(100 / S.gutSlope, 0) + ' · ' + r.n + ' x ' + r.dpMark + ' Ø' + r.pipe.d + '"', h * 0.9, 'DIMTXT');
+      var xs = [0].concat(r.pos.map(function (p) { return p - G.frames[0]; }), [Lx]); for (var i = 1; i < xs.length; i++) d.dim(xs[i - 1], yb, xs[i], yb, sg * 40 * k, undefined, h);
+    });
+    d.dim(0, 0, 0, Wy, -60 * k, undefined, h);
+    d.text(Lx / 2, -ext - 120 * k, 'GUTTER + DOWNPIPE PLAN (แปลนรางน้ำ + ท่อลง)', h * 1.8, 'TEXT', 'middle');
+    d.text(Lx / 2, -ext - 142 * k, 'i = ' + U.i + ' mm/hr · C = ' + U.C + ' · Q = C·i·A/3600 · SCALE: N.T.S.', h, 'TEXT', 'middle');
+    /* section (true size, mm labels) placed under the plan */
+    var r0 = U.runs[0], b = r0.gut.b, gh = r0.gut.h, k2 = 3, ox = 0, oy = -ext - 220 * k;
+    var sec = new RC.Drawing(), B = b * k2, Hh = gh * k2, box = S.gut === 'box';
+    sec.poly([[0, Hh + 8], [0, 0], [B, 0], [B, Hh - (box ? 0 : 10)]], 'STIR2', false);
+    sec.line(-90, Hh + 40, B * 0.55, Hh + 6, 'TOPBAR'); sec.text(-92, Hh + 48, 'ROOF SHEET OVERHANG ≥ 50 mm (แผ่นหลังคายื่นเข้าราง)', 7, 'TEXT', 'end');
+    sec.rect(-60, Hh + 2, 30, 50, 'CONC'); sec.text(-62, Hh + 60, 'EAVE STRUT / PURLIN', 7, 'TEXT', 'end');
+    sec.line(-45, Hh + 2, -45, -160, 'CONC'); sec.text(-50, -40, 'WALL SHEET (ผนัง)', 7, 'TEXT', 'end');
+    if (box) { sec.line(B, Hh - 0, B, Hh + 60, 'CONC'); sec.line(B, Hh + 60, B + 40, Hh + 60, 'CONC'); sec.text(B + 44, Hh + 60, 'PARAPET (ผนังกันตก)', 7, 'TEXT'); }
+    else { sec.poly([[-30, Hh + 20], [B + 10, Hh + 20], [B + 10, Hh - 18]], 'STIR', false); sec.text(B + 14, Hh - 6, 'GUTTER HANGER FB 25x3 @ 0.90 m', 7, 'TEXT'); }
+    var yw = Hh * (1 - S.gutFb / 100); sec.line(4, yw, B - 4, yw, 'REBAR'); sec.text(B / 2, yw + 4, '▽ WATER LEVEL', 6.5, 'REBAR', 'middle');
+    sec.line(B / 2 - 14, 0, B / 2 - 14, -120, 'STIR2').line(B / 2 + 14, 0, B / 2 + 14, -120, 'STIR2'); sec.text(B / 2 + 20, -90, r0.dpMark + ' PVC Ø' + r0.pipe.d + '" (ท่อลง)', 7, 'DIMTXT');
+    sec.line(B / 2 - 18, 8, B / 2 + 18, 8, 'STIR'); sec.text(B / 2 + 22, 12, 'LEAF GUARD (ตะแกรง)', 6.5, 'TEXT');
+    sec.dim(0, 0, B, 0, -16, String(b * 10), 7).dim(B, 0, B, Hh, 18, String(gh * 10), 7).dim(-10, 0, -10, yw, -14, f(r0.gut.cap.y * 10, 0), 6.5);
+    sec.text(B / 2, -150, 'SECTION: ' + r0.mark + ' ' + (box ? 'BOX GUTTER (รางใน)' : 'EAVE GUTTER (รางแขวน)') + ' ' + b + 'x' + gh + ' cm · GALV. 1.2 mm / SS304 1.0 mm', 8.5, 'TEXT', 'middle');
+    sec.text(B / 2, -164, 'FALL 1:' + f(100 / S.gutSlope, 0) + ' TO OUTLET · LAP 50 mm + SILICONE + RIVET @ 50 mm · OVERFLOW AT GUTTER ENDS', 7, 'TEXT', 'middle');
+    var ks = 1.8 * k, sb = sec.bbox(); d.add(sec, ox - sb.x0 * ks, oy - sb.y1 * ks, ks);
+    /* downpipe detail */
+    var dp = new RC.Drawing(), D = r0.pipe.d * 25.4 / 10 * 3;
+    dp.rect(0, 0, 60, 20, 'STIR2'); dp.text(64, 10, 'OUTLET (ปากท่อ) + LEAF GUARD', 7, 'TEXT');
+    dp.line(30 - D / 2, 0, 30 - D / 2, -300, 'STIR2').line(30 + D / 2, 0, 30 + D / 2, -300, 'STIR2');
+    [-60, -150, -240].forEach(function (yy) { dp.rect(30 - D / 2 - 4, yy, D + 8, 6, 'STIR'); dp.line(30 + D / 2 + 4, yy + 3, 30 + D / 2 + 30, yy + 3, 'STIR'); });
+    dp.text(30 + D / 2 + 34, -147, 'PIPE CLAMP @ 1.50 m TO COLUMN / WALL', 7, 'TEXT');
+    dp.line(30 - D / 2, -300, 70, -330, 'STIR2').line(30 + D / 2, -300, 80, -318, 'STIR2'); dp.text(84, -330, 'SHOE 45° TO DRAIN / MANHOLE', 7, 'TEXT');
+    dp.line(-20, -340, 140, -340, 'CONC'); dp.text(30, -370, 'DOWNPIPE DETAIL ' + r0.dpMark + ' PVC Ø' + r0.pipe.d + '" CLASS 8.5 · N.T.S.', 8.5, 'TEXT', 'middle');
+    var db = dp.bbox(); d.add(dp, ox + (sb.x1 - sb.x0) * ks + 260 * k - db.x0 * ks, oy - db.y1 * ks, ks);
+    /* schedule */
+    var rows = []; U.runs.forEach(function (r) { rows.push([r.mark, 'EAVE ' + r.id, r.gut.b + 'x' + r.gut.h, f(r.A, 1), f(r.Q, 2), f(r.Qg, 2), f(r.gut.cap.Q, 2), r.Qg <= r.gut.cap.Q ? 'PASS' : 'FAIL']); rows.push([r.dpMark, r.n + ' PIPES', 'Ø' + r.pipe.d + '"', '-', f(r.Q, 2), f(r.Qdp, 2), f(r.pipe.Q, 2), r.Qdp <= r.pipe.Q ? 'PASS' : 'FAIL']); });
+    var tb = RC.drawTableD('GUTTER + DOWNPIPE SCHEDULE (ตารางรางน้ำ + ท่อลง)', [['MARK', 55], ['LOCATION', 90], ['SIZE', 70], ['A (m²)', 65], ['Q (L/s)', 65], ['Q use (L/s)', 80], ['Q cap (L/s)', 80], ['STATUS', 60]], rows, { bad: function (q) { return rows[q][7] === 'FAIL'; } }), tbb = tb.bbox();
+    d.add(tb, Lx + 200 * k - tbb.x0, Wy + ext - tbb.y1);
+    return d;
+  };
+
+  /* INSTALLATION DETAILS 8–13 (N.T.S., mm) + erection notes */
+  RC.drawInstallDetails = function (RR) {
+    var d = new RC.Drawing(), S = RR.S, g = RR.groups[0], s = g ? RC.steelSec(g.sec) : null, H = s ? s.d * 10 : 150, Bf = s ? s.bf * 10 : 50, C = s ? s.c * 10 : 20, t = 2.3, th = 7.5, tt = 10;
+    var W = RR.wall, gs = W && W.groups[0] ? RC.steelSec(W.groups[0].sec) : s, gH = gs ? gs.d * 10 : 150, gB = gs ? gs.bf * 10 : 50, gC = gs ? gs.c * 10 : 20;
+    var lc = function (x, y, Hh, B, Cc, rot) { /* lipped channel, web vertical (rot 0) or horizontal (rot 1), origin = web outer corner */
+      var P = [[B, Hh - Cc], [B, Hh], [0, Hh], [0, 0], [B, 0], [B, Cc]].map(function (q) { return rot ? [x + q[1], y + q[0]] : [x + q[0], y + q[1]]; }); for (var i = 1; i < P.length; i++) d.line(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], 'CONC'); };
+    var screw = function (x, y, L) { d.line(x, y, x, y - L, 'REBAR'); d.line(x - 4, y, x + 4, y, 'REBAR'); d.rect(x - 3, y, 6, 4, 'REBAR'); };
+    /* 8 roof sheet on purlin */
+    (function () { var x = 0, y = 0, rib = 190, n = 4, ph = 32, pts = []; for (var i = 0; i < n; i++) { var a = x + i * rib; pts.push([a, y + ph], [a + 30, y + ph], [a + 50, y], [a + rib - 20, y], [a + rib, y + ph]); } pts.push([x + n * rib + 30, y + ph]);
+      d.poly(pts, 'TOPBAR', false); d.rect(x - 20, y - H / 3, n * rib + 70, H / 3, 'CONC'); d.text(x + n * rib + 56, y - H / 6, (g ? g.mark + ' ' + g.sec : 'PURLIN'), th, 'DIMTXT');
+      [0, 2].forEach(function (i) { screw(x + i * rib + 15, y + ph + 6, ph + 30); }); d.text(x + 15, y + ph + 26, 'SELF-DRILLING SCREW #12-14x55 + EPDM WASHER', th, 'TEXT');
+      d.dim(x, y + ph, x + rib, y + ph, 50, String(rib), th * 0.9); d.text(x + n * rib / 2, y - H / 3 - 36, 'DETAIL 8: ROOF SHEET FIXING · SCREW AT RIB CREST: EVERY RIB AT EAVE / RIDGE, ALTERNATE RIBS AT OTHER PURLINS · N.T.S.', tt, 'TEXT', 'middle'); })();
+    /* 9 ridge */
+    (function () { var x = 1250, y = 0; d.line(x - 200, y - 20, x - 10, y + 10, 'TOPBAR').line(x + 10, y + 10, x + 200, y - 20, 'TOPBAR');
+      lc(x - 120, y - 70, 60, 25, 10, 0); lc(x + 90, y - 70, 60, 25, 10, 0);
+      d.poly([[x - 110, y - 6], [x, y + 30], [x + 110, y - 6]], 'STIR2', false); d.text(x, y + 44, 'RIDGE CAP 0.47 mm + FOAM CLOSURE', th, 'TEXT', 'middle');
+      d.text(x, y - 100, 'RIDGE PURLIN x2' + (RR.rod ? ' · RIDGE TIE ' + RR.rod.bar : ''), th, 'TEXT', 'middle'); d.text(x, y - 130, 'DETAIL 9: RIDGE CAP (ครอบสัน) · N.T.S.', tt, 'TEXT', 'middle'); })();
+    /* 10 eave + gutter + wall top (section through the side wall) */
+    (function () { var x = 1750, y = 0;
+      d.line(x, y + 150, x, y - 200, 'TOPBAR'); d.text(x - 6, y - 160, 'WALL SHEET (ผนัง)', th, 'TEXT', 'end');
+      lc(x + 4, y + 40, 100, 40, 14, 0); d.text(x + 52, y + 26, 'EAVE STRUT', th, 'TEXT');
+      d.line(x - 70, y + 150, x + 260, y + 183, 'TOPBAR'); d.text(x + 150, y + 186, 'ROOF SHEET', th, 'TEXT');
+      d.poly([[x - 160, y + 140], [x - 160, y + 60], [x - 30, y + 60], [x - 30, y + 150]], 'STIR2', false); d.text(x - 164, y + 100, 'GUTTER', th, 'TEXT', 'end');
+      d.poly([[x - 170, y + 140], [x - 170, y + 156], [x + 2, y + 156]], 'STIR', false); d.text(x - 174, y + 160, 'HANGER FB 25x3 @ 0.90 m', th, 'TEXT', 'end');
+      d.poly([[x - 40, y + 158], [x - 6, y + 152], [x - 6, y + 110]], 'STIR2', false); d.text(x + 60, y + 120, 'EAVE FLASHING + FOAM CLOSURE', th, 'TEXT');
+      d.text(x + 20, y - 230, 'DETAIL 10: EAVE + GUTTER + WALL TOP · N.T.S.', tt, 'TEXT', 'middle'); })();
+    /* 11 girt to column (section, girt web horizontal on a cleat) */
+    (function () { var x = 300, y = -560, kg = 0.8, Hg = gH * kg, Bg = gB * kg, Cg = gC * kg;
+      d.rect(x, y - 160, 14, 320, 'CONC'); d.line(x + 14, y, x + 120, y, 'CONC'); d.text(x + 20, y + 170, 'COLUMN FLANGE (ปีกเสา)', th, 'TEXT');
+      d.rect(x - 70, y - 8, 70, 8, 'STIR2'); d.rect(x - 8, y - 78, 8, 70, 'STIR2'); d.text(x + 24, y - 60, 'CLEAT L 75x75x6, FILLET WELD 6 mm', th, 'TEXT');
+      lc(x - 12 - Hg, y, Hg, Bg, Cg, 1);
+      [x - 30, x - 56].forEach(function (bx) { d.line(bx, y - 22, bx, y + 14, 'REBAR'); d.rect(bx - 6, y + 2, 12, 6, 'REBAR'); d.rect(bx - 6, y - 22, 12, 6, 'REBAR'); });
+      d.line(x - 14 - Hg, y - 120, x - 14 - Hg, y + 160, 'TOPBAR'); d.text(x - 18 - Hg, y + 140, 'WALL SHEET', th, 'TEXT', 'end');
+      d.text(x - 18 - Hg, y + Bg + 20, (W && W.groups[0] ? W.groups[0].mark + ' ' + W.groups[0].sec : 'GIRT') + ' (WEB HORIZONTAL)', th, 'DIMTXT', 'end'); d.text(x - 40, y - 100, '2-M12 BOLT GR. 4.6', th, 'TEXT', 'middle');
+      d.text(x - 40, y - 200, 'DETAIL 11: WALL GIRT TO COLUMN (แปผนังยึดเสา) · N.T.S.', tt, 'TEXT', 'middle'); })();
+    /* 12 wall sheet base at the dado wall */
+    (function () { var x = 700, y = -650; d.rect(x - 100, y - 200, 100, 200, 'CONC'); hatch(d, x - 100, y - 200, x, y, 25, 'DIM'); d.text(x - 50, y - 220, 'DADO WALL H = ' + f(+S.gBase, 2) + ' m', th, 'TEXT', 'middle');
+      lc(x + 4, y + 20, gH * 0.6, gB * 0.6, gC * 0.6, 1); d.line(x + 2, y + 14, x + 2, y + 240, 'TOPBAR'); d.text(x + 10, y + 200, 'WALL SHEET', th, 'TEXT');
+      d.poly([[x + 10, y + 40], [x + 10, y + 2], [x - 30, y + 2], [x - 40, y - 12]], 'STIR2', false); d.text(x - 44, y - 20, 'BASE FLASHING + DRIP (กันน้ำย้อน)', th, 'TEXT', 'end');
+      d.text(x - 30, y - 260, 'DETAIL 12: WALL SHEET BASE (ฐานผนังแผ่น) · N.T.S.', tt, 'TEXT', 'middle'); })();
+    /* 13 corner flashing (plan) */
+    (function () { var x = 1250, y = -600; d.rect(x, y, 200, 200, 'CONC'); d.text(x + 100, y + 100, 'CORNER COLUMN', th, 'TEXT', 'middle');
+      d.line(x - 20, y - 20, x - 20, y + 260, 'TOPBAR').line(x - 20, y - 20, x + 260, y - 20, 'TOPBAR');
+      d.poly([[x - 40, y + 60], [x - 40, y - 40], [x + 60, y - 40]], 'STIR2', false); d.text(x - 44, y - 50, 'CORNER FLASHING 0.47 mm', th, 'TEXT', 'end');
+      d.text(x + 100, y - 90, 'DETAIL 13: CORNER FLASHING (PLAN) · N.T.S.', tt, 'TEXT', 'middle'); })();
+    /* erection notes */
+    var notes = ['ERECTION SEQUENCE (ลำดับการติดตั้ง):',
+      '1. ERECT COLUMNS + RAFTERS OF THE BRACED BAY FIRST, PLUMB + LEVEL, TIGHTEN BOLTS',
+      '2. INSTALL ROOF + WALL BRACING, TENSION TURNBUCKLES UNTIL JUST TIGHT',
+      '3. FIX PURLINS + GIRTS TO CLEATS, INSTALL SAG RODS, ALIGN PURLINS STRAIGHT BEFORE SHEETING',
+      '4. FIX GUTTERS AT FALL 1:' + f(100 / (+S.gutSlope || 0.5), 0) + ' TO OUTLETS, PONDING TEST 24 h BEFORE DOWNPIPES',
+      '5. LAY ROOF SHEETS FROM THE LEEWARD END, SIDE LAP 1 RIB, FIX RIDGE CAP + FOAM CLOSURES',
+      '6. FIX WALL SHEETS + BASE / CORNER / EAVE FLASHINGS, TOUCH UP WELDS WITH 2 COATS PRIMER',
+      'BOLTS: FRAME A325 / GR. 8.8 SNUG TIGHT · PURLIN + GIRT M12 GR. 4.6 · EDGE DISTANCE ≥ 1.5d'];
+    notes.forEach(function (q, i) { d.text(0, -900 - i * 16, q, i ? th : th * 1.2, 'TEXT'); });
+    return d;
   };
 })(RC);
 
@@ -7055,7 +7450,17 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>6) เหล็ก 2 ชั้นช่วงกลางพื้น (Top mesh)</b>: Settings → Detailing → Slab: <b>เหล็ก 2 ชั้นช่วงกลาง</b> = off / on (ทุกแผ่น) / auto (เมื่อ t ≥ ค่าที่ตั้ง เช่น 20 cm) · แก้รายแผ่นได้ใน Slab Editor (ดับเบิลคลิกแผ่น) ติ๊ก/ไม่ติ๊ก “เหล็กบนช่วงกลาง” และเลือกขนาด/ระยะเองได้ (รายแผ่นชนะค่าตั้ง) · เหล็กที่ได้ = As,min = 0.0018·b·t วางทั้ง 2 ทาง · ตาราง Slab Schedule มีคอลัมน์ <b>T (2 ชั้น)</b> และ REMARK “2 LAYERS” และมีชุด <b>TYPICAL 2-LAYER SLAB</b> (เหล็ก T ทาบ 40d กับเหล็กบนที่ขอบ) · ตัวอย่าง: พื้น t = 15 cm → As,min = 0.0018 × 100 × 15 = <b>2.70 cm²/m</b> → DB12 @400 mm ให้ As = 1.131/0.40 = <b>2.83 cm²/m ≥ 2.70 → PASS</b>' },
         { x: '<b>7) รายการคำนวณแสดงรูป 3D แบบ Extrude + รายละเอียดชิ้นส่วน</b>: Reports → Design Calculations → เลือกชิ้นส่วน → ติ๊ก “แสดงรูปชิ้นส่วนแบบ Extrude (3D)” → ทุกชิ้น (คาน เสา ฐานราก Pile cap พื้น) มีรูป 3 มิติโปร่งใสแสดงเหล็กเสริม (เหล็กยืน/เหล็กบน-ล่าง/ปลอกตามระยะจริงแต่ละโซน) พร้อม<b>ตารางรายละเอียดชิ้นส่วน</b>: ขนาด ความยาว f\'c/fy ระยะหุ้ม เหล็กบน L/M/R เหล็กล่าง ปลอก Ratio และ PASS/FAIL · ตัวอย่าง คาน B1-1 (25x50) ยาว 5.00 m: เหล็กบน 3-DB16 / 2-DB16 / 3-DB16, เหล็กล่าง 2-DB16 / 4-DB16 (3+1) / 2-DB16, ปลอก 2L-RB9 @100 ที่ปลาย 1.25 m และ @200 ช่วงกลาง → รูป 3D แสดงเหล็กบน 8 เส้น ล่าง 8 เส้น ปลอก ≈ 39 วง · พื้นแสดงแผ่น + คานขอบ + เหล็ก O/P/M/N/Q/R/T' },
       ] },
-    { id: 'faq', t: '22. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
+    { id: 'v281', t: '22. ใหม่ใน v2.8.1 — รูปด้านอาคาร + แปผนังรับลม, รางน้ำ + ท่อลงตามปริมาณฝน, แบบติดตั้ง', p: 'ต่อจากเมนู Roof ใน v2.8.0: ออกแบบแปผนัง (Wall girts) ทั้งผนังข้างและผนังสกัด, Sag rod ผนัง, เสารับลมผนังสกัด (Wind post), รางน้ำ + ท่อลง และออกแบบ 3 แผ่นใหม่ในชุดแบบ A1 (S-R03 รูปด้าน, S-R04 รางน้ำ, S-R05 แบบติดตั้ง) ตัวอย่างทั้งบทใช้อาคารจั่ว กว้าง 20 m ยาว 24 m (4 ช่วง × 6 m) ชายคาสูง 6.00 m ชัน 10° แรงลม q = 50 kg/m²', s: [
+        { x: '<b>1) ตั้งค่า</b> ① เมนู <b>Roof (หลังคา) → ตั้งค่าหลังคา + ออกแบบ</b> ② กลุ่ม <b>ผนัง + แปผนัง</b>: ผนัง = แผ่นเหล็กบนแปผนัง (ออกแบบ) หรือ เปิดโล่ง/ผนังก่อ (ไม่ออกแบบ), หน้าตัดแปผนัง (Auto = เบาสุดที่ผ่าน), ระยะแปผนังสูงสุด gMax (1.50 m), ความสูงผนังก่อ gBase (1.20 m), ระยะแปบนสุดถึงชายคา gTop (0.20 m), น้ำหนักแผ่นผนัง qDw (6 kg/m²), Cp แรงดัน (+1.1) / แรงดูด (−1.0), Sag rod ผนังต่อช่วง, δ ≤ L/150, ระยะเสารับลมผนังสกัดสูงสุด (6.0 m) ③ กลุ่ม <b>รางน้ำ + ท่อลง</b>: รางแขวนชายคา / รางใน (Box) / ไม่มี, ความเข้มฝน i (150 mm/hr), C (1.0), ความลาดราง (0.5% = 1:200), n Manning (0.012), เผื่อขอบราง (25%), รางกว้างอย่างน้อย (20 cm), ระยะท่อลงสูงสุด (20 m), ท่อเล็กสุด (Ø4"), ขนาดท่อ Auto หรือกำหนด ④ กด <b>ออกแบบ (Design)</b> → เปิดแท็บรายการคำนวณ (หัวข้อ 6 แปผนัง + Wind post, หัวข้อ 7 รางน้ำ + ท่อลง), แบบขยาย, <b>Gutter + Downpipe</b>, <b>Elevations + Wall Girts</b> และแปลนโครงหลังคา (มีรายการ GT / SR2 / WP1 / GU / DP ใน Legend)' },
+        { x: '<b>2) เมนูใหม่</b>: Roof → <b>รูปด้านอาคาร + แปผนัง</b> (รูปด้านข้าง A, ด้าน B ถ้าสูงไม่เท่ากันเช่นหลังคาเพิง, รูปด้านสกัด 1 พร้อมเสารับลม แปผนังตัดตามแนวหลังคา Sag rod รางน้ำ ท่อลง ระดับ และเส้นบอกระยะ) · <b>รางน้ำ + ท่อลง</b> (แปลนรางน้ำ ทิศน้ำไหล พื้นที่รับน้ำ รูปตัดราง แบบขยายท่อลง และตารางรางน้ำ/ท่อ) · <b>แบบติดตั้ง</b> (DETAIL 8 ยึดแผ่นหลังคา, 9 ครอบสัน, 10 ชายคา + รางน้ำ + หัวผนัง, 11 แปผนังยึดเสา, 12 ฐานผนังที่ผนังก่อ, 13 ครอบมุม + Erection notes) · ชุดแบบ A1 มี 5 แผ่น S-R01…S-R05 · Reports → ชุดแบบรวม มี 3 รายการใหม่ให้ติ๊กเลือก' },
+        { x: '<b>ตัวอย่าง A — แปผนังด้านข้าง (มือ = โปรแกรม)</b>: ระยะจัดแป = 6.00 − 0.20 − 1.20 = 4.60 m → n = ⌈4.60/1.50⌉ + 1 = <b>5 แนว</b>, s = 4.60/4 = <b>1.15 m</b> · แรงลม W1 (แรงดัน) wn = q·Cp·s = 50 × 1.1 × 1.15 = <b>63.25 kg/m</b> → Mx = 63.25 × 6²/8 = <b>284.6 kg·m</b> · แรงโน้มถ่วง (แกนอ่อน) wp = qDw·s + w = 6 × 1.15 + 5.61 = 12.51 kg/m → My (sag rod 1 แนวกลางช่วง, L/2 = 3 m) = 14.08 kg·m · W2 (แรงดูด, 0.6D + W) wn = 50 × (−1.0) × 1.15 = −57.5 kg/m → Mx = 258.75 kg·m ปีกในรับแรงอัด → Ma (LTB) = 378.5 kg·m · ratio W2 = 258.75/378.5 + 8.45/143.4 = 0.684 + 0.059 = <b>0.743 ≤ 1.0 PASS</b> → GT1 = <b>C 150×65×20×2.3</b> (5.61 kg/m) · การแอ่นตัว δ = 5wL⁴/384EI = 2.05 cm ≤ L/150 = 4.00 cm PASS' },
+        { x: '<b>ตัวอย่าง B — ผนังสกัด + เสารับลม</b>: กว้าง 20 m, ระยะเสาสูงสุด 6 m → ⌈20/6⌉ = <b>4 ช่อง @ 5.00 m</b> = เสารับลม 3 ต้น สูง 6.88 / 7.76 / 6.88 m (ยอดเสาตามแนวหลังคา 6.00 + 10 × tan10° = 7.763 m) · แปผนังสกัดช่วง 5 m: GT2 = C 125×50×20×2.3 ratio 0.854 · Wind post (AISC ASD 89 F1) ต้นกลาง H = 7.763 m รับ w = q·Cp·Lsp = 50 × 1.1 × 5 = <b>275 kg/m</b> → M = 275 × 7.763²/8 = <b>2,071.7 kg·m</b> · เลือก H 248×124×5/8 (Sx = 278.2 cm³) → fb = 207,172/278.2 = <b>744.6 ksc</b> · Lb = 2·gMax = 300 cm &gt; Lc = 159.6 cm → Fb = 843,700·Cb·Af/(Lb·d) = 843,700 × 1 × (12.4 × 0.8)/(300 × 24.8) = <b>1,124.9 ksc</b> → ratio = 744.6/1,124.9 = <b>0.662 PASS</b> · δ = 1.85 cm ≤ H/150 = 5.18 cm PASS' },
+        { x: '<b>ตัวอย่าง C — Sag rod ผนัง</b>: T = Σ kR·(qDw·trib + w)·L ทุกแนวแปในผนังด้าน A = <b>211.0 kg</b> → RB12 Ta = 0.33 × 3,900 × 1.131 = <b>1,455.6 kg ≥ 211.0 PASS</b> (SR2) · รวมทั้งอาคาร 16 แนว ยาว 90.9 m · ปริมาณแปผนัง GT1 40 ชิ้น 240 m 1,346.8 kg, GT2 40 ชิ้น 200 m 923.7 kg' },
+        { x: '<b>ตัวอย่าง D — รางน้ำ + ท่อลง (ด้าน A)</b>: พื้นที่รับน้ำ A = 10 × 24 = <b>240 m²</b> · Q = C·i·A/3600 = 1.0 × 150 × 240/3600 = <b>10.00 L/s</b> · จำนวนท่อตามระยะ ⌈24/20⌉ = 2 → Q/ท่อ = 5.00 L/s ≤ Ø4" = 12.07 L/s (IPC ตาราง 1106.2) → <b>2 × DP1 Ø4"</b> ratio 0.414 · ท่อวางที่ L/4 และ 3L/4 น้ำในรางไหลไปท่อละ 2 ทาง → Qg = 10.00/(2 × 2) = <b>2.50 L/s</b> · ราง 20 × 15 cm ใช้ความลึกน้ำ y = (1 − 0.25) × 15 = 11.25 cm → A = 0.20 × 0.1125 = 0.0225 m², P = 0.20 + 2 × 0.1125 = 0.425 m, R = 0.0529 m → Q = (1000/n)·A·R^(2/3)·√S = (1000/0.012) × 0.0225 × 0.0529^(2/3) × √0.005 = <b>18.69 L/s ≥ 2.50 PASS</b> → GU1 = 20 × 15 cm ลาด 1:200 ระยะไหลสูงสุด 6 m ระดับต่างกัน 3 cm' },
+        { x: '<b>กรณีที่ทดสอบ</b> (58 ข้อ + สุ่ม 80 อาคาร ไม่มี error/NaN): จั่ว, เพิง (รางน้ำ 1 ด้าน, รูปด้าน B แยก), กว้าง 40 m (เสารับลม 6 ต้น), ยาว 60 m (ท่อ 3 ท่อ/ด้าน, Q = 25 L/s), ชายคาสูง 10 m, ชัน 30°, รางใน (Box), ฝน 250 mm/hr (Q = 16.67 L/s), ท่อกำหนด Ø3" (⌈16.67/5.77⌉ = 3 ท่อ), ลม q = 120, แปผนังต่อเนื่อง (M = wL²/10), กำหนดหน้าตัดเอง, ช่วงไม่เท่ากัน, สันไม่อยู่กลาง (A = 7×24 และ 13×24 m²), ผนังเปิดโล่ง + ไม่มีราง, ชายคาต่ำกว่าผนังก่อ (ข้ามพร้อมคำเตือน), โมเดลจริงที่ฐานเสาอยู่ +1.00 m (ผนังสูง 7.00 − 1.00 = 6.00 m)' },
+        { x: '<b>ข้อควรระวัง</b>: Cp ผนังให้ใส่ตาม มยผ. 1311 (ผนังรับลม +, ผนังด้านท้ายลม/ด้านข้าง −) โปรแกรมใช้ค่าเดียวกันทุกผนัง · เสารับลมคิดเป็นคานช่วงเดี่ยว (ฐานยึดหมุด, ยอดยึดกับโครงหลังคา) ตรวจจุดต่อยอดเสาให้ส่งแรงปฏิกิริยา w·H/2 เข้าระบบค้ำยันหลังคาได้ · ความเข้มฝนให้ใช้ค่าของพื้นที่ (กรุงเทพฯ ประมาณ 100–150 mm/hr) · แบบติดตั้งเป็น Typical ให้ตรวจกับรายละเอียดผู้ผลิตแผ่นหลังคา' }
+      ] },
+    { id: 'faq', t: '23. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
         { x: '<b>เสาไม่ผ่าน “Max reinforcement insufficient”</b>: ขยายหน้าตัด (Modify → Redesign Section หรือแก้ใน Column Size) แล้วกลับไปวิเคราะห์ใน STAAD/ETABS ใหม่ ถ้าเห็นข้อความ “capped at 1.4 × first-order” แปลว่าโครงสร้างอ่อนต่อแรงด้านข้างเกินไปตาม §6.2.6 ต้องเพิ่มความแข็ง' },
         { x: '<b>ผลต่างจาก RCDC</b>: ให้ตรวจการตั้งค่าเหล่านี้ให้เหมือนกัน — Frame (Auto/Braced/Sway), k, Minimum eccentricity, cover (RCDC วัดถึงผิวเหล็กยืน ส่วนโปรแกรมนี้วัดถึงผิวเหล็กปลอก), ขนาดเหล็กที่อนุญาต และ combination ที่เลือก ผลทดสอบกับ RCDC 2023 บนโมเดล TEST-10F (200 ต้น, แรงจาก STAAD ชุดเดียวกัน) พบว่า ratio ต่างกันไม่เกิน ±0.05 จำนวน 172 ต้น' },
@@ -9381,7 +9786,7 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
     ['beamLay', 'แปลนคาน (Beam layout)', 'beam'], ['beamElev', 'รูปด้านคาน + หน้าตัด (Beam elevations)', 'beam'], ['beamSched', 'ตารางคาน S2-02 (Beam schedule)', 'beam'],
     ['ftgLay', 'ผังฐานราก (Foundation layout)', 'footing'], ['ftgSched', 'ตารางฐานราก S2-01 (Footing schedule + details)', 'footing'], ['ftgDet', 'แบบขยายฐานราก (Footing plans / sections)', 'footing'], ['pcap', 'ฐานรากเสาเข็ม (Pile caps: แปลน + รูปตัด + ตาราง)', 'pilecap'], ['pcapTyp', 'ผังเข็มมาตรฐาน F1–F12 (Typical pile layouts)', 'pilecap'],
     ['slabLay', 'แปลนพื้น (Slab layouts)', 'slab'], ['slabSec', 'หน้าตัดพื้น (Slab sections)', 'slab'], ['slabSched', 'ตารางพื้น S2-03 (Slab schedule)', 'slab'], ['tank', 'ถังเก็บน้ำ (Water tanks)', 'tank'],
-    ['truss', 'โครงถัก + จุดต่อ (Steel trusses & joints)', 'steel'], ['steelSched', 'ตารางเหล็กรูปพรรณ (Steel member schedule)', 'steel'], ['bplate', 'แผ่นเหล็กฐานเสา (Base plates)', 'steel'], ['roofPlan', 'แปลนโครงหลังคา + แป + Sag rod (Roof framing plan)', 'roof'], ['roofDet', 'แบบขยายแป / Sag rod / Turnbuckle (Roof details)', 'roof'], ['cutTab', 'ตารางตัดเหล็ก (Bar cut list)', null], ['cutAsm', 'แบบประกอบ + เบอร์เหล็ก (Bar assembly)', null]];
+    ['truss', 'โครงถัก + จุดต่อ (Steel trusses & joints)', 'steel'], ['steelSched', 'ตารางเหล็กรูปพรรณ (Steel member schedule)', 'steel'], ['bplate', 'แผ่นเหล็กฐานเสา (Base plates)', 'steel'], ['roofPlan', 'แปลนโครงหลังคา + แป + Sag rod (Roof framing plan)', 'roof'], ['roofDet', 'แบบขยายแป / Sag rod / Turnbuckle (Roof details)', 'roof'], ['roofElev', 'รูปด้านอาคาร + แปผนัง (Elevations + wall girts)', 'roof'], ['roofGut', 'รางน้ำ + ท่อลง (Gutter + downpipe)', 'roof'], ['roofInst', 'แบบติดตั้ง (Installation details)', 'roof'], ['cutTab', 'ตารางตัดเหล็ก (Bar cut list)', null], ['cutAsm', 'แบบประกอบ + เบอร์เหล็ก (Bar assembly)', null]];
   function dsetCfg() { var c = st.ST.dset = st.ST.dset || {}; c.paper = c.paper || ((st.ST.draw || {}).paper) || 'A3'; c.scale = c.scale || 'auto'; c.prefix = c.prefix == null ? 'S-' : c.prefix; c.start = c.start || 1; c.cols = c.cols || 2; c.per = c.per || 2; c.mode = c.mode || 'single'; c.ref = c.ref || 'A3'; c.order = c.order || 'tight'; c.asg = c.asg || {}; c.sheetPaper = c.sheetPaper || {};
     if (!c.items) c.items = DSET_ITEMS.map(function (q) { return { k: q[0], on: q[0].indexOf('cut') !== 0 }; }); DSET_ITEMS.forEach(function (q, i) { if (c.items.some(function (x) { return x.k === q[0]; })) return; var at = -1; for (var j = i - 1; j >= 0 && at < 0; j--) c.items.forEach(function (x, n) { if (x.k === DSET_ITEMS[j][0]) at = n; }); c.items.splice(at + 1, 0, { k: q[0], on: q[0].indexOf('cut') !== 0 }); }); /* v2.6.0 new items keep their place */ return c; }
   function capture(mod, fn) { var keep = st.mod, cap = st._capture = []; st.mod = mod; try { fn(); } catch (e) { cap.length = 0; } st.mod = keep; st._capture = null; return cap.filter(function (q) { return q.d; }); }
@@ -9417,6 +9822,7 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
     if (k === 'cutTab' || k === 'cutAsm') { var cc = cutCfg(), km = cc.mods; cc.mods = ['column', 'beam', 'footing', 'pilecap', 'slab', 'tank'].filter(has); var sc0 = cc.scope; cc.scope = 'all'; var CD = cutListData(); cc.mods = km; cc.scope = sc0; if (!CD.list.length) return [];
       if (k === 'cutTab') return [{ t: 'BAR CUT LIST', d: RC.drawCutTable(CD.list, 'BAR CUT LIST', CD.sum) }];
       return CD.list.map(function (C) { return { t: 'BAR ASSEMBLY ' + C.label, d: RC.drawCutAssembly(C) }; }); }
+    if (k === 'roofElev' || k === 'roofGut' || k === 'roofInst') { var RRx = roofRR(); return RRx ? [{ t: { roofElev: 'ELEVATIONS + WALL GIRTS', roofGut: 'GUTTER + DOWNPIPE', roofInst: 'INSTALLATION DETAILS' }[k], d: { roofElev: RC.drawElevations, roofGut: RC.drawGutter, roofInst: RC.drawInstallDetails }[k](RRx) }] : []; }
     if (k === 'roofPlan' || k === 'roofDet') { var RRd = roofRR(); return RRd ? [{ t: k === 'roofPlan' ? 'ROOF FRAMING PLAN' : 'ROOF DETAILS', d: k === 'roofPlan' ? roofPlanD(RRd) : roofDetD(RRd) }] : []; }
     if (k === 'bplate' && has('steel')) return capture('steel', function () { basePlates(true); }).map(function (q) { return { t: 'STEEL BASE PLATES', d: q.d }; });
     return [];
@@ -9820,6 +10226,7 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
   function roofRun(quiet) {
     var S = roofS(), mm = S.src === 'auto' ? roofModel() : null, G = mm ? RC.roofDetect(mm.list, mm.P) : null, fb = false;
     if (!G) { G = RC.roofManual(S); fb = S.src === 'auto'; }
+    if (mm && G.src === 'model') { var eMn = Infinity; mm.list.forEach(function (m) { eMn = Math.min(eMn, mm.P(m.n1).e, mm.P(m.n2).e); }); G.base = isFinite(eMn) ? eMn : 0; }
     var RR = RC.designRoof(G, S); RR.fallback = fb; RR.names = { map: {}, names: [] }; RR.braces = []; RR.braceTB = [];
     if (mm && G.src === 'model') {
       RR.names = RC.roofSysNames(mm.list, mm.P);
@@ -9832,7 +10239,7 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
       RR.rafterMark = function (i) { var c = G.frames[i], best = null; (G.rafters || []).forEach(function (id) { var x = mid(id); if (x != null && Math.abs(x - c) < 15 && !best) best = id; }); return best != null ? (RR.names.map[best] || 'RF1') : 'RF1'; };
     }
     S.done = true; st.ST.roof = S; RR._M = st.M; RR._S = JSON.stringify(S); st.roofRes = RR; autosave();
-    if (!quiet) msg('หลังคา: ' + RR.groups.map(function (g) { return g.mark + ' ' + g.sec; }).join(', ') + (RR.rod ? ' · ' + RR.rodMark + ' ' + RR.rod.bar + ' + ' + RR.tbMark + ' ' + RR.rod.thread : '') + ' · ratio ' + f(RR.ratio, 3) + (RR.ok ? ' PASS' : ' FAIL') + (fb ? ' · ไม่พบจันทันในโมเดล ใช้รูปทรงที่กำหนดเอง' : ''), !RR.ok);
+    if (!quiet) msg('หลังคา: ' + RR.groups.map(function (g) { return g.mark + ' ' + g.sec; }).join(', ') + (RR.rod ? ' · ' + RR.rodMark + ' ' + RR.rod.bar + ' + ' + RR.tbMark + ' ' + RR.rod.thread : '') + ' · ratio ' + f(RR.ratio, 3) + (RR.ok ? ' PASS' : ' FAIL') + (RR.wall ? ' · แปผนัง ' + RR.wall.groups.map(function (g) { return g.mark + ' ' + g.sec; }).join(', ') + (RR.wall.post ? ' · ' + RR.wall.post.mark + ' ' + RR.wall.post.name : '') : '') + (RR.gut ? ' · รางน้ำ ' + RR.gut.runs.map(function (r) { return r.gut.b + 'x' + r.gut.h + ' + ' + r.n + '×Ø' + r.pipe.d + '"'; }).join(' / ') : '') + (RR.okAll === false && RR.ok ? ' · ผนัง/รางน้ำ FAIL' : '') + (fb ? ' · ไม่พบจันทันในโมเดล ใช้รูปทรงที่กำหนดเอง' : ''), !RR.ok);
     return RR;
   }
   function roofRR() { if (st.roofRes && st.roofRes._M === st.M && st.roofRes._S === JSON.stringify(roofS())) return st.roofRes; st.roofRes = null; if (st.ST.roof && st.ST.roof.done) { try { return roofRun(true); } catch (e) { return null; } } return null; }
@@ -9846,13 +10253,16 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
       '<fieldset class="fs"><legend>แป (Purlin) — AISI S100 ASD, มอก. 1228</legend>' + sel('sec', 'หน้าตัด', secs) + num('smax', 'ระยะแปสูงสุด (ตามลาด)', 'm') + num('e1', 'แปเส้นแรกจากชายคา', 'm') + num('e2', 'แปเส้นสุดท้ายจากสัน', 'm') + sel('span', 'ระบบช่วง', [['simple', 'ช่วงเดี่ยว (Simple)'], ['cont', 'ต่อเนื่องทาบ (Lapped)']]) + num('lap', 'ระยะทาบ', 'm') + num('Fy', 'Fy', 'ksc') + num('defl', 'แอ่นยอมให้ L/', '') +
       sel('uplift', 'แรงยก (ลม)', [['ltb', 'AISI F2 LTB, Lb = ระยะ sag rod'], ['R', 'AISI I6.2.1 R-factor']]) + '</fieldset>' +
       '<fieldset class="fs"><legend>น้ำหนัก (kg/m²)</legend>' + num('qD', 'DL แผ่นหลังคา+ฉนวน', 'kg/m²') + num('qL', 'LL หลังคา (กฎกระทรวง)', 'kg/m²') + num('qW', 'แรงลม q (มยผ. 1311)', 'kg/m²') + num('Cpu', 'Cp ยก (−)', '') + num('Cpd', 'Cp กด (+)', '') + '</fieldset>' +
+      '<fieldset class="fs"><legend>ผนัง + แปผนัง (Wall girts) — รับแรงลม</legend>' + sel('wall', 'ผนัง', [['sheet', 'แผ่นเหล็กบนแปผนัง (ออกแบบ)'], ['none', 'เปิดโล่ง / ผนังก่อ (ไม่ออกแบบ)']]) + sel('gSec', 'หน้าตัดแปผนัง', secs) + num('gMax', 'ระยะแปผนังสูงสุด', 'm') + num('gBase', 'แปผนังเส้นแรก (บนผนังก่อ)', 'm') + num('gTop', 'เส้นบนต่ำกว่าชายคา', 'm') + num('qDw', 'DL แผ่นผนัง', 'kg/m²') + num('CpwP', 'Cp ผนัง แรงดัน (+)', '') + num('CpwN', 'Cp ผนัง แรงดูด (−)', '') + num('gNSag', 'Sag rod ผนัง/ช่วง', 'แนว') + num('gDefl', 'แอ่นยอมให้ L/', '') + num('ewMax', 'ระยะเสารับลมผนังสกัดสูงสุด', 'm') + '</fieldset>' +
+      '<fieldset class="fs"><legend>รางน้ำ + ท่อลง (Gutter + Downpipe)</legend>' + sel('gut', 'รางน้ำ', [['eave', 'รางแขวนชายคา (Eave gutter)'], ['box', 'รางใน (Box gutter)'], ['none', 'ไม่มี']]) + num('rain', 'ความเข้มฝน i', 'mm/hr') + num('Crun', 'สัมประสิทธิ์ C', '') + num('gutSlope', 'ลาดราง', '%') + num('gutN', 'Manning n', '') + num('gutFb', 'เผื่อขอบ', '%') + num('gutMinB', 'กว้างรางน้อยสุด', 'cm') + num('dpMax', 'ระยะท่อลงสูงสุด', 'm') + num('dpMin', 'ท่อลงเล็กสุด', 'นิ้ว') + sel('dpSize', 'ขนาดท่อลง', [['0', 'Auto'], ['3', '3"'], ['4', '4"'], ['5', '5"'], ['6', '6"'], ['8', '8"']]) + '</fieldset>' +
       '<fieldset class="fs"><legend>Sag rod + Turnbuckle</legend>' + num('nSag', 'Sag rod ต่อช่วง (เริ่ม)', 'แนว') + sel('autoSag', 'เพิ่มแนวอัตโนมัติถ้าไม่ผ่าน', [['true', 'ใช่'], ['false', 'ไม่']]) + num('rodMin', 'ขนาดเล็กสุด RB', 'mm') + num('rodFu', 'Fu เหล็กเส้น', 'ksc') + sel('anchor', 'ยึดปลาย', [['ridge', 'ผ่านสัน (Ridge tie)'], ['eave', 'ที่ชายคา (Eave)']]) + '</fieldset></div>' +
       '<p class="ref">กด "ออกแบบ" = จัดแปทุกด้าน → เลือกหน้าตัดเบาสุดที่ผ่านต่อช่วง → จัดกลุ่ม P1, P2… → ออกแบบ Sag rod SR1 + Turnbuckle TB1 → เปิดรายการคำนวณ แปลนโครงหลังคา และแบบขยาย</p>';
     modal('ตั้งค่าหลังคา (Roof Setup)', h, [['ออกแบบ (Design)', function () {
       var bad = []; [].forEach.call($('mBody').querySelectorAll('[data-rf]'), function (e) { var k = e.dataset.rf, v = e.value; if (typeof RC.ROOF_DEF[k] === 'number') { var n = +v; if (!isFinite(n)) { bad.push(k); return; } S[k] = n; } else if (typeof RC.ROOF_DEF[k] === 'boolean') S[k] = v === 'true'; else S[k] = v; });
       if (bad.length) { msg('ค่าไม่ถูกต้อง: ' + bad.join(', '), true); return; }
-      if (!(S.smax > 0.2) || !(S.width > 0) || !(S.slope >= 0 && S.slope < 60) || !(S.nSag >= 0 && S.nSag <= 3) || !(S.rodMin > 0)) { msg('ตรวจค่า: ระยะแป > 0.2 m, ความกว้าง > 0, ความชัน 0–60°, Sag rod 0–3 แนว', true); return; }
-      S.nSag = Math.round(S.nSag); st.ST.roof = S; closeModal(); var RR = roofRun(); roofCalcTab(RR); roofDetailTab(RR); roofPlanTab(RR); }, true], ['ค่าเริ่มต้น', function () { st.ST.roof = Object.assign({}, RC.ROOF_DEF); st.roofRes = null; closeModal(); roofSetupDlg(); }], ['Close', closeModal]]);
+      if (!(S.smax > 0.2) || !(S.width > 0) || !(S.slope >= 0 && S.slope < 60) || !(S.nSag >= 0 && S.nSag <= 3) || !(S.rodMin > 0) || !(S.gMax >= 0.3) || !(S.gBase >= 0) || !(S.gNSag >= 0 && S.gNSag <= 3) || !(S.ewMax >= 1) || !(S.rain > 0) || !(S.gutSlope > 0) || !(S.gutN > 0) || !(S.gutFb >= 0 && S.gutFb < 90) || !(S.dpMax >= 2) || !(S.gTop >= 0) || !(S.qDw >= 0) || !(S.Crun > 0 && S.Crun <= 1) || !(S.gutMinB > 0) || !(S.dpMin >= 2 && S.dpMin <= 8) || !(S.gDefl >= 60)) { msg('ตรวจค่า: ระยะแป > 0.2 m, ความกว้าง > 0, ความชัน 0–60°, Sag rod 0–3 แนว, ระยะแปผนัง ≥ 0.3 m, แปบนห่างชายคา ≥ 0, น้ำหนักผนัง ≥ 0, ระยะเสาผนังสกัด ≥ 1 m, ฝน > 0, C 0–1, ลาดราง > 0, n > 0, เผื่อขอบ 0–90%, รางกว้าง > 0, ระยะท่อลง ≥ 2 m, ท่อเล็กสุด 2–8 นิ้ว, δ แปผนัง ≥ L/60', true); return; }
+      S.gNSag = Math.round(S.gNSag);
+      S.nSag = Math.round(S.nSag); st.ST.roof = S; closeModal(); var RR = roofRun(); roofCalcTab(RR); roofDetailTab(RR); roofGutTab(RR); roofElevTab(RR); roofPlanTab(RR); }, true], ['ค่าเริ่มต้น', function () { st.ST.roof = Object.assign({}, RC.ROOF_DEF); st.roofRes = null; closeModal(); roofSetupDlg(); }], ['Close', closeModal]]);
   }
   function roofTitle() { return (st.file || (st.proj && st.proj.name) || 'project').replace(/\.\w+$/, ''); }
   function roofCalcTab(RR) { RR = RR || roofNeed(); if (!RR) return; addTab('roofCalc', 'Roof Calculation (หลังคา)', 'html', header('ROOF PURLIN · SAG ROD · TURNBUCKLE DESIGN') + RC.roofReport(RR)); }
@@ -9860,17 +10270,20 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
   function roofDetD(RR) { var d = new RC.Drawing(), a = RC.drawRoofDetails(RR), ab = a.bbox(), b = RC.drawRoofConnDetails(RR, { braces: RR.braceTB }), bb = b.bbox(); d.add(a, -ab.x0, -ab.y0 + 40); d.add(b, -bb.x0, -bb.y1 - 20); return d; }
   function roofPlanTab(RR) { RR = RR || roofNeed(); if (!RR) return; addTab('roofPlan', 'Roof Framing Plan (แปลนโครงหลังคา)', 'dwg', { d: roofPlanD(RR), note: RR.G.frames.length + ' โครง · แป ' + RR.groups.map(function (g) { return g.mark + ' ' + g.sec; }).join(', ') + (RR.rod ? ' · ' + RR.rodMark + ' ' + RR.rod.bar + ' + ' + RR.tbMark + ' ' + RR.rod.thread : '') + (RR.braces.length ? ' · Roof bracing ' + RR.braces.length + ' เส้น' : '') }, roofTitle() + '_roof_plan'); }
   function roofDetailTab(RR) { RR = RR || roofNeed(); if (!RR) return; addTab('roofDet', 'Roof Details (แบบขยายแป / Sag rod / Turnbuckle)', 'dwg', { d: roofDetD(RR), note: 'DETAIL 1–7 · ตาราง Turnbuckle · N.T.S.' }, roofTitle() + '_roof_details'); }
+  function roofElevTab(RR) { RR = RR || roofNeed(); if (!RR) return; addTab('roofElev', 'Elevations + Wall Girts (รูปด้าน + แปผนัง)', 'dwg', { d: RC.drawElevations(RR), note: RR.wall ? 'แปผนัง ' + RR.wall.groups.map(function (g) { return g.mark + ' ' + g.sec; }).join(', ') + (RR.wall.rod ? ' · ' + RR.wall.rodMark + ' ' + RR.wall.rod.bar : '') + (RR.wall.post ? ' · ' + RR.wall.post.mark + ' ' + RR.wall.post.name : '') + ' · ratio ' + f(RR.wall.ratio, 3) + (RR.wall.ok ? ' PASS' : ' FAIL') : 'ผนังเปิดโล่ง / ผนังก่อ (ไม่ออกแบบแปผนัง)' }, roofTitle() + '_elevations'); }
+  function roofGutTab(RR) { RR = RR || roofNeed(); if (!RR) return; addTab('roofGut', 'Gutter + Downpipe (รางน้ำ + ท่อลง)', 'dwg', { d: RC.drawGutter(RR), note: RR.gut ? 'i = ' + RR.gut.i + ' mm/hr · ' + RR.gut.runs.map(function (r) { return r.mark + ' ' + r.gut.b + 'x' + r.gut.h + ' cm + ' + r.n + '×' + r.dpMark + ' Ø' + r.pipe.d + '"'; }).join(' · ') + ' · ratio ' + f(RR.gut.ratio, 3) + (RR.gut.ok ? ' PASS' : ' FAIL') : 'ไม่มีรางน้ำ' }, roofTitle() + '_gutter'); }
+  function roofInstTab(RR) { RR = RR || roofNeed(); if (!RR) return; addTab('roofInst', 'Installation Details (แบบติดตั้ง)', 'dwg', { d: RC.drawInstallDetails(RR), note: 'DETAIL 8–13 · ลำดับการติดตั้ง · N.T.S.' }, roofTitle() + '_installation'); }
   function roofSheets(RR) {
     var keep = st.ST.draw; st.ST.draw = Object.assign({}, RC.defaultSettings().draw, keep || {}, { paper: 'A1', scale: 'auto' });
-    try { var pj = (st.proj && st.proj.name) || roofTitle(); return [sheetOf(function () { return roofPlanD(RR); }, 'ROOF FRAMING PLAN', pj, 'S-R01', 2), sheetOf(function () { return roofDetD(RR); }, 'ROOF DETAILS: PURLIN · SAG ROD · TURNBUCKLE', pj, 'S-R02', 2)]; }
+    try { var pj = (st.proj && st.proj.name) || roofTitle(); return [sheetOf(function () { return roofPlanD(RR); }, 'ROOF FRAMING PLAN', pj, 'S-R01', 2), sheetOf(function () { return roofDetD(RR); }, 'ROOF DETAILS: PURLIN · SAG ROD · TURNBUCKLE', pj, 'S-R02', 2), sheetOf(function () { return RC.drawElevations(RR); }, 'ELEVATIONS + WALL GIRTS', pj, 'S-R03', 2), sheetOf(function () { return RC.drawGutter(RR); }, 'GUTTER + DOWNPIPE', pj, 'S-R04', 2), sheetOf(function () { return RC.drawInstallDetails(RR); }, 'INSTALLATION DETAILS', pj, 'S-R05', 2)]; }
     finally { st.ST.draw = keep; }
   }
   function roofSetTab(RR) { RR = RR || roofNeed(); if (!RR) return; var sh = roofSheets(RR), d = new RC.Drawing(), x = 0; sh.forEach(function (q) { var b = q.bbox(); d.add(q, x - b.x0, -b.y0); x += b.x1 - b.x0 + 300; });
-    addTab('roofSet', 'Roof Drawing Set A1 (ชุดแบบหลังคา)', 'dwg', { d: d, note: 'A1 · S-R01 แปลนโครงหลังคา + ตารางชิ้นส่วน · S-R02 แบบขยาย · SCALE ' + sh.map(function (q) { return '1:' + q.scale; }).join(' / ') + ' · ข้อมูลกรอบแบบ: Roof → ข้อมูลกรอบแบบ' }, roofTitle() + '_roof_set_A1'); }
+    addTab('roofSet', 'Roof Drawing Set A1 (ชุดแบบหลังคา)', 'dwg', { d: d, note: 'A1 · S-R01 แปลนโครงหลังคา + ตารางชิ้นส่วน · S-R02 แบบขยาย · S-R03 รูปด้าน + แปผนัง · S-R04 รางน้ำ + ท่อลง · S-R05 แบบติดตั้ง · SCALE ' + sh.map(function (q) { return '1:' + q.scale; }).join(' / ') + ' · ข้อมูลกรอบแบบ: Roof → ข้อมูลกรอบแบบ' }, roofTitle() + '_roof_set_A1'); }
   function roofMenu() {
     var ok = !!(st.ST.roof && st.ST.roof.done);
     return [['ตั้งค่าหลังคา + ออกแบบ (Roof Setup & Design)', roofSetupDlg, 'dset'], ['ออกแบบแป + Sag rod อัตโนมัติ (Auto Design)', function () { var RR = roofRun(); roofCalcTab(RR); roofPlanTab(RR); }, 'auto'], '-',
-      ['รายการคำนวณหลังคา (Roof Calculation)', function () { roofCalcTab(); }, 'calc', !ok], ['แปลนโครงหลังคา + ตารางชิ้นส่วน (Roof Framing Plan + DXF)', function () { roofPlanTab(); }, 'dwg', !ok], ['แบบขยายแป / Sag rod / Turnbuckle / รอยต่อ (Roof Details)', function () { roofDetailTab(); }, 'dwg', !ok], ['ชุดแบบหลังคา A1 (Roof Drawing Set)', function () { roofSetTab(); }, 'dwg', !ok], '-',
+      ['รายการคำนวณหลังคา (Roof Calculation)', function () { roofCalcTab(); }, 'calc', !ok], ['แปลนโครงหลังคา + ตารางชิ้นส่วน (Roof Framing Plan + DXF)', function () { roofPlanTab(); }, 'dwg', !ok], ['แบบขยายแป / Sag rod / Turnbuckle / รอยต่อ (Roof Details)', function () { roofDetailTab(); }, 'dwg', !ok], ['รูปด้านอาคาร + แปผนัง (Elevations + Wall Girts)', function () { roofElevTab(); }, 'dwg', !ok], ['รางน้ำ + ท่อลง (Gutter + Downpipe)', function () { roofGutTab(); }, 'dwg', !ok], ['แบบติดตั้ง (Installation Details)', function () { roofInstTab(); }, 'dwg', !ok], ['ชุดแบบหลังคา A1 (Roof Drawing Set)', function () { roofSetTab(); }, 'dwg', !ok], '-',
       ['ข้อมูลกรอบแบบ (Title block)', function () { projInfoDlg(); }], ['สีแบบ / ชุดสี (Drawing Colors)', function () { drawColorDlg(); }]];
   }
   function steelDrawings() {
