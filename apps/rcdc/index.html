@@ -185,7 +185,7 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.8.1';
+RC.VERSION = '2.8.2';
 RC.BUILD_DATE = '2026-12-18';
 
   /* v2.6.0 bar notation for drawings: number of bars + spacing, e.g. 8-DB12 @200 (spacing in mm).
@@ -5534,6 +5534,214 @@ RC.comboHasLateral = function (c, S, seen) {
   };
 })(RC);
 
+/* ==== trussx.js ==== */
+/* ==== v2.8.2 TRUSS DETAIL SHEETS + SUPPORT SCHEDULE ====
+   Format of the user's sample truss sheets: truss elevation drawn to the real member size, member letters a, b, c … per
+   section (table MEMBER · SECTION · kg/m · PCS · LENGTH · WEIGHT), panel dimension strings "n @ s = total" (mm), joint
+   bubbles (joint detail D#), section A-A, support symbols + support details and a support schedule SFX (fixed, round holes) /
+   SFR (sliding, slotted holes), bearing plate TP + anchor bolts, AISC ASD 89 (J9 bearing 0.35f'c, plate bending 0.75Fy,
+   A307 bolts Fv 703 / Ft' = 1828 − 1.8fv ≤ 1406 ksc, fillet weld 0.30Fexx). Units: cm, kg (drawings in mm). */
+(function (RC) {
+  var f = function (v, n) { return RC.f(v, n); };
+  RC.TSUP_DEF = { seat: 'rc', fc: 240, Fy: 2450, Fexx: 4900, bolt: 'M20', grade: 'A307', nbMin: 2, weld: 0.6, dT: 30, alpha: 1.2e-5, mu: 0.2, fix: 'left', tMin: 1.2, edge: 0 };
+  RC.TSUP_BOLTS = { M16: 1.6, M20: 2.0, M22: 2.2, M24: 2.4, M27: 2.7, M30: 3.0 };
+  var LET = 'abcdefghijklmnopqrstuvwxyz';
+  var ceilTo = function (v, s) { return Math.round(Math.ceil(v / s - 1e-9) * s * 1e6) / 1e6; };
+
+  /* plane coordinates of a truss: x along the truss (cm), y = elevation (cm) */
+  RC.trussGeom = function (T, P) {
+    var ca = Math.cos(T.ang), sa = Math.sin(T.ang), nodes = {};
+    T.m.forEach(function (m) { [m.n1, m.n2].forEach(function (n) { var p = P(n); nodes[n] = [p.u * ca + p.w * sa, p.e]; }); });
+    var ks = Object.keys(nodes), xs = ks.map(function (k) { return nodes[k][0]; }), ys = ks.map(function (k) { return nodes[k][1]; });
+    var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), x1 = Math.max.apply(null, xs), y1 = Math.max.apply(null, ys);
+    var X = {}; ks.forEach(function (k) { X[k] = [nodes[k][0] - x0, nodes[k][1] - y0]; });
+    return { X: X, nodes: ks, span: x1 - x0, H: y1 - y0, x0: x0, y0: y0, ca: ca, sa: sa };
+  };
+  /* member letters a, b, c … per section, heaviest first (sample: a = Ø114.3, b = Ø89.1 …) */
+  RC.trussLetters = function (T, P, res) {
+    var g = RC.trussGeom(T, P), by = {};
+    T.m.forEach(function (m) { var R = res[m.id] || {}, sec = R.sec || RC.steelSec(m.secName, m.sp) || null, nm = sec ? sec.name : (m.secName || '-'), a = g.X[m.n1], b = g.X[m.n2], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      var q = by[nm] = by[nm] || { sec: nm, w: sec && sec.w || 0, D: sec ? (sec.D || sec.d || 6) : 6, fam: sec ? sec.fam : '', n: 0, L: 0, rmax: 0, ok: true, mem: [] };
+      q.n++; q.L += L; q.mem.push(m.id); q.rmax = Math.max(q.rmax, R.ratio || 0); q.ok = q.ok && R.ok !== false; });
+    var rows = Object.keys(by).map(function (k) { return by[k]; }).sort(function (p, q) { return q.w - p.w || q.L - p.L || p.sec.localeCompare(q.sec); });
+    var map = {}; rows.forEach(function (q, i) { q.mark = i < 26 ? LET[i] : 'a' + LET[i - 26]; q.kg = q.w * q.L / 100; q.mem.forEach(function (id) { map[id] = q.mark; }); });
+    return { rows: rows, map: map, kg: rows.reduce(function (s, q) { return s + q.kg; }, 0), L: rows.reduce(function (s, q) { return s + q.L; }, 0) };
+  };
+  /* consecutive equal panels → "n @ s = total" (mm) */
+  RC.panelGroups = function (xs, tol) {
+    tol = tol || 0.5; var out = [];
+    for (var i = 0; i < xs.length - 1; i++) { var s = xs[i + 1] - xs[i], g = out[out.length - 1];
+      if (g && Math.abs(g.s - s) <= tol) { g.n++; g.x1 = xs[i + 1]; } else out.push({ n: 1, s: s, x0: xs[i], x1: xs[i + 1] }); }
+    out.forEach(function (g) { var smm = Math.round(g.s * 10), tot = Math.round((g.x1 - g.x0) * 10); g.label = g.n > 1 ? g.n + ' @ ' + f(smm / 1000, smm % 10 ? 3 : 2) + ' = ' + tot : String(smm); });
+    return out;
+  };
+  /* support nodes: the caller says which nodes sit on a column / support; otherwise the lowest node at each end */
+  RC.trussSupports = function (T, P, isSup) {
+    var g = RC.trussGeom(T, P), L = g.nodes.filter(function (n) { return isSup && isSup(+n); });
+    if (!L.length) { var lo = function (sel) { var c = g.nodes.filter(sel); c.sort(function (a, b) { return g.X[a][1] - g.X[b][1]; }); return c[0]; };
+      var xl = lo(function (n) { return g.X[n][0] < 1; }), xr = lo(function (n) { return g.X[n][0] > g.span - 1; }); L = [xl, xr].filter(function (n, i, a) { return n != null && a.indexOf(n) === i; }); }
+    return L.map(Number).sort(function (a, b) { return g.X[a][0] - g.X[b][0]; });
+  };
+  /* a truss bears on a node that meets a column (vertical member), an RC member or a model support; purlins / bracing do not count */
+  RC.trussSupportTest = function (Ts, FE, supports) {
+    var inT = {}, at = {}; Ts.forEach(function (T) { T.m.forEach(function (m) { inT[m.id] = 1; }); });
+    Object.keys(FE.mem).forEach(function (k) { var q = FE.mem[k]; if (inT[q.id]) return; if (q.type !== 'steel' || (q.ax && q.ax.vert)) { at[q.n1] = 1; at[q.n2] = 1; } });
+    return function (n) { return !!at[n] || !!(supports && supports[n]); };
+  };
+  /* forces the bearings give to the truss = Σ global end forces of the truss members at the node (A.cases[lc].mf[id].end, FE.mem[id].ax) */
+  RC.trussSupportForces = function (T, P, A, FE, combos, sup, up) {
+    var g = RC.trussGeom(T, P), vi = up === 2 ? 2 : 1, wi = up === 2 ? 1 : 2, out = {};
+    sup.forEach(function (n) { var o = out[n] = { node: n, x: g.X[n][0], byLc: [], Vmax: 0, Vup: 0, Hmax: 0, Hzmax: 0 };
+      combos.forEach(function (lc) { var c = A && A.cases && A.cases[lc]; if (!c || !c.mf) return; var G = [0, 0, 0];
+        T.m.forEach(function (m) { if (m.n1 != n && m.n2 != n) return; var fe = FE && FE.mem && FE.mem[m.id], mf = c.mf[m.id]; if (!fe || !mf || !mf.end) return; var k = m.n1 == n ? 0 : 6, ax = fe.ax;
+          for (var i = 0; i < 3; i++) G[i] += mf.end[k] * ax.x[i] + mf.end[k + 1] * ax.y[i] + mf.end[k + 2] * ax.z[i]; });
+        var V = G[vi], H = G[0] * g.ca + G[wi] * g.sa, Hz = -G[0] * g.sa + G[wi] * g.ca;
+        o.byLc.push({ lc: lc, V: V, H: H, Hz: Hz }); o.Vmax = Math.max(o.Vmax, V); o.Vup = Math.max(o.Vup, -V); o.Hzmax = Math.max(o.Hzmax, Math.abs(Hz)); o.Hmax = Math.max(o.Hmax, Math.abs(H)); }); });
+    /* the fixed bearing takes the net thrust of all bearings (the sliding ones release it) */
+    combos.forEach(function (lc, i) { var s = 0; sup.forEach(function (n) { var q = out[n].byLc.filter(function (b) { return b.lc === lc; })[0]; if (q) s += q.H; }); sup.forEach(function (n) { out[n].Hnet = Math.max(out[n].Hnet || 0, Math.abs(s)); }); });
+    return out;
+  };
+  /* design one bearing: plate TP (B along truss × N across × t), anchor bolts, hole / slot, weld chord → plate */
+  RC.designTrussSupport = function (F, o) {
+    o = Object.assign({}, RC.TSUP_DEF, o || {}); var fix = o.type === 'SFX', db = RC.TSUP_BOLTS[o.bolt] || 2.0, Ab = Math.PI * db * db / 4, txt = [], Fy = +o.Fy, fc = +o.fc;
+    var bc = Math.max(5, +o.bc || 10), span = +o.span || 0, V = Math.max(0, F.Vmax || 0), Vup = Math.max(0, F.Vup || 0), Hz = F.Hzmax || 0, mu = +o.mu;
+    var H = fix ? Math.max(F.Hnet || 0, mu * V) : mu * V;   /* SFR: friction on the slot only */
+    var Fv = o.grade === 'F1554-55' ? 1055 : 703, Ft0 = o.grade === 'F1554-55' ? 2109 : 1406;
+    var e = Math.max(1.75 * db, 3.0), dh = db + 0.2, delta = Math.max(+o.alpha * +o.dT * span, 1.0), Ls = fix ? dh : ceilTo(dh + 2 * delta, 0.5);
+    var nb = Math.max(+o.nbMin || 2, 2), Vres, fv, ft, Ft, rb;
+    var bolts = function (n) { Vres = fix ? Math.hypot(H, Hz) : Math.hypot(H, Hz); fv = Vres / (n * Ab); ft = Vup / (n * Ab); Ft = Math.min(Ft0, (o.grade === 'F1554-55' ? 2640 : 1828) - 1.8 * fv); rb = Math.max(fv / Fv, Ft > 0 ? ft / Ft : 9); return rb; };
+    while (bolts(nb) > 1 && nb < 8) nb += 2;
+    var rowsAlong = nb > 2 ? nb / 2 : 1, pitch = Math.max(3 * db, 7.5);
+    var N = ceilTo(Math.max(bc + db + 4 * e, 15), 5), g = N - 2 * e;            /* across: 2 bolts at gauge g, clear of the chord */
+    var B = ceilTo(Math.max(bc + 10, (rowsAlong - 1) * pitch + Ls + 2 * e), 5);                     /* along the truss */
+    var fp = V / (B * N), Fp = o.seat === 'steel' ? 0.75 * Fy : 0.35 * fc, rp = fp / Fp;
+    var m = Math.max((B - 0.95 * bc) / 2, (N - 0.8 * bc) / 2, 0.5), tB = 2 * m * Math.sqrt(fp / Fy);
+    var xb = Math.max(g / 2 - bc / 2, 0.5), beff = Math.min(B, 2 * xb + db), Tb = Vup / nb * (rowsAlong > 1 ? 1 : 1), tU = Vup > 0 ? Math.sqrt(6 * (Tb * (nb / 2)) * xb / (0.75 * Fy * beff * rowsAlong)) : 0;
+    var t = ceilTo(Math.max(tB, tU, +o.tMin), 0.2), rt = Math.max(tB, tU) / t;
+    var perim = o.fam === 'P' ? Math.PI * bc : 2 * (bc + Math.max(5, +o.bw || bc)), w = +o.weld, qw = 0.3 * +o.Fexx * 0.707 * w, R = Math.hypot(V, H, Hz, Vup), rw = R / (perim * qw);
+    var hef = ceilTo(12 * db, 5);
+    txt.push('แรงที่จุดรองรับ (envelope): V = ' + f(V, 0) + ' kg (กดลง), แรงถอน = ' + f(Vup, 0) + ' kg, H ตามแนวโครง = ' + f(H, 0) + ' kg' + (fix ? ' (รับแรงสุทธิของทุกจุดรองรับ, จุด SFR ปล่อยให้เลื่อน)' : ' (= μ·V = ' + f(mu, 2) + '×' + f(V, 0) + ', รูยาวปล่อยแรงตามแนวโครง)') + ', Hz ตั้งฉากโครง = ' + f(Hz, 0) + ' kg');
+    txt.push('ขนาดแผ่น TP: B (ตามแนวโครง) = max(bc + 100 mm, (แถว − 1)·pitch + L slot + 2e) = max(' + f(bc, 1) + ' + 10, ' + f((rowsAlong - 1) * pitch + Ls + 2 * e, 1) + ') → ' + f(B * 10, 0) + ' mm · N = max(bc + db + 4e, 150 mm) = max(' + f(bc, 1) + ' + ' + f(db, 1) + ' + 4×' + f(e, 1) + ', 15) → ' + f(N * 10, 0) + ' mm (ปัดขึ้นทีละ 50 mm) · gauge g = N − 2e = ' + f(g * 10, 0) + ' mm');
+    txt.push('Bearing (AISC ASD 89 J9): fp = V/(B·N) = ' + f(V, 0) + '/(' + f(B, 0) + '×' + f(N, 0) + ') = ' + f(fp, 2) + ' ksc ≤ Fp = ' + (o.seat === 'steel' ? '0.75Fy = 0.75×' + Fy : '0.35f\'c = 0.35×' + fc) + ' = ' + f(Fp, 1) + ' ksc → ' + f(rp, 3) + (rp <= 1 ? ' PASS' : ' FAIL'));
+    txt.push('Plate (กด): m = max((B − 0.95bc)/2, (N − 0.8bc)/2) = max((' + f(B, 0) + ' − 0.95×' + f(bc, 1) + ')/2, (' + f(N, 0) + ' − 0.8×' + f(bc, 1) + ')/2) = ' + f(m, 2) + ' cm · t = 2m√(fp/Fy) = 2×' + f(m, 2) + '×√(' + f(fp, 2) + '/' + Fy + ') = ' + f(tB * 10, 1) + ' mm');
+    if (Vup > 0) txt.push('Plate (ถอน): bolt T = ' + f(Vup, 0) + '/' + nb + ' = ' + f(Vup / nb, 0) + ' kg, x = g/2 − bc/2 = ' + f(g, 1) + '/2 − ' + f(bc, 1) + '/2 = ' + f(xb, 2) + ' cm, beff = ' + f(beff, 1) + ' cm · t = √(6·T·x/(0.75Fy·beff)) = ' + f(tU * 10, 1) + ' mm');
+    txt.push('ใช้ t = ' + f(t * 10, 0) + ' mm (≥ ' + f(Math.max(tB, tU) * 10, 1) + ', ขั้นต่ำ ' + f(o.tMin * 10, 0) + ' mm) → ' + f(rt, 3) + (rt <= 1 + 1e-9 ? ' PASS' : ' FAIL'));
+    txt.push('Anchor bolt ' + nb + '-' + o.bolt + ' ' + o.grade + ': Ab = π×' + f(db, 1) + '²/4 = ' + f(Ab, 3) + ' cm² · fv = √(H² + Hz²)/(n·Ab) = ' + f(Vres, 0) + '/(' + nb + '×' + f(Ab, 3) + ') = ' + f(fv, 1) + ' ksc ≤ Fv = ' + Fv + ' · ft = ' + f(Vup, 0) + '/(' + nb + '×' + f(Ab, 3) + ') = ' + f(ft, 1) + ' ksc ≤ Ft\' = min(' + Ft0 + ', ' + (o.grade === 'F1554-55' ? 2640 : 1828) + ' − 1.8fv) = ' + f(Ft, 0) + ' ksc → ' + f(rb, 3) + (rb <= 1 ? ' PASS' : ' FAIL'));
+    txt.push(fix ? 'SFX: รูกลม Ø' + f(dh * 10, 0) + ' mm (db + 2 mm) — ยึดแน่น' : 'SFR: รูยาว ' + f(dh * 10, 0) + ' × ' + f(Ls * 10, 0) + ' mm · Δ = max(α·ΔT·L, 10 mm) = max(' + o.alpha + '×' + o.dT + '×' + f(span, 0) + ' = ' + f(o.alpha * o.dT * span * 10, 1) + ' mm, 10 mm) = ' + f(delta * 10, 1) + ' mm · L slot = db + 2 + 2Δ = ' + f(dh * 10, 0) + ' + 2×' + f(delta * 10, 1) + ' → ' + f(Ls * 10, 0) + ' mm · ขันน็อตแน่นมือ + ล็อกน็อตคู่ ให้เลื่อนได้');
+    txt.push('Weld chord → plate: fillet ' + f(w * 10, 0) + ' mm รอบ: q = 0.30×Fexx×0.707×w = 0.30×' + o.Fexx + '×0.707×' + f(w, 2) + ' = ' + f(qw, 1) + ' kg/cm × ' + f(perim, 1) + ' cm = ' + f(qw * perim, 0) + ' kg ≥ R = √(V² + H² + Hz² + T²) = ' + f(R, 0) + ' kg → ' + f(rw, 3) + (rw <= 1 ? ' PASS' : ' FAIL'));
+    txt.push('ระยะฝังสลัก hef ≥ 12db = 12×' + f(db * 10, 0) + ' = ' + f(12 * db * 10, 0) + ' → ใช้ ' + f(hef * 10, 0) + ' mm (ตรวจ ACI 318 บทที่ 17 กับโปรแกรม Anchor แยก) · ระยะขอบ e = ' + f(e * 10, 0) + ' mm');
+    var ratio = Math.max(rp, rt, rb, rw);
+    return { type: fix ? 'SFX' : 'SFR', V: V, Vup: Vup, H: H, Hz: Hz, B: B, N: N, t: t, g: g, e: e, nb: nb, rowsAlong: rowsAlong, pitch: pitch, bolt: o.bolt, grade: o.grade, db: db, dh: dh, Ls: Ls, delta: delta, hef: hef, fp: fp, Fp: Fp, fv: fv, ft: ft, Fv: Fv, Ft: Ft, tB: tB, tU: tU, w: w, qw: qw, perim: perim, bc: bc, fam: o.fam, seat: o.seat, ratio: ratio, ok: ratio <= 1 + 1e-9, txt: txt, r: { bearing: rp, plate: rt, bolt: rb, weld: rw } };
+  };
+  /* all trusses → supports, designs and marks SFX1 / SFR1 … (identical designs share a mark) */
+  RC.trussSupportSchedule = function (Ts, P, res, A, FE, combos, up, isSup, o) {
+    o = Object.assign({}, RC.TSUP_DEF, o || {}); var list = [], types = {}, nT = { SFX: 0, SFR: 0 };
+    Ts.forEach(function (T) { var sup = RC.trussSupports(T, P, isSup), F = RC.trussSupportForces(T, P, A, FE, combos, sup, up), g = RC.trussGeom(T, P), jn = {};
+      var srt = g.nodes.slice().sort(function (a, b) { return g.X[a][0] - g.X[b][0] || g.X[a][1] - g.X[b][1]; }); srt.forEach(function (n, i) { jn[n] = 'J' + (i + 1); });
+      sup.forEach(function (n, i) { var fixHere = o.fix === 'both' || (o.fix === 'right' ? i === sup.length - 1 : i === 0);
+        var ch = T.m.filter(function (m) { return m.n1 == n || m.n2 == n; }).map(function (m) { var R = res[m.id] || {}; return R.sec || RC.steelSec(m.secName, m.sp); }).filter(Boolean).sort(function (a, b) { return (b.D || b.d || 0) - (a.D || a.d || 0); })[0] || {};
+        var D = RC.designTrussSupport(F[n], Object.assign({}, o, { type: fixHere ? 'SFX' : 'SFR', bc: ch.D || ch.bf || ch.d || 10, bw: ch.d || ch.D || 10, fam: ch.fam, span: g.span }));
+        D.truss = T.name; D.node = n; D.joint = jn[n]; D.x = g.X[n][0]; D.chord = ch.name || '-';
+        var key = [D.type, D.B, D.N, f(D.t, 1), D.nb, D.bolt, f(D.Ls, 1), D.hef].join('|');
+        if (!types[key]) types[key] = { mark: D.type + (++nT[D.type]), D: D, list: [], ok: true };
+        var ty = types[key]; ty.list.push(D); ty.ok = ty.ok && D.ok; if (D.ratio > ty.D.ratio) ty.D = D; D.mark = ty.mark; list.push(D); }); });
+    var tl = Object.keys(types).map(function (k) { return types[k]; }).sort(function (a, b) { return a.mark.localeCompare(b.mark, undefined, { numeric: true }); });
+    return { list: list, types: tl, ok: list.every(function (q) { return q.ok; }), ratio: list.reduce(function (s, q) { return Math.max(s, q.ratio); }, 0), o: o };
+  };
+
+  /* ---------- drawings ---------- */
+  var bub = function (d, x, y, s, r, h) { d.circ(x, y, r, 'TITLE', false); d.text(x, y - h * 0.4, s, h, 'TITLE', 'middle'); };
+  var supSym = function (d, x, y, k, type, mark) { var s = 14 * k; d.poly([[x, y], [x - s, y - s * 1.3], [x + s, y - s * 1.3]], 'CONC', false);
+    if (type === 'SFR') { d.circ(x - s * 0.55, y - s * 1.3 - 4 * k, 4 * k, 'CONC', false).circ(x + s * 0.55, y - s * 1.3 - 4 * k, 4 * k, 'CONC', false); d.line(x - s * 1.3, y - s * 1.3 - 8 * k, x + s * 1.3, y - s * 1.3 - 8 * k, 'CONC'); }
+    else { d.line(x - s * 1.3, y - s * 1.3, x + s * 1.3, y - s * 1.3, 'CONC'); for (var i = -3; i <= 2; i++) d.line(x + i * s * 0.4, y - s * 1.3, x + i * s * 0.4 - 6 * k, y - s * 1.3 - 7 * k, 'DIM'); }
+    d.text(x, y - s * 1.3 - 26 * k, mark, 10 * k, 'DIMTXT', 'middle'); };
+  /* truss elevation in the sample format */
+  RC.drawTrussDetail = function (T, P, res, o) {
+    o = o || {}; var d = new RC.Drawing(), g = RC.trussGeom(T, P), LT = o.letters || RC.trussLetters(T, P, res), k = Math.max(1, g.span / 1800), h = 9 * k, X = g.X;
+    var at = {}; T.m.forEach(function (m) { [m.n1, m.n2].forEach(function (n) { (at[n] = at[n] || []).push(m); }); });
+    /* members drawn to their real size (two lines ± D/2), centre line dashed */
+    T.m.forEach(function (m) { var a = X[m.n1], b = X[m.n2], R = res[m.id] || {}, sec = R.sec || RC.steelSec(m.secName, m.sp) || {}, D = Math.max(2, (sec.D || sec.d || 6)), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy * D / 2, ny = ux * D / 2;
+      var cut = Math.min(L * 0.2, D * 0.6), ax = a[0] + ux * cut, ay = a[1] + uy * cut, bx = b[0] - ux * cut, by = b[1] - uy * cut, bad = R.ok === false;
+      d.line(ax + nx, ay + ny, bx + nx, by + ny, bad ? 'REBAR' : 'CONC').line(ax - nx, ay - ny, bx - nx, by - ny, bad ? 'REBAR' : 'CONC');
+      var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, off = D / 2 + 7 * k, lx = mx + (-uy) * off, ly = my + ux * off; d.text(lx, ly - h * 0.4, LT.map[m.id] || '?', h, 'DIMTXT', 'middle'); });
+    /* joints + bubbles (joint detail names) */
+    var jmap = {}; (o.joints || []).forEach(function (J) { (J.nodeIds || []).forEach(function (n) { jmap[n] = J.name; }); });
+    var srt = g.nodes.slice().sort(function (a, b) { return X[a][0] - X[b][0] || X[a][1] - X[b][1]; });
+    srt.forEach(function (n, i) { var p = X[n], oth = at[n].map(function (m) { var q = X[m.n1 == n ? m.n2 : m.n1]; return q[1] - p[1]; }), below = oth.reduce(function (s, v) { return s + v; }, 0) <= 0, dir = below ? 1 : -1;
+      d.circ(p[0], p[1], 2 * k, 'TEXT', true); var by = p[1] + dir * 34 * k; d.line(p[0], p[1] + dir * 4 * k, p[0], by - dir * 8 * k, 'DIM'); bub(d, p[0], by, jmap[n] || 'J' + (i + 1), 8 * k, 6.5 * k); });
+    /* supports */
+    (o.sup || []).forEach(function (S) { var p = X[S.node]; if (p) supSym(d, p[0], p[1] - 3 * k, k, S.type, S.mark); });
+    /* dimension strings: panels (n @ s = total), overall span, heights */
+    var xs = srt.map(function (n) { return X[n][0]; }).filter(function (v, i, a) { return a.findIndex(function (w) { return Math.abs(w - v) < 0.5; }) === i; }).sort(function (a, b) { return a - b; });
+    var yb = -80 * k; RC.panelGroups(xs).forEach(function (q) { d.dim(q.x0, yb, q.x1, yb, -12 * k, q.label, h * 0.9); });
+    d.dim(0, yb - 40 * k, g.span, yb - 40 * k, -12 * k, f(g.span * 10, 0), h);
+    var hx = srt.filter(function (n) { return X[n][1] > g.H - 0.5; })[0], xL = X[srt[0]][0];
+    var hl = srt.filter(function (n) { return X[n][0] < 0.5; }).map(function (n) { return X[n][1]; }), hL = hl.length ? Math.max.apply(null, hl) - Math.min.apply(null, hl) : 0;
+    if (hL > 1) d.dim(xL - 50 * k, Math.min.apply(null, hl), xL - 50 * k, Math.max.apply(null, hl), 12 * k, f(hL * 10, 0), h * 0.9);
+    if (hx) d.dim(X[hx][0] + 30 * k, 0, X[hx][0] + 30 * k, g.H, -12 * k, f(g.H * 10, 0), h * 0.9);
+    d.text(g.span / 2, g.H + 90 * k, 'TRUSS ' + T.name + ' — DETAIL', 16 * k, 'TITLE', 'middle'); d.text(g.span / 2, g.H + 68 * k, 'SPAN ' + f(g.span / 100, 2) + ' m · H ' + f(g.H / 100, 2) + ' m · ' + T.m.length + ' MEMBERS · ' + f(LT.kg, 1) + ' kg', 9 * k, 'TEXT', 'middle');
+    /* section cut A-A through the first panel + the section */
+    if (xs.length > 1) { var xc = (xs[0] + xs[1]) / 2; d.line(xc, -18 * k, xc, g.H + 26 * k, 'DIM'); d.text(xc, g.H + 30 * k, 'A', 9 * k, 'TITLE', 'middle'); d.text(xc, -30 * k, 'A', 9 * k, 'TITLE', 'middle');
+      var sx = g.span + 140 * k, top = LT.rows[0], sy0 = 0; d.text(sx, g.H + 40 * k, 'SECTION A-A', 11 * k, 'TITLE', 'middle');
+      var cut = T.m.filter(function (m) { var a = X[m.n1], b = X[m.n2]; return (a[0] - xc) * (b[0] - xc) < 0; }).sort(function (p, q) { return (X[q.n1][1] + X[q.n2][1]) - (X[p.n1][1] + X[p.n2][1]); });
+      cut.forEach(function (m, i) { var a = X[m.n1], b = X[m.n2], t = (xc - a[0]) / (b[0] - a[0]), yy = a[1] + t * (b[1] - a[1]), R = res[m.id] || {}, sec = R.sec || RC.steelSec(m.secName, m.sp) || {}, D = Math.max(2, sec.D || sec.d || 6);
+        if (sec.fam === 'P') { d.circ(sx, yy, D / 2, 'CONC', false); d.circ(sx, yy, Math.max(0.5, D / 2 - (sec.t || 0.3)), 'CONC', false); }
+        else { var bw = sec.bf || D; d.rect(sx - bw / 2, yy - D / 2, bw, D, 'CONC'); }
+        d.text(sx + D / 2 + 10 * k, yy - h * 0.4, (LT.map[m.id] || '?') + ' ' + (sec.name || '-'), h * 0.85, 'TEXT'); });
+      if (cut.length > 1) { var yt = X[cut[0].n1][1], yl = X[cut[cut.length - 1].n1][1]; d.line(sx, Math.min(yt, yl), sx, Math.max(yt, yl), 'GRID'); } }
+    return d;
+  };
+  RC.drawTrussMemberTable = function (LT, k) {
+    k = k || 1; return RC.drawTableD('MEMBER SCHEDULE (ตารางชิ้นส่วนโครงถัก)', [['MEMBER', 60 * k], ['SECTION', 170 * k], ['kg/m', 60 * k], ['PCS', 45 * k], ['LENGTH (m)', 80 * k], ['WEIGHT (kg)', 85 * k], ['MAX RATIO', 75 * k]],
+      LT.rows.map(function (q) { return [q.mark, q.sec, f(q.w, 2), String(q.n), f(q.L / 100, 2), f(q.kg, 1), f(q.rmax, 3) + (q.ok ? '' : ' FAIL')]; }).concat([['TOTAL', '', '', String(LT.rows.reduce(function (s, q) { return s + q.n; }, 0)), f(LT.L / 100, 2), f(LT.kg, 1), '']]), { h: 8 * k, bad: function (i) { return LT.rows[i] && !LT.rows[i].ok; } });
+  };
+  RC.drawSupportScheduleTable = function (SS, k) {
+    k = k || 1; return RC.drawTableD('SUPPORT SCHEDULE (ตารางจุดรองรับโครงถัก)', [['MARK', 55 * k], ['TRUSS / JOINT', 95 * k], ['TYPE', 115 * k], ['V (kg)', 65 * k], ['UPLIFT (kg)', 75 * k], ['H (kg)', 60 * k], ['PLATE TP (mm)', 115 * k], ['ANCHOR BOLT', 110 * k], ['HOLE (mm)', 85 * k], ['hef (mm)', 60 * k], ['RATIO', 55 * k]],
+      SS.list.map(function (D) { return [D.mark, D.truss + ' / ' + D.joint, D.type === 'SFX' ? 'FIXED (ROUND HOLE)' : 'SLIDING (SLOT)', f(D.V, 0), f(D.Vup, 0), f(Math.hypot(D.H, D.Hz), 0), f(D.B * 10, 0) + 'x' + f(D.N * 10, 0) + 'x' + f(D.t * 10, 0), D.nb + '-' + D.bolt + ' ' + D.grade, D.type === 'SFX' ? 'Ø' + f(D.dh * 10, 0) : f(D.dh * 10, 0) + 'x' + f(D.Ls * 10, 0), f(D.hef * 10, 0), f(D.ratio, 3) + (D.ok ? '' : ' FAIL')]; }), { h: 8 * k, bad: function (i) { return SS.list[i] && !SS.list[i].ok; } });
+  };
+  /* one support type: plan of the plate with holes / slots + elevation with the chord, plate, bolts and seat */
+  RC.drawSupportDetail = function (ty) {
+    var D = ty.D, d = new RC.Drawing(), s = 3, B = D.B * s, N = D.N * s, t = Math.max(D.t * s, 3), bc = D.bc * s, db = D.db * s, e = D.e * s, h = 8;
+    /* plan */
+    d.rect(-B / 2, 0, B, N, 'CONC'); var ys = [e, N - e], xs = []; for (var r = 0; r < D.rowsAlong; r++) xs.push((r - (D.rowsAlong - 1) / 2) * D.pitch * s);
+    xs.forEach(function (x) { ys.forEach(function (y) { if (D.type === 'SFX') d.circ(x, y, D.dh * s / 2, 'REBAR', false); else { var hl = (D.Ls - D.dh) * s / 2, r0 = D.dh * s / 2; d.line(x - hl, y - r0, x + hl, y - r0, 'REBAR').line(x - hl, y + r0, x + hl, y + r0, 'REBAR'); d.circ(x - hl, y, r0, 'REBAR', false); d.circ(x + hl, y, r0, 'REBAR', false); } }); });
+    if (D.fam === 'P') d.circ(0, N / 2, bc / 2, 'DIM', false); else d.rect(-bc / 2, N / 2 - bc / 2, bc, bc, 'DIM');
+    d.dim(-B / 2, -14, B / 2, -14, -8, f(D.B * 10, 0), h); d.dim(B / 2 + 14, 0, B / 2 + 14, N, -8, f(D.N * 10, 0), h); d.dim(-B / 2 - 14, ys[0], -B / 2 - 14, ys[1], 8, f(D.g * 10, 0), h);
+    d.text(0, -40, 'PLAN', 9, 'TITLE', 'middle');
+    /* elevation */
+    var ex = B + 90, ey = 0; d.rect(ex - B / 2, ey, B, t, 'CONC'); d.line(ex - B / 2 - 40, ey, ex + B / 2 + 40, ey, 'CONC'); for (var i = 0; i < 10; i++) d.line(ex - B / 2 - 40 + i * (B + 80) / 10, ey, ex - B / 2 - 40 + i * (B + 80) / 10 - 8, ey - 8, 'DIM');
+    d.line(ex - B / 2 - 10, ey + t + bc, ex + B / 2 + 10, ey + t + bc, 'CONC').line(ex - B / 2 - 10, ey + t, ex + B / 2 + 10, ey + t, 'CONC');
+    xs.forEach(function (x) { d.line(ex + x - db / 2, ey + t + 12, ex + x - db / 2, ey - D.hef * s * 0.35, 'REBAR').line(ex + x + db / 2, ey + t + 12, ex + x + db / 2, ey - D.hef * s * 0.35, 'REBAR'); d.rect(ex + x - db, ey + t, db * 2, 6, 'REBAR'); d.rect(ex + x - db, ey + t + 6, db * 2, 6, 'REBAR'); });
+    d.line(ex - B / 2, ey + t, ex - B / 2 + 6, ey + t + 6, 'REBAR').line(ex + B / 2, ey + t, ex + B / 2 - 6, ey + t + 6, 'REBAR');
+    d.text(ex, ey + t + bc + 10, 'CHORD ' + D.chord, 7, 'TEXT', 'middle'); d.text(ex + B / 2 + 50, ey + t / 2, 'TP ' + f(D.t * 10, 0) + ' mm', 7, 'DIMTXT');
+    d.text(ex, ey - D.hef * s * 0.35 - 12, D.nb + '-' + D.bolt + ' ' + D.grade + ' hef ' + f(D.hef * 10, 0), 7, 'DIMTXT', 'middle'); d.text(ex + B / 2 + 50, ey + t + bc / 2, 'FILLET ' + f(D.w * 10, 0) + ' mm ALL ROUND', 7, 'DIMTXT');
+    d.text(ex, ey - D.hef * s * 0.35 - 30, 'ELEVATION', 9, 'TITLE', 'middle');
+    d.text(-B / 2, N + 46, ty.mark + ' — ' + (D.type === 'SFX' ? 'FIXED SUPPORT, ROUND HOLES Ø' + f(D.dh * 10, 0) + ' mm' : 'SLIDING SUPPORT, SLOTTED HOLES ' + f(D.dh * 10, 0) + 'x' + f(D.Ls * 10, 0) + ' mm (±' + f(D.delta * 10, 0) + ' mm)'), 10, 'TITLE');
+    d.text(-B / 2, N + 30, 'TP ' + f(D.B * 10, 0) + 'x' + f(D.N * 10, 0) + 'x' + f(D.t * 10, 0) + ' · ' + D.nb + '-' + D.bolt + ' · SEAT ' + (D.seat === 'steel' ? 'STEEL CAP' : 'RC COLUMN + 25 mm NON-SHRINK GROUT') + ' · ' + ty.list.length + ' NOS. · RATIO ' + f(D.ratio, 3) + (D.ok ? ' PASS' : ' FAIL'), 7, D.ok ? 'TEXT' : 'REBAR');
+    return d;
+  };
+  /* the whole sheet for one truss: elevation + member table + support schedule + support details + notes */
+  RC.drawTrussSheet = function (T, P, res, o) {
+    o = o || {}; var LT = RC.trussLetters(T, P, res), g = RC.trussGeom(T, P), k = Math.max(1, g.span / 1800), d = new RC.Drawing();
+    var sup = o.SS ? o.SS.list.filter(function (q) { return q.truss === T.name; }) : [];
+    var el = RC.drawTrussDetail(T, P, res, { letters: LT, joints: o.joints, sup: sup }), eb = el.bbox(); d.add(el, -eb.x0, -eb.y1);
+    var y = -(eb.y1 - eb.y0) - 60 * k, mt = RC.drawTrussMemberTable(LT, k), mb = mt.bbox(); d.add(mt, -mb.x0, y - mb.y1); var x2 = mb.x1 - mb.x0 + 80 * k;
+    if (o.SS && sup.length) { var tys = o.SS.types.filter(function (ty) { return ty.list.some(function (q) { return q.truss === T.name; }); }), sx = x2;
+      tys.forEach(function (ty) { var sd = RC.drawSupportDetail(ty), sb = sd.bbox(), kk = k * 1.2; d.add(sd, sx - sb.x0 * kk, y - sb.y1 * kk, kk); sx += (sb.x1 - sb.x0) * kk + 60 * k; }); }
+    var ny = y - (mb.y1 - mb.y0) - 50 * k;
+    ['NOTES:', '1. STEEL PIPE JIS G3444 STK400 / TIS 107, Fy = 2,450 ksc · PLATES SS400. DIMENSIONS IN mm, LEVELS IN m.', '2. ALL WELDS E70XX FILLET ' + f((o.weld || 0.6) * 10, 0) + ' mm ALL ROUND U.N.O. · BRANCH ENDS PROFILE-CUT TO FIT THE CHORD.', '3. MEMBER LETTERS a, b, c … REFER TO THE MEMBER SCHEDULE · JOINT BUBBLES D# REFER TO THE JOINT DETAILS.',
+      '4. SFX = FIXED BEARING (ROUND HOLES) · SFR = SLIDING BEARING (SLOTTED HOLES, NUTS FINGER-TIGHT + LOCK NUT).', '5. GROUT 25 mm NON-SHRINK UNDER BEARING PLATES · ANCHOR BOLTS CAST IN WITH TEMPLATE.', '6. SHOP PRIMER: 1 COAT RED OXIDE + 2 COATS ENAMEL (TOTAL DFT ≥ 100 μm).'].forEach(function (s, i) { d.text(0, ny - i * 14 * k, s, (i ? 8 : 9) * k, i ? 'TEXT' : 'TITLE'); });
+    return d;
+  };
+  RC.trussSupportReport = function (SS) {
+    var h = '<h3>Truss supports — SFX / SFR (AISC ASD 89 J9 / J3, ' + (SS.o.seat === 'steel' ? 'steel cap' : 'RC seat f\'c ' + SS.o.fc + ' ksc') + ', ' + SS.o.bolt + ' ' + SS.o.grade + ')</h3>';
+    h += '<p class="ref">แรงจากการวิเคราะห์: ผลรวมแรงปลายชิ้นส่วนโครงถักที่จุดรองรับ (global) ทุก combination ของงานเหล็ก → V (กดลง), แรงถอน, H ตามแนวโครง, Hz ตั้งฉาก · จุดแรกเป็น SFX (ยึด) จุดอื่นเป็น SFR (รูยาว เลื่อนได้)</p>';
+    h += '<table class="g"><tr><th>Mark</th><th>Truss / Joint</th><th>Type</th><th>V</th><th>Uplift</th><th>H</th><th>Hz</th><th>Plate (mm)</th><th>Bolts</th><th>Ratio</th><th>Status</th></tr>' + SS.list.map(function (D) { return '<tr><td>' + D.mark + '</td><td>' + D.truss + ' / ' + D.joint + '</td><td>' + D.type + '</td><td>' + f(D.V, 0) + '</td><td>' + f(D.Vup, 0) + '</td><td>' + f(D.H, 0) + '</td><td>' + f(D.Hz, 0) + '</td><td>' + f(D.B * 10, 0) + '×' + f(D.N * 10, 0) + '×' + f(D.t * 10, 0) + '</td><td>' + D.nb + '-' + D.bolt + '</td><td>' + f(D.ratio, 3) + '</td><td class="' + (D.ok ? 'ok' : 'bad') + '">' + (D.ok ? 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table>';
+    SS.types.forEach(function (ty) { var D = ty.D; h += '<h4>' + ty.mark + ' — ' + (D.type === 'SFX' ? 'จุดรองรับยึดแน่น (รูกลม)' : 'จุดรองรับเลื่อนได้ (รูยาว)') + ' · ' + ty.list.length + ' จุด (' + ty.list.map(function (q) { return q.truss + '/' + q.joint; }).join(', ') + ') · ใช้ค่าวิกฤต ' + D.truss + '/' + D.joint + '</h4><p>' + D.txt.join('<br>') + '</p><p><b>Ratio = ' + f(D.ratio, 3) + ' → ' + (D.ok ? '<span class="ok">PASS</span>' : '<span class="bad">FAIL</span>') + '</b></p>'; });
+    return h;
+  };
+})(RC);
+
 /* ==== etabs.js ==== */
 /* ============================================================
  * etabs.js — v1.5 RCDC_ETABS mode
@@ -7460,7 +7668,18 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>กรณีที่ทดสอบ</b> (58 ข้อ + สุ่ม 80 อาคาร ไม่มี error/NaN): จั่ว, เพิง (รางน้ำ 1 ด้าน, รูปด้าน B แยก), กว้าง 40 m (เสารับลม 6 ต้น), ยาว 60 m (ท่อ 3 ท่อ/ด้าน, Q = 25 L/s), ชายคาสูง 10 m, ชัน 30°, รางใน (Box), ฝน 250 mm/hr (Q = 16.67 L/s), ท่อกำหนด Ø3" (⌈16.67/5.77⌉ = 3 ท่อ), ลม q = 120, แปผนังต่อเนื่อง (M = wL²/10), กำหนดหน้าตัดเอง, ช่วงไม่เท่ากัน, สันไม่อยู่กลาง (A = 7×24 และ 13×24 m²), ผนังเปิดโล่ง + ไม่มีราง, ชายคาต่ำกว่าผนังก่อ (ข้ามพร้อมคำเตือน), โมเดลจริงที่ฐานเสาอยู่ +1.00 m (ผนังสูง 7.00 − 1.00 = 6.00 m)' },
         { x: '<b>ข้อควรระวัง</b>: Cp ผนังให้ใส่ตาม มยผ. 1311 (ผนังรับลม +, ผนังด้านท้ายลม/ด้านข้าง −) โปรแกรมใช้ค่าเดียวกันทุกผนัง · เสารับลมคิดเป็นคานช่วงเดี่ยว (ฐานยึดหมุด, ยอดยึดกับโครงหลังคา) ตรวจจุดต่อยอดเสาให้ส่งแรงปฏิกิริยา w·H/2 เข้าระบบค้ำยันหลังคาได้ · ความเข้มฝนให้ใช้ค่าของพื้นที่ (กรุงเทพฯ ประมาณ 100–150 mm/hr) · แบบติดตั้งเป็น Typical ให้ตรวจกับรายละเอียดผู้ผลิตแผ่นหลังคา' }
       ] },
-    { id: 'faq', t: '23. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
+    { id: 'v282', t: '23. ใหม่ใน v2.8.2 — แบบโครงถักตามรูปแบบแบบตัวอย่าง + ตารางจุดรองรับ SFX / SFR', p: 'ออกแบบแผ่นแบบโครงถักเหล็กแบบเดียวกับชุดแบบตัวอย่าง: รูปด้านโครงถักวาดตามขนาดท่อจริง ตัวอักษรชิ้นส่วน a, b, c … (หนึ่งตัวต่อหนึ่งหน้าตัด เรียงจากหนักไปเบา) ระยะแบ่งช่อง “n @ s = รวม” (mm) วงกลมจุดต่อ D# รูปตัด A-A ตารางชิ้นส่วน (MEMBER · SECTION · kg/m · PCS · LENGTH · WEIGHT · MAX RATIO) พร้อมจุดรองรับ SFX (ยึด รูกลม) / SFR (เลื่อน รูยาว) ที่ออกแบบแผ่นรอง + สลักยึดจากแรงปฏิกิริยาจริง (AISC ASD 89 J9 / J3)', s: [
+        { x: '<b>1) ขั้นตอน</b> ① โหมด <b>Steel</b> → Design → Auto Design ② เมนู <b>Modify → แบบโครงถัก + ตารางจุดรองรับ (Truss Detail Sheets + Support Schedule)</b> ③ ได้ 3 แท็บ: <b>Truss Detail Sheets</b> (1 แผ่นต่อโครงถัก: รูปด้าน + ตารางชิ้นส่วน + รายละเอียดจุดรองรับ + NOTES), <b>Truss Support Schedule</b> (ตารางจุดรองรับทุกจุด + รายละเอียด SFX1, SFR1 …), <b>Truss Support Calc</b> (รายการคำนวณแทนค่าครบ) ④ ปุ่ม DXF / Print ที่แท็บแบบ ⑤ ใส่ในชุดแบบ: Reports → ชุดแบบรวม (Drawing Set) → ติ๊ก “แบบโครงถักตามรูปแบบตัวอย่าง” และ “ตารางจุดรองรับโครงถัก SFX / SFR”' },
+        { x: '<b>2) ตั้งค่าจุดรองรับ</b>: Modify → <b>ตั้งค่าจุดรองรับโครงถัก SFX / SFR</b> · บ่ารับ = เสา/คาน คสล. (Fp = 0.35f\'c) หรือหัวเสาเหล็ก (Fp = 0.75Fy) · f\'c 240 ksc · Fy แผ่น 2,450 ksc · แผ่นหนาขั้นต่ำ 12 mm · รอยเชื่อม 6 mm · สลัก M16–M30 เกรด A307 หรือ F1554 Gr.55 · จำนวนขั้นต่ำ 2 ตัว · จุดยึด SFX = ซ้าย / ขวา / ทุกจุด · ΔT 30 °C · μ 0.20 · กด <b>บันทึก + ออกแบบ</b> แล้วแบบทั้ง 3 แท็บคำนวณใหม่ทันที (ค่าผิดช่วง เช่น μ = 3 จะไม่รับ)' },
+        { x: '<b>3) โปรแกรมหาจุดรองรับอย่างไร</b>: จุดต่อของโครงถักที่ต่อกับเสา (ชิ้นส่วนแนวดิ่ง) ชิ้นส่วน คสล. หรือ support ของโมเดล — แป/ค้ำยันไม่นับ ถ้าไม่พบใช้จุดต่ำสุดที่ปลายทั้งสองข้าง · แรง = ผลรวมแรงปลายชิ้นส่วนโครงถักที่จุดนั้น (แกน global) ทุก combination ของงานเหล็ก → V กดลง, แรงถอน, H ตามแนวโครง, Hz ตั้งฉาก · จุด SFX รับ H สุทธิของทุกจุด (ไม่น้อยกว่า μV) จุด SFR รับเฉพาะแรงเสียดทาน μV · จุดที่ออกแบบได้เหมือนกันใช้เครื่องหมายเดียวกัน (SFX1, SFR1, SFR2 …)' },
+        { x: '<b>ตัวอย่าง A — โครงถักคอร์ดขนาน (มือ = โปรแกรม)</b>: ช่วง 12 m แบ่ง 4 ช่อง @ 3.00 m สูง 1.50 m คอร์ด P 114.3x3.2 ตัวตั้ง/ทแยง P 60.5x2.3 น้ำหนักจุดต่อบน 5 × 10 kN · แรงปฏิกิริยา V = 5 × 10/2 = 25 kN = <b>2,549.29 kg</b> ต่อข้าง (ตรงกับ solver) · ตัวอักษร: <b>a</b> = P 114.3x3.2 8 ชิ้น 24.00 m × 8.77 = <b>210.4 kg</b>, <b>b</b> = P 60.5x2.3 9 ชิ้น (5 × 1.50 + 4 × 3.354 = 20.92 m) × 3.30 = <b>69.1 kg</b> · ระยะแบ่ง “<b>4 @ 3.00 = 12000</b>”' },
+        { x: '<b>ตัวอย่าง B — SFX1 (จุดซ้าย, M20 A307)</b>: B = ⌈max(bc + 10, L slot + 2e)⌉₅ = ⌈max(11.43 + 10, 2.2 + 7)⌉ = <b>25 cm</b> · N = ⌈max(bc + db + 4e, 15)⌉₅ = ⌈11.43 + 2 + 14 = 27.43⌉ = <b>30 cm</b> · fp = 2,549.29/(25 × 30) = <b>3.40 ksc ≤ 0.35 × 240 = 84 PASS</b> · m = max((25 − 0.95 × 11.43)/2, (30 − 0.8 × 11.43)/2) = <b>10.43 cm</b> · t = 2 × 10.43 × √(3.40/2,450) = <b>7.77 mm → ใช้ 12 mm</b> (0.648) · H = μV = 0.20 × 2,549.29 = 509.9 kg → fv = 509.9/(2 × 3.142) = <b>81.2 ≤ 703 ksc PASS</b> · เชื่อม 6 mm รอบท่อ: 0.30 × 4,900 × 0.707 × 0.6 = 623.6 kg/cm × π × 11.43 = <b>22,393 ≥ 2,600 kg PASS</b> · hef = 12 × 20 = 240 → <b>250 mm</b> · Ratio = <b>0.648 PASS</b> → TP 250x300x12, 2-M20, รู Ø22' },
+        { x: '<b>ตัวอย่าง C — SFR1 (จุดขวา)</b>: Δ = max(α·ΔT·L, 10 mm) = max(1.2×10⁻⁵ × 30 × 12,000 = 4.3 mm, 10 mm) = <b>10 mm</b> · รูยาว = db + 2 + 2Δ = 22 + 20 = <b>22 × 45 mm</b> (ปัดทีละ 5 mm) ตามแนวโครง · ขันน็อตแน่นมือ + ล็อกน็อตคู่ ให้เลื่อนได้ · แรงถอน 12 t (ตัวอย่างทดสอบ) → สลักเพิ่มเป็น 4 ตัว ft = 955 ≤ Ft\' = min(1,406, 1,828 − 1.8fv) = 966 ksc และแผ่นหนาขึ้นตามโมเมนต์ดัดจากแรงถอน' },
+        { x: '<b>ตัวอย่าง D — โมเดลจริง M-02box (ETABS)</b>: 11 โครงถัก, 37 จุดรองรับ (โครงที่วางบนเสาเหล็กได้ 2 จุด, โครงที่วางบนคาน คสล. ได้ 4–6 จุด, SFX 1 จุดต่อโครง) → SFX1 × 11, SFR1 × 25, SFR2 × 1 · T2 จุดซ้าย V = 5,197 kg → TP 250x300x12 2-M20 ratio 0.834 PASS (แรงจากการวิเคราะห์ในโปรแกรม ควรตรวจกับแรงปฏิกิริยาจาก ETABS อีกครั้ง)' },
+        { x: '<b>กรณีที่ทดสอบ</b> (Node 43 ข้อ + UI 20 ข้อ): โครงถักคอร์ดขนานแก้ด้วย solver จริง (V = ΣP/2), จุดรองรับจาก support / fallback ปลายต่ำสุด, ยึดซ้าย/ขวา/ทุกจุด, แรงถอน + เพิ่มสลัก, หัวเสาเหล็ก, F1554, น้ำหนักเกิน (FAIL), M-02box ทั้ง 11 โครง, สุ่ม 60 โครงถัก (2–9 ช่อง, ลาดเอียง, ทุกมุม) ไม่มี NaN · แบบภาษาอังกฤษไม่มีอักษรไทย · DXF' },
+        { x: '<b>ข้อควรระวัง</b>: ระยะฝังสลัก hef ≥ 12db เป็นค่าขั้นต่ำ ต้องตรวจกำลังรับแรงดึง/เฉือนของคอนกรีตตาม ACI 318 บทที่ 17 แยก (โปรแกรม Anchor) · แรงจาก Built-in analysis ของหลังคาเหล็กยังต้องเทียบกับ ETABS · จุด SFR ต้องมีช่องว่างให้เลื่อนจริงในงานติดตั้ง (ห้ามเชื่อมแผ่นติดเพลทฝัง) · โครงถักที่วางบนคานต่อเนื่องหลายจุดให้พิจารณาว่าจะให้รับจริงทุกจุดหรือไม่' }
+      ] },
+    { id: 'faq', t: '24. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
         { x: '<b>เสาไม่ผ่าน “Max reinforcement insufficient”</b>: ขยายหน้าตัด (Modify → Redesign Section หรือแก้ใน Column Size) แล้วกลับไปวิเคราะห์ใน STAAD/ETABS ใหม่ ถ้าเห็นข้อความ “capped at 1.4 × first-order” แปลว่าโครงสร้างอ่อนต่อแรงด้านข้างเกินไปตาม §6.2.6 ต้องเพิ่มความแข็ง' },
         { x: '<b>ผลต่างจาก RCDC</b>: ให้ตรวจการตั้งค่าเหล่านี้ให้เหมือนกัน — Frame (Auto/Braced/Sway), k, Minimum eccentricity, cover (RCDC วัดถึงผิวเหล็กยืน ส่วนโปรแกรมนี้วัดถึงผิวเหล็กปลอก), ขนาดเหล็กที่อนุญาต และ combination ที่เลือก ผลทดสอบกับ RCDC 2023 บนโมเดล TEST-10F (200 ต้น, แรงจาก STAAD ชุดเดียวกัน) พบว่า ratio ต่างกันไม่เกิน ±0.05 จำนวน 172 ต้น' },
@@ -7567,7 +7786,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       : M === 'tank' ? [['Add Tank', addTank, 'new'], ['Edit Tank Data', redesignDlg, 'redo', !st.sel], ['Delete Tank', delTank, null, !st.sel], ['Ignore Tank', toggleIgnore, 'ign'], '-', ['Material & Soil', function () { setPage('in'); st.inTab.tank = 'mat'; renderIn(); }], ['Drawing Style', drawStyleToggle], ['สีแบบ / Drawing Colors (กรอบ · ตัวหนังสือ · รายการที่ระบุ)', drawColorDlg]]
       : M === 'pilecap' ? [['Group / Ungroup Pile Caps — Auto / Assign / Edit', function () { footingGroupDlg(); }, 'grid', !has()], ['เลือก Pile Cap จาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], '-', ['Redesign Pile Cap', redesignDlg, 'redo'], ['Ignore Pile Cap', toggleIgnore, 'ign'], ['Pile & Soil Data', function () { setPage('in'); st.inTab.pilecap = 'piles'; renderIn(); }], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle], ['สีแบบ / Drawing Colors (กรอบ · ตัวหนังสือ · รายการที่ระบุ)', drawColorDlg]]
       : M === 'footing' ? [['Footing Editor (แก้ขนาด/เหล็กฐานราก)', function () { if (st.sel) footingEditor(st.sel.id); else msg('Select a footing first', true); }, null, !st.A], ['Footing Groups — Auto / Assign / Edit (จัดกลุ่มฐานราก)', function () { footingGroupDlg(); }, 'grid', !has()], ['Auto Group Footings (best ratio)', footingAutoGroup, 'grid', !has()], ['เลือกฐานรากจาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], ['Redesign Footing', redesignDlg, 'redo'], ['Ignore Footing', toggleIgnore, 'ign'], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle], ['สีแบบ / Drawing Colors (กรอบ · ตัวหนังสือ · รายการที่ระบุ)', drawColorDlg]]
-      : M === 'steel' ? [['Steel Members (type / section / K / Lb)', function () { setPage('in'); st.inTab.steel = 'mem'; renderIn(); }, 'redo'], ['Steel Settings (code / grade)', function () { setPage('in'); st.inTab.steel = 'set'; renderIn(); }], ['Change Section / Group of Selected (เปลี่ยนหน้าตัด)', function () { if (st.sel && st.mod === 'steel') steelEditor(st.sel.id); else msg('Select a steel member (Design Output or 3D view) first', true); }, null, !has()], ['Steel Section Groups (จัดกลุ่มหน้าตัด + ตรวจทันที)', steelGroupDlg, 'redo'], ['สีแบบ / Drawing Colors (กรอบ · ตัวหนังสือ · รายการที่ระบุ)', drawColorDlg], ['Truss Joints — เลือกจุดต่อ คลิก/ครอบ + กำหนดชนิด + ออกแบบทันที', function () { trussJointDlg(); }, 'redo'], ['Auto Member Type', function () { (st.M.steel || []).forEach(function (m) { m._st = 0; var o = st.ov.steel[m.id]; if (o) delete o.type; }); st._trussTyped = 0; steelItems(); st.res.steel = {}; renderAll(); msg('Member types re-detected — Auto Design'); }], '-', ['Truss Drawings + Joint Details', steelDrawings, 'dwg', !has()], ['Base Plates + Anchor Bolts', function () { basePlates(true); }, null, !has()], ['Ignore Member', toggleIgnore, 'ign']]
+      : M === 'steel' ? [['Steel Members (type / section / K / Lb)', function () { setPage('in'); st.inTab.steel = 'mem'; renderIn(); }, 'redo'], ['Steel Settings (code / grade)', function () { setPage('in'); st.inTab.steel = 'set'; renderIn(); }], ['Change Section / Group of Selected (เปลี่ยนหน้าตัด)', function () { if (st.sel && st.mod === 'steel') steelEditor(st.sel.id); else msg('Select a steel member (Design Output or 3D view) first', true); }, null, !has()], ['Steel Section Groups (จัดกลุ่มหน้าตัด + ตรวจทันที)', steelGroupDlg, 'redo'], ['สีแบบ / Drawing Colors (กรอบ · ตัวหนังสือ · รายการที่ระบุ)', drawColorDlg], ['Truss Joints — เลือกจุดต่อ คลิก/ครอบ + กำหนดชนิด + ออกแบบทันที', function () { trussJointDlg(); }, 'redo'], ['Auto Member Type', function () { (st.M.steel || []).forEach(function (m) { m._st = 0; var o = st.ov.steel[m.id]; if (o) delete o.type; }); st._trussTyped = 0; steelItems(); st.res.steel = {}; renderAll(); msg('Member types re-detected — Auto Design'); }], '-', ['Truss Drawings + Joint Details', steelDrawings, 'dwg', !has()], ['แบบโครงถัก + ตารางจุดรองรับ (Truss Detail Sheets + Support Schedule)', function () { trussDetailSheets(true); }, 'dwg', !has()], ['ตั้งค่าจุดรองรับโครงถัก SFX / SFR (Truss Support Settings)', function () { trussSupDlg(); }], ['Base Plates + Anchor Bolts', function () { basePlates(true); }, null, !has()], ['Ignore Member', toggleIgnore, 'ign']]
       : [['แก้ไขแผ่นพื้น — ลบ / เพิ่ม / รวม / แบ่ง + คำนวณใหม่ (Edit Slab Panels)', function () { slabPanelDlg(); }, 'redo', !st.M], ['Slab Mark Groups — จัดกลุ่มพื้น + ตั้งชื่อ/รันเบอร์ (Auto / แก้ไข / ยกเลิก)', function () { markGroupDlg('slab'); }, 'grid', !st.M], ['Edit Slab Data', redesignDlg, 'redo'], ['Ignore Slab', toggleIgnore, 'ign'], ['Slab Panels & Loads', function () { setPage('in'); st.inTab.slab = 'loads'; renderIn(); }], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle], ['สีแบบ / Drawing Colors (กรอบ · ตัวหนังสือ · รายการที่ระบุ)', drawColorDlg]];
     var drawName = M === 'beam' ? 'Elevation and Section' : 'Detailed Drawing';
     var reports = [['Text Schedule', null, 'sum', false, [['Schedule — ' + MODS[M], function () { openReport('sched'); }], ['All design elements', function () { openReport('schedAll'); }]]],
@@ -9786,7 +10005,7 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
     ['beamLay', 'แปลนคาน (Beam layout)', 'beam'], ['beamElev', 'รูปด้านคาน + หน้าตัด (Beam elevations)', 'beam'], ['beamSched', 'ตารางคาน S2-02 (Beam schedule)', 'beam'],
     ['ftgLay', 'ผังฐานราก (Foundation layout)', 'footing'], ['ftgSched', 'ตารางฐานราก S2-01 (Footing schedule + details)', 'footing'], ['ftgDet', 'แบบขยายฐานราก (Footing plans / sections)', 'footing'], ['pcap', 'ฐานรากเสาเข็ม (Pile caps: แปลน + รูปตัด + ตาราง)', 'pilecap'], ['pcapTyp', 'ผังเข็มมาตรฐาน F1–F12 (Typical pile layouts)', 'pilecap'],
     ['slabLay', 'แปลนพื้น (Slab layouts)', 'slab'], ['slabSec', 'หน้าตัดพื้น (Slab sections)', 'slab'], ['slabSched', 'ตารางพื้น S2-03 (Slab schedule)', 'slab'], ['tank', 'ถังเก็บน้ำ (Water tanks)', 'tank'],
-    ['truss', 'โครงถัก + จุดต่อ (Steel trusses & joints)', 'steel'], ['steelSched', 'ตารางเหล็กรูปพรรณ (Steel member schedule)', 'steel'], ['bplate', 'แผ่นเหล็กฐานเสา (Base plates)', 'steel'], ['roofPlan', 'แปลนโครงหลังคา + แป + Sag rod (Roof framing plan)', 'roof'], ['roofDet', 'แบบขยายแป / Sag rod / Turnbuckle (Roof details)', 'roof'], ['roofElev', 'รูปด้านอาคาร + แปผนัง (Elevations + wall girts)', 'roof'], ['roofGut', 'รางน้ำ + ท่อลง (Gutter + downpipe)', 'roof'], ['roofInst', 'แบบติดตั้ง (Installation details)', 'roof'], ['cutTab', 'ตารางตัดเหล็ก (Bar cut list)', null], ['cutAsm', 'แบบประกอบ + เบอร์เหล็ก (Bar assembly)', null]];
+    ['truss', 'โครงถัก + จุดต่อ (Steel trusses & joints)', 'steel'], ['trussDet', 'แบบโครงถักตามรูปแบบตัวอย่าง (Truss detail sheets)', 'steel'], ['trussSup', 'ตารางจุดรองรับโครงถัก SFX / SFR (Truss support schedule)', 'steel'], ['steelSched', 'ตารางเหล็กรูปพรรณ (Steel member schedule)', 'steel'], ['bplate', 'แผ่นเหล็กฐานเสา (Base plates)', 'steel'], ['roofPlan', 'แปลนโครงหลังคา + แป + Sag rod (Roof framing plan)', 'roof'], ['roofDet', 'แบบขยายแป / Sag rod / Turnbuckle (Roof details)', 'roof'], ['roofElev', 'รูปด้านอาคาร + แปผนัง (Elevations + wall girts)', 'roof'], ['roofGut', 'รางน้ำ + ท่อลง (Gutter + downpipe)', 'roof'], ['roofInst', 'แบบติดตั้ง (Installation details)', 'roof'], ['cutTab', 'ตารางตัดเหล็ก (Bar cut list)', null], ['cutAsm', 'แบบประกอบ + เบอร์เหล็ก (Bar assembly)', null]];
   function dsetCfg() { var c = st.ST.dset = st.ST.dset || {}; c.paper = c.paper || ((st.ST.draw || {}).paper) || 'A3'; c.scale = c.scale || 'auto'; c.prefix = c.prefix == null ? 'S-' : c.prefix; c.start = c.start || 1; c.cols = c.cols || 2; c.per = c.per || 2; c.mode = c.mode || 'single'; c.ref = c.ref || 'A3'; c.order = c.order || 'tight'; c.asg = c.asg || {}; c.sheetPaper = c.sheetPaper || {};
     if (!c.items) c.items = DSET_ITEMS.map(function (q) { return { k: q[0], on: q[0].indexOf('cut') !== 0 }; }); DSET_ITEMS.forEach(function (q, i) { if (c.items.some(function (x) { return x.k === q[0]; })) return; var at = -1; for (var j = i - 1; j >= 0 && at < 0; j--) c.items.forEach(function (x, n) { if (x.k === DSET_ITEMS[j][0]) at = n; }); c.items.splice(at + 1, 0, { k: q[0], on: q[0].indexOf('cut') !== 0 }); }); /* v2.6.0 new items keep their place */ return c; }
   function capture(mod, fn) { var keep = st.mod, cap = st._capture = []; st.mod = mod; try { fn(); } catch (e) { cap.length = 0; } st.mod = keep; st._capture = null; return cap.filter(function (q) { return q.d; }); }
@@ -9812,6 +10031,7 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
     if (k === 'truss' && has('steel')) return RC.findTrusses(steelItems(), st.M.P).map(function (T) { var d = new RC.Drawing(), e = RC.drawTruss(T, st.M.P, st.res.steel), eb = e.bbox(); d.add(e, -eb.x0, -eb.y1); var y = -(eb.y1 - eb.y0) - 80, x = 0, rowH = 0, W = Math.max(1200, eb.x1 - eb.x0);
       d.text(0, y, 'JOINT DETAILS — TRUSS ' + T.name + ' (N.T.S.)', 14, 'TEXT'); y -= 40; RC.trussJoints(T, st.M.P, st.res.steel, st.ST).forEach(function (J) { var jd = RC.drawTrussJoint(J), jb = jd.bbox(); if (x + jb.x1 - jb.x0 > W) { x = 0; y -= rowH + 50; rowH = 0; } d.add(jd, x - jb.x0, y - jb.y1); x += jb.x1 - jb.x0 + 50; rowH = Math.max(rowH, jb.y1 - jb.y0); });
       return { t: 'TRUSS ' + T.name + ' + JOINTS', d: d }; });
+    if ((k === 'trussDet' || k === 'trussSup') && has('steel')) { var TD = trussDetailSheets(false); if (!TD) return []; return k === 'trussDet' ? TD.sheets : [{ t: 'TRUSS SUPPORT SCHEDULE', d: TD.sup }]; }
     if (k === 'steelSched' && has('steel')) { var rows = {}; steelItems().forEach(function (m) { var r = st.res.steel[m.id]; if (!r) return; var key = (r.type || '-') + '|' + (r.secName || (r.sec && r.sec.name) || m.secName || '-'); var q = rows[key] = rows[key] || { type: r.type || '-', sec: r.secName || (r.sec && r.sec.name) || m.secName || '-', n: 0, L: 0, rmax: 0, fail: 0 }; q.n++; q.L += m.L; q.rmax = Math.max(q.rmax, r.ratio || 0); if (!r.ok) q.fail++; });
       var R2 = Object.keys(rows).map(function (k2) { return rows[k2]; }).sort(function (a, b) { return a.type.localeCompare(b.type) || a.sec.localeCompare(b.sec); }), d = new RC.Drawing(), cw = [0, 150, 480, 560, 680, 800, 900], h = 22;
       d.text(0, 30, 'STEEL MEMBER SCHEDULE — ตารางเหล็กรูปพรรณ (' + (((st.ST.steel || {}).code) || 'ASD89') + ')', 16, 'TEXT');
@@ -10295,6 +10515,38 @@ function ptrUp(e) { if (drag && drag.sel && drag.moved) { var d0 = drag; drag = 
       y -= rowH + 160; });
     if (!Ts.length) d.text(0, 0, 'No planar truss found among the steel members (needs ≥ 5 members with diagonals in one vertical plane)', 12, 'TEXT');
     addTab('dwg', 'Truss Drawings', 'dwg', { d: d, note: Ts.length + ' trusses · ' + nJ + ' joint details · member marks M#, sections [n], joints J# · weld check ' + ((st.ST.steel || {}).code === 'A360LRFD' ? 'φ0.75·0.60Fexx' : '0.30Fexx') + ' on throat' }, (st.file || 'project').replace(/\.\w+$/, '') + '_trusses');
+  }
+  /* ===== v2.8.2 TRUSS DETAIL SHEETS (sample format) + SUPPORT SCHEDULE SFX / SFR ===== */
+  function trussSupCfg() { st.ST.steel = st.ST.steel || {}; var c = st.ST.steel.tsup = st.ST.steel.tsup || {}; Object.keys(RC.TSUP_DEF).forEach(function (k) { if (c[k] == null) c[k] = RC.TSUP_DEF[k]; }); return c; }
+  function trussSupSched() {
+    var Ts = RC.findTrusses(steelItems(), st.M.P), isSup = RC.trussSupportTest(Ts, st.FE, st.S.supports);
+    return { Ts: Ts, SS: RC.trussSupportSchedule(Ts, st.M.P, st.res.steel, st.A, st.FE, comboIds('steel'), st.FE.up != null ? st.FE.up : 1, isSup, trussSupCfg()) };
+  }
+  function trussDetailSheets(show) {
+    var R = st.res.steel; if (!Object.keys(R || {}).length) { msg('Run Design → Auto Design (Steel) first', true); return null; }
+    var TS = trussSupSched(); if (!TS.Ts.length) { msg('ไม่พบโครงถัก (Truss) ในชิ้นส่วนเหล็ก', true); return null; }
+    var sheets = TS.Ts.map(function (T) { return { t: 'TRUSS ' + T.name + ' DETAIL', d: RC.drawTrussSheet(T, st.M.P, R, { SS: TS.SS, joints: RC.trussJoints(T, st.M.P, R, st.ST), weld: TS.SS.o.weld }) }; });
+    var sd = new RC.Drawing(), tb = RC.drawSupportScheduleTable(TS.SS), bb = tb.bbox(); sd.add(tb, -bb.x0, -bb.y1); var y = -(bb.y1 - bb.y0) - 80, x = 0;
+    TS.SS.types.forEach(function (ty) { var dd = RC.drawSupportDetail(ty), db = dd.bbox(); sd.add(dd, x - db.x0, y - db.y1); x += db.x1 - db.x0 + 80; });
+    if (!show) return { sheets: sheets, sup: sd, TS: TS };
+    var d = new RC.Drawing(), yy = 0; sheets.forEach(function (q) { var b = q.d.bbox(); d.add(q.d, -b.x0, yy - b.y1); yy -= b.y1 - b.y0 + 200; });
+    var nf = TS.SS.list.filter(function (q) { return !q.ok; }).length, base = (st.file || 'project').replace(/\.\w+$/, '');
+    addTab('tsupc', 'Truss Support Calc', 'html', header('TRUSS SUPPORTS — SFX / SFR') + RC.trussSupportReport(TS.SS), 'Truss_Support_Calculations');
+    addTab('tsup', 'Truss Support Schedule', 'dwg', { d: sd, note: TS.SS.list.length + ' supports · ' + TS.SS.types.length + ' types (' + TS.SS.types.map(function (q) { return q.mark; }).join(', ') + ') · ' + nf + ' fail · max ratio ' + RC.f(TS.SS.ratio, 3) }, base + '_truss_supports');
+    addTab('tdet', 'Truss Detail Sheets', 'dwg', { d: d, note: TS.Ts.length + ' trusses · member letters a, b, c … per section · panels n @ s = total (mm) · joint bubbles D# · SFX fixed / SFR sliding' }, base + '_truss_details');
+    return TS;
+  }
+  function trussSupDlg() {
+    var c = trussSupCfg(), row = function (id, lab, v, u) { return '<div class="fr"><label>' + lab + '</label><input id="' + id + '" value="' + v + '"><span>' + u + '</span></div>'; }, sel = function (id, lab, v, opts) { return '<div class="fr"><label>' + lab + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span></span></div>'; };
+    var h = '<div class="f2"><fieldset class="fs"><legend>ที่รองรับ (Seat)</legend>' + sel('ts_seat', 'บ่ารับ', c.seat, [['rc', 'เสา / คาน คสล. (RC)'], ['steel', 'หัวเสาเหล็ก (Steel cap)']]) + row('ts_fc', "f'c คอนกรีต", c.fc, 'ksc') + row('ts_fy', 'Fy แผ่นเหล็ก', c.Fy, 'ksc') + row('ts_tmin', 'แผ่นหนาขั้นต่ำ', c.tMin * 10, 'mm') + row('ts_weld', 'รอยเชื่อม fillet', c.weld * 10, 'mm') + '</fieldset>' +
+      '<fieldset class="fs"><legend>สลักยึด (Anchor bolts)</legend>' + sel('ts_bolt', 'ขนาด', c.bolt, Object.keys(RC.TSUP_BOLTS).map(function (k) { return [k, k]; })) + sel('ts_grade', 'เกรด', c.grade, [['A307', 'A307 (Fv 703, Ft 1,406 ksc)'], ['F1554-55', 'F1554 Gr.55 (Fv 1,055, Ft 2,109 ksc)']]) + row('ts_nb', 'จำนวนขั้นต่ำ', c.nbMin, 'ตัว') + '</fieldset>' +
+      '<fieldset class="fs"><legend>ยึด / เลื่อน (SFX / SFR)</legend>' + sel('ts_fix', 'จุดยึด SFX', c.fix, [['left', 'ซ้าย (จุดแรก)'], ['right', 'ขวา (จุดสุดท้าย)'], ['both', 'ทุกจุด (ไม่มีรูยาว)']]) + row('ts_dt', 'อุณหภูมิเปลี่ยน ΔT', c.dT, '°C') + row('ts_mu', 'สัมประสิทธิ์เสียดทาน μ', c.mu, '') + '</fieldset></div>' +
+      '<p class="ref">SFX = ยึดแน่น รูกลม db + 2 mm · SFR = เลื่อนได้ รูยาว db + 2 mm + 2Δ, Δ = max(α·ΔT·L, 10 mm) · แผ่นรอง AISC ASD 89 J9 (0.35f\'c) · สลัก A307 Ft\' = 1,828 − 1.8fv ≤ 1,406 ksc</p>';
+    modal('ตั้งค่าจุดรองรับโครงถัก (Truss Support Settings)', h, [['บันทึก + ออกแบบ (Save & Design)', function () {
+      var n = function (id) { return +$(id).value; }, v = { fc: n('ts_fc'), Fy: n('ts_fy'), tMin: n('ts_tmin') / 10, weld: n('ts_weld') / 10, nbMin: n('ts_nb'), dT: n('ts_dt'), mu: n('ts_mu') };
+      if (!(v.fc >= 150 && v.fc <= 600) || !(v.Fy >= 2000 && v.Fy <= 5000) || !(v.tMin >= 0.6 && v.tMin <= 5) || !(v.weld >= 0.3 && v.weld <= 2) || !(v.nbMin >= 2 && v.nbMin <= 8) || !(v.dT >= 0 && v.dT <= 80) || !(v.mu >= 0 && v.mu <= 1)) { msg("ค่าไม่ถูกต้อง: f'c 150–600, Fy 2,000–5,000, t 6–50 mm, weld 3–20 mm, สลัก 2–8 ตัว, ΔT 0–80 °C, μ 0–1", true); return; }
+      v.nbMin = Math.round(v.nbMin / 2) * 2 || 2; Object.assign(c, v, { seat: $('ts_seat').value, bolt: $('ts_bolt').value, grade: $('ts_grade').value, fix: $('ts_fix').value });
+      closeModal(); autosave(); if (Object.keys(st.res.steel || {}).length) trussDetailSheets(true); else msg('บันทึกแล้ว — Auto Design (Steel) แล้วเปิดแบบโครงถักอีกครั้ง'); }, true], ['Close', closeModal]]);
   }
   function drawSteel3D(ctx, r, C, H) {
     var FE = st.FE, P = st.M.P, ang = st.st3d || (st.st3d = { a: -0.6, b: 0.45 }), ca = Math.cos(ang.a), sa = Math.sin(ang.a), cb = Math.cos(ang.b), sb = Math.sin(ang.b);
