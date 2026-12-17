@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-version" content="v1.0.0-web">
+<meta name="app-version" content="v1.0.1-web">
 <meta name="theme-color" content="#0ea5e9">
 <title>Bobo Site — ฟอร์มหน้างาน (ฉบับเว็บ)</title>
 <style>
@@ -68,7 +68,7 @@ ol.ticks li{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:cen
 <body>
 <header>
   <div class="top">
-    <h1>🏗️ Bobo Site — ฟอร์มหน้างาน</h1><small>ฉบับเว็บ v<span id="ver">1.0.0</span> · ไม่ใช้ AI · ข้อมูลอยู่ในเบราว์เซอร์นี้</small>
+    <h1>🏗️ Bobo Site — ฟอร์มหน้างาน</h1><small>ฉบับเว็บ v<span id="ver">1.0.1</span> · ไม่ใช้ AI · ข้อมูลอยู่ในเบราว์เซอร์นี้</small>
     <span class="sp"></span><a href="../../">← หน้ารวม Bobo</a>
   </div>
   <div class="proj"><span>โครงการ:</span><input id="proj" placeholder="ชื่อโครงการ (ใส่ครั้งเดียว ใช้ทุกรายงาน)"></div>
@@ -893,7 +893,7 @@ var BoboSiteCore = (() => {
     renderReports(); renderNcrs();
     var h = (location.hash || '').slice(1);
     go(['daily', 'check', 'accept', 'ncr', 'cpm', 'week', 'help'].indexOf(h) >= 0 ? h : 'daily');
-    $('#ver').textContent = VERSION.replace(/-web$/, '');
+    $('#ver').textContent = VERSION.replace(/^v/, '').replace(/-web$/, '');
   }
   window.BoboSiteWeb = { state: function () { return S; }, go: go, ex: EX, version: VERSION };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

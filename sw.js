@@ -9,7 +9,7 @@
  *  - CDN libraries/fonts used by the apps: stale-while-revalidate
  *  Bump HUB_VERSION with every release (also in js/hub.js, index.html, version.json, manifest).
  * ========================================================================== */
-const HUB_VERSION = '1.3.5';
+const HUB_VERSION = '1.3.6';
 const SHELL = 'bobo-hub-shell-v' + HUB_VERSION;
 const APPS_CACHE = 'bobo-hub-apps';   // kept across hub versions (offline copies)
 const CDN_CACHE = 'bobo-hub-cdn';

@@ -23,7 +23,7 @@ t('tolerances', C.coverTolCm(50) === 1.3 && C.slumpTolCm(10) === 2.5 && C.sample
 t('cpm loop error', (() => { try { C.cpm([{ id: 'A', dur: 1, pred: ['B'] }, { id: 'B', dur: 1, pred: ['A'] }]); return false; } catch (e) { return /วน/.test(e.message); } })());
 setTimeout(() => {
   try {
-    t('version meta', A.version === 'v1.0.0-web'); t('ver label', /1\.0\.0/.test($('#ver').textContent));
+    t('version meta', A.version === 'v1.0.1-web'); t('ver label', $('#ver').textContent === '1.0.1', $('#ver').textContent);
     t('7 tabs', $$('.tabs button').length === 7); t('daily shown first', !$('#tab-daily').hidden && $('#tab-help').hidden);
     $('#proj').value = 'อาคาร 3 ชั้น ทดสอบ'; $('#proj').dispatchEvent(new w.Event('change')); t('project saved', A.state().project === 'อาคาร 3 ชั้น ทดสอบ');
     // daily
