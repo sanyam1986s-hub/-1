@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="app-version" content="v1.0.0-web">
+<meta name="theme-color" content="#0ea5e9">
+<title>Bobo Site — ฟอร์มหน้างาน (ฉบับเว็บ)</title>
+<style>
+:root{--blue:#0ea5e9;--blue2:#2563eb;--pink:#f472b6;--ink:#0f172a;--mut:#64748b;--bg:#f6f9fe;--card:#fff;--line:#e2e8f0;--ok:#16a34a;--bad:#dc2626}
+@media (prefers-color-scheme:dark){:root{--ink:#e5edf7;--mut:#94a3b8;--bg:#0b1220;--card:#111a2e;--line:#22304a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"IBM Plex Sans Thai","Noto Sans Thai",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(110deg,var(--blue2),var(--blue) 55%,var(--pink));color:#fff;padding:10px 16px 0;box-shadow:0 2px 12px rgba(14,165,233,.25)}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0;font-weight:700}.top small{opacity:.9}
+.top .sp{flex:1}
+.top a{color:#fff;text-decoration:none;font-size:13px;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:3px 10px}
+.proj{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+.proj input{flex:1;max-width:420px;border:0;border-radius:8px;padding:6px 10px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:rgba(255,255,255,.18);color:#fff;padding:8px 12px;border-radius:10px 10px 0 0;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--blue2);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:16px}
+.panel h2{font-size:18px;margin:4px 0 4px}.panel p.lead{color:var(--mut);margin:0 0 12px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 9px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);border-color:transparent}
+textarea{min-height:62px;resize:vertical}
+table{width:100%;border-collapse:collapse}td{padding:3px 3px}td:last-child{width:34px}
+th{font-size:12px;color:var(--mut);text-align:left;font-weight:500;padding:0 3px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;background:linear-gradient(110deg,var(--blue2),var(--blue));color:#fff;font-weight:600}
+button.pink{background:linear-gradient(110deg,#ec4899,var(--pink))}
+button.ghost{background:transparent;color:var(--blue2);border:1px solid var(--line);font-weight:500}
+button.sm{padding:4px 10px;font-size:13px}
+button.x{background:transparent;color:var(--mut);padding:4px 8px}
+.out{margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);border-left:5px solid var(--blue)}
+.out.pass{border-left-color:var(--ok)}.out.fail{border-left-color:var(--bad)}
+.out pre{margin:0;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px}
+.outbar{display:flex;gap:8px;padding:0 12px 12px;flex-wrap:wrap}
+ul.list{list-style:none;margin:8px 0 0;padding:0}
+ul.list li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+ul.list li pre{margin:0;white-space:pre-wrap;font-family:inherit;font-size:13.5px;flex:1;min-width:240px}
+ul.list li.overdue pre{color:var(--bad)}ul.list li.closed pre{color:var(--mut)}
+.acts{display:flex;gap:6px}
+.muted{color:var(--mut)}
+ol.ticks{padding-left:0;list-style:none;margin:0}
+ol.ticks li{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.gr{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin:3px 0;font-size:13px}
+.gt{position:relative;height:16px;background:var(--line);border-radius:6px;overflow:hidden}
+.gb{position:absolute;top:0;bottom:0;background:var(--blue);border-radius:6px}.gb.crit{background:var(--bad)}
+.gf{position:absolute;top:5px;bottom:5px;background:var(--pink);opacity:.45;border-radius:4px}
+.gh{font-size:12px;color:var(--mut);margin:6px 0}
+#pGantt{margin-top:10px}
+.help h3{margin:16px 0 6px;font-size:16px}.help ol,.help ul{padding-left:20px;margin:4px 0}.help li{margin:3px 0}
+.help code,.help .v{background:rgba(14,165,233,.12);padding:1px 6px;border-radius:6px;font-family:inherit}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(80px);background:#0f172a;color:#fff;padding:9px 16px;border-radius:999px;font-size:14px;transition:.25s;z-index:9;opacity:0}
+#toast.on{transform:translateX(-50%);opacity:1}
+#printArea{display:none}
+@media print{header,main,#toast{display:none!important}#printArea{display:block;white-space:pre-wrap;font-family:"IBM Plex Sans Thai","Noto Sans Thai",Tahoma,sans-serif;font-size:13px;color:#000}}
+@media (max-width:560px){ol.ticks li{grid-template-columns:1fr}.gr{grid-template-columns:90px 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>🏗️ Bobo Site — ฟอร์มหน้างาน</h1><small>ฉบับเว็บ v<span id="ver">1.0.0</span> · ไม่ใช้ AI · ข้อมูลอยู่ในเบราว์เซอร์นี้</small>
+    <span class="sp"></span><a href="../../">← หน้ารวม Bobo</a>
+  </div>
+  <div class="proj"><span>โครงการ:</span><input id="proj" placeholder="ชื่อโครงการ (ใส่ครั้งเดียว ใช้ทุกรายงาน)"></div>
+  <nav class="tabs" role="tablist">
+    <button data-tab="daily">📝 รายงานประจำวัน</button>
+    <button data-tab="check">📋 ตรวจงาน</button>
+    <button data-tab="accept">🧪 รับคอนกรีต</button>
+    <button data-tab="ncr">📌 NCR</button>
+    <button data-tab="cpm">📅 แผนงาน CPM</button>
+    <button data-tab="week">📊 สรุปสัปดาห์</button>
+    <button data-tab="help">❓ วิธีใช้</button>
+  </nav>
+</header>
+<main>
+<!-- 1 Daily -->
+<section class="panel" id="tab-daily">
+  <h2>📝 รายงานประจำวัน (Daily Report)</h2>
+  <p class="lead">กรอกแรงงาน เครื่องจักร งานที่ทำ ปัญหา แล้วกดสร้างรายงาน กดบันทึกเพื่อเก็บไว้ทำสรุปรายสัปดาห์</p>
+  <div class="card">
+    <div class="grid">
+      <label><span>วันที่</span><input id="dDate" type="date"></label>
+      <label><span>สภาพอากาศ</span><input id="dWeather" placeholder="เช่น แดดจัด / ฝนตกบ่าย"></label>
+      <label><span>ผู้รายงาน</span><input id="dBy" placeholder="เช่น วิศวกรควบคุมงาน"></label>
+      <label><span>จำนวนรูปประกอบ</span><input id="dPhotos" type="number" min="0" inputmode="numeric"></label>
+    </div>
+    <h3 style="font-size:15px;margin:12px 0 4px">👷 แรงงาน</h3>
+    <table><thead><tr><th>ช่าง</th><th>จำนวน (คน)</th><th></th></tr></thead><tbody id="dMp"></tbody></table>
+    <button type="button" class="ghost sm" id="dAddMp">+ เพิ่มช่าง</button>
+    <h3 style="font-size:15px;margin:12px 0 4px">🔨 งานที่ทำ</h3>
+    <table><thead><tr><th>งาน</th><th>ตำแหน่ง</th><th>ความคืบหน้า %</th><th></th></tr></thead><tbody id="dAct"></tbody></table>
+    <button type="button" class="ghost sm" id="dAddAct">+ เพิ่มงาน</button>
+    <div class="grid" style="margin-top:10px">
+      <label><span>🚜 เครื่องจักร (คั่นด้วย ,)</span><input id="dEq" placeholder="รถแบ็คโฮ 1, เครื่องจี้ 2"></label>
+      <label><span>📅 แผนพรุ่งนี้ (คั่นด้วย ,)</span><input id="dTomorrow"></label>
+      <label><span>⚠️ ปัญหา/อุปสรรค (บรรทัดละ 1 เรื่อง)</span><textarea id="dIssues"></textarea></label>
+      <label><span>🦺 ความปลอดภัย</span><textarea id="dSafety"></textarea></label>
+    </div>
+    <div class="btns">
+      <button type="button" id="dMake">สร้างรายงาน</button>
+      <button type="button" class="pink" id="dSave">💾 สร้าง + บันทึก</button>
+      <button type="button" class="ghost" data-ex="daily">ใส่ตัวอย่าง</button>
+    </div>
+    <div id="dOut" class="out" hidden></div>
+  </div>
+  <div class="card"><b>รายงานที่บันทึกไว้</b><ul class="list" id="dList"></ul></div>
+</section>
+
+<!-- 2 Checklist -->
+<section class="panel" id="tab-check" hidden>
+  <h2>📋 ตรวจงานก่อนเท (Checklist + ค่าวัดจริง)</h2>
+  <p class="lead">เลือกชนิดงาน ใส่ค่าที่วัดได้ (หลายจุดคั่นด้วย ,) และผลแต่ละข้อ ระบบตรวจ PASS/FAIL ตามเกณฑ์ ACI 318-19, ACI 117-10, ASTM C94</p>
+  <div class="card">
+    <label style="max-width:320px"><span>ชนิดงาน</span><select id="cKind"><option value="rebar">เหล็กเสริม</option><option value="formwork">ไม้แบบ / ค้ำยัน</option><option value="concrete">เทคอนกรีต</option></select></label>
+    <h3 id="cTitle" style="font-size:15px;margin:12px 0 6px"></h3>
+    <div class="grid" id="cFields"></div>
+    <h3 style="font-size:15px;margin:14px 0 4px">รายการตรวจ</h3>
+    <ol class="ticks" id="cTicks"></ol>
+    <div class="btns">
+      <button type="button" id="cRun">ตรวจ PASS/FAIL</button>
+      <button type="button" class="ghost" data-ex="check">ใส่ตัวอย่าง</button>
+      <button type="button" class="pink" id="cNcr" hidden>📌 ออก NCR จากผลนี้</button>
+    </div>
+    <div id="cOut" class="out" hidden></div>
+  </div>
+</section>
+
+<!-- 3 Acceptance -->
+<section class="panel" id="tab-accept" hidden>
+  <h2>🧪 ยอมรับกำลังอัดคอนกรีต (ACI 318-19 §26.12.3.1)</h2>
+  <p class="lead">ใส่ fc′ ที่ออกแบบ และผลทดสอบเฉลี่ยของแต่ละชุด (ksc) ตามลำดับวันที่เก็บ</p>
+  <div class="card">
+    <div class="grid">
+      <label><span>fc′ ที่ออกแบบ (ksc)</span><input id="aFc" type="number" inputmode="decimal" placeholder="240"></label>
+      <label><span>ผลทดสอบแต่ละชุด (ksc, คั่นด้วย ,)</span><input id="aTests" placeholder="255, 248, 236"></label>
+    </div>
+    <div class="btns"><button type="button" id="aRun">ตรวจยอมรับ</button><button type="button" class="ghost" data-ex="accept">ใส่ตัวอย่าง</button></div>
+    <div id="aOut" class="out" hidden></div>
+  </div>
+</section>
+
+<!-- 4 NCR -->
+<section class="panel" id="tab-ncr" hidden>
+  <h2>📌 ใบแจ้งงานไม่เป็นไปตามข้อกำหนด (NCR)</h2>
+  <p class="lead">ออก NCR เลขรันอัตโนมัติ ติดตามกำหนดแก้ และปิดเมื่อแก้เสร็จ</p>
+  <div class="card">
+    <div class="grid">
+      <label><span>หัวข้อ *</span><input id="nTitle"></label>
+      <label><span>ตำแหน่ง</span><input id="nLoc"></label>
+      <label><span>ความรุนแรง</span><select id="nSev"><option value="minor">🟡 minor</option><option value="major">🟠 major</option><option value="critical">🔴 critical</option></select></label>
+      <label><span>อ้างอิง (แบบ/มาตรฐาน)</span><input id="nRef"></label>
+      <label><span>ผู้รับผิดชอบแก้</span><input id="nResp"></label>
+      <label><span>กำหนดแก้</span><input id="nDue" type="date"></label>
+    </div>
+    <label style="margin-top:10px"><span>รายละเอียด</span><textarea id="nDetail"></textarea></label>
+    <div class="btns"><button type="button" id="nRun">ออก NCR</button><button type="button" class="ghost" data-ex="ncr">ใส่ตัวอย่าง</button></div>
+    <div id="nOut" class="out" hidden></div>
+  </div>
+  <div class="card">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>รายการ NCR</b><span class="muted" id="nCount"></span><span class="sp" style="flex:1"></span>
+      <select id="nFilter" style="width:auto"><option value="open">ค้างอยู่</option><option value="closed">ปิดแล้ว</option><option value="all">ทั้งหมด</option></select></div>
+    <ul class="list" id="nList"></ul>
+  </div>
+</section>
+
+<!-- 5 CPM -->
+<section class="panel" id="tab-cpm" hidden>
+  <h2>📅 แผนงาน CPM (Critical Path Method)</h2>
+  <p class="lead">ใส่กิจกรรม ระยะเวลา (วัน) และงานก่อนหน้า (ความสัมพันธ์ Finish-to-Start) ได้ ES/EF/LS/LF ค่าลอย TF และสายงานวิกฤต</p>
+  <div class="card">
+    <table><thead><tr><th>รหัส</th><th>ชื่องาน</th><th>วัน</th><th>งานก่อนหน้า</th><th></th></tr></thead><tbody id="pRows"></tbody></table>
+    <button type="button" class="ghost sm" id="pAdd">+ เพิ่มกิจกรรม</button>
+    <label style="max-width:240px;margin-top:10px"><span>วันเริ่มงาน (ไม่บังคับ)</span><input id="pStart" type="date"></label>
+    <div class="btns"><button type="button" id="pRun">คำนวณ CPM</button><button type="button" class="ghost" data-ex="cpm">ใส่ตัวอย่าง</button></div>
+    <div id="pOut" class="out" hidden></div>
+    <div id="pGantt"></div>
+  </div>
+</section>
+
+<!-- 6 Weekly -->
+<section class="panel" id="tab-week" hidden>
+  <h2>📊 สรุปความคืบหน้ารายสัปดาห์</h2>
+  <p class="lead">รวมรายงานประจำวันที่บันทึกไว้และ NCR ในช่วงวันที่เลือก</p>
+  <div class="card">
+    <div class="grid">
+      <label><span>ตั้งแต่</span><input id="wFrom" type="date"></label>
+      <label><span>ถึง</span><input id="wTo" type="date"></label>
+    </div>
+    <div class="btns"><button type="button" id="wRun">สร้างสรุป</button></div>
+    <div id="wOut" class="out" hidden></div>
+  </div>
+  <div class="card">
+    <b>สำรองข้อมูล</b>
+    <p class="note">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ถ้าล้างประวัติเบราว์เซอร์ข้อมูลจะหาย ดาวน์โหลดไฟล์สำรองเก็บไว้ หรือย้ายไปเครื่องอื่นด้วยปุ่มนำเข้า</p>
+    <div class="btns"><button type="button" class="ghost" id="bkExport">⬇️ ดาวน์โหลดไฟล์สำรอง (.json)</button>
+      <label class="ghost" style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 14px;color:var(--blue2);cursor:pointer">⬆️ นำเข้าไฟล์สำรอง<input id="bkImport" type="file" accept="application/json,.json" hidden></label></div>
+  </div>
+</section>
+
+<!-- 7 Help -->
+<section class="panel help" id="tab-help" hidden>
+  <h2>❓ วิธีใช้ Bobo Site ฉบับเว็บ</h2>
+  <div class="card">
+    <p>ฟอร์มหน้างานชุดเดียวกับบอท Bobo Site ใน LINE แต่ไม่ต้องพิมพ์คำสั่งและไม่ใช้ AI สูตรตรวจและรูปแบบรายงานมาจาก Bobo Site v1.18.0 ตัวเดียวกัน ทำงานในเบราว์เซอร์ ใช้ออฟไลน์ได้ ไม่มีค่าใช้จ่าย ข้อมูลไม่ถูกส่งออกจากเครื่อง</p>
+    <ol>
+      <li>ใส่ <b>ชื่อโครงการ</b> ที่แถบบนครั้งเดียว ทุกรายงานจะมีชื่อนี้</li>
+      <li>เลือกแท็บงาน กด <b>ใส่ตัวอย่าง</b> เพื่อดูว่ากรอกอย่างไร แล้วแก้เป็นค่าจริง</li>
+      <li>กดปุ่มคำนวณ ได้รายงานแทนค่าครบพร้อม ✅ PASS / ❌ FAIL</li>
+      <li>กด <b>📋 คัดลอก</b> แล้ววางในกลุ่ม LINE หรือ <b>🖨️ พิมพ์ / PDF</b> เก็บเป็นเอกสาร</li>
+      <li>รายงานประจำวันกด <b>💾 สร้าง + บันทึก</b> ทุกวัน แล้วใช้แท็บ 📊 สรุปสัปดาห์</li>
+      <li>ดาวน์โหลดไฟล์สำรองเป็นระยะ (แท็บ 📊)</li>
+    </ol>
+
+    <h3>ตัวอย่างจริง 1: ตรวจเหล็กเสริมคาน (แท็บ 📋)</h3>
+    <ul>
+      <li>ระยะหุ้มตามแบบ <span class="v">4 cm</span> ความลึก d <span class="v">50 cm</span> &gt; 20 cm → ค่าคลาดเคลื่อน 1.3 cm (ACI 318-19 Table 26.6.2.1(a))</li>
+      <li>เกณฑ์: ต้อง ≥ 4 − 1.3 = <b>2.7 cm</b> วัดได้ 4, 3.5, 3 → ทุกจุด ≥ 2.7 ✅</li>
+      <li>ระยะเรียง @20 ±2.5 cm: วัดได้ 19, 21, 23.5 → |23.5 − 20| = 3.5 &gt; 2.5 ❌</li>
+      <li>ช่องว่างระหว่างเหล็ก (§25.2.1): s_min = max(2.5, 1.6, 4/3 × 2.0 = 2.7) = <b>2.7 cm</b> วัดได้ 3, 2.8 ✅</li>
+      <li>รายการข้อ 4 (ระยะหุ้ม/ลูกปูน) ติ๊กไม่ผ่าน → สรุป ❌ ไม่ผ่าน 2 รายการ แล้วกด <b>📌 ออก NCR จากผลนี้</b> ได้ทันที</li>
+    </ul>
+
+    <h3>ตัวอย่างจริง 2: ยอมรับกำลังอัด fc′ = 240 ksc (แท็บ 🧪)</h3>
+    <ul>
+      <li>ผลทดสอบ 4 ชุด: 255, 248, 236, 229 ksc</li>
+      <li>(b) แต่ละชุด ≥ fc′ − 35 = 240 − 35 = <b>205 ksc</b> → ทุกชุดผ่าน ✅</li>
+      <li>(a) เฉลี่ย 3 ชุดติดกัน ≥ 240: (255 + 248 + 236)/3 = 246.3 ✅, (248 + 236 + 229)/3 = <b>237.7 &lt; 240</b> ❌</li>
+      <li>สรุป ❌ ไม่ผ่าน → ตรวจตาม §26.12.6 (เจาะ core 3 ก้อน เฉลี่ย ≥ 0.85fc′ = 204 ksc และไม่มีก้อนใด &lt; 0.75fc′ = 180 ksc) แจ้งผู้ออกแบบ + ออก NCR</li>
+    </ul>
+
+    <h3>ตัวอย่างจริง 3: แผนงานฐานราก CPM (แท็บ 📅)</h3>
+    <ul>
+      <li>A ขุดดิน 3 วัน → B ฐานราก 5 วัน → C ตอม่อ 4 วัน และ D ถมดิน 2 วัน (หลัง B) → E คานคอดิน 6 วัน (หลัง C, D)</li>
+      <li>Forward: A 0–3, B 3–8, C 8–12, D 8–10, E = max(12, 10) = 12–18 → <b>18 วัน</b></li>
+      <li>Backward: D มี LF = 12, LS = 10 → TF = 10 − 8 = <b>2 วัน</b> ส่วน A, B, C, E มี TF = 0</li>
+      <li>สายงานวิกฤต <b>A → B → C → E</b> เริ่ม 4 ม.ค. 2570 เสร็จ 21 ม.ค. 2570</li>
+    </ul>
+
+    <h3>ตัวอย่างจริง 4: เทคอนกรีตพื้น (แท็บ 📋 เลือก "เทคอนกรีต")</h3>
+    <ul>
+      <li>slump สเปก 10 cm → ±2.5 cm (ASTM C94) ช่วง 7.5–12.5 วัด 9, 11.5, 12 ✅</li>
+      <li>เวลาผสมถึงเท ≤ 90 นาที: 45, 70 ✅ แต่รถคันที่ 3 = 95 นาที ❌ (ASTM C94 §12.7)</li>
+      <li>เท 42 m³ / 180 m² → ตัวอย่าง max(1, ⌈42/110⌉ = 1, ⌈180/460⌉ = 1) = <b>1 ชุด</b> (ACI 318-19 §26.12.2.1)</li>
+    </ul>
+    <p class="note">ข้อจำกัด: ฉบับเว็บไม่มีแชทพิมพ์สั่งงาน ไม่อ่านรูป/แบบด้วย AI และไม่ส่งข้อความเข้า LINE อัตโนมัติ ใช้ปุ่มคัดลอกแล้ววางเอง ถ้าต้องการคำสั่งแบบพิมพ์ ใช้บอท Bobo Site ใน LINE ตามเดิม</p>
+  </div>
+</section>
+</main>
+<div id="printArea"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+var BoboSiteCore = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // entry.ts
+  var entry_exports = {};
+  __export(entry_exports, {
+    CHECKLISTS: () => CHECKLISTS,
+    addDays: () => addDays,
+    concreteAcceptance: () => concreteAcceptance,
+    coverTolCm: () => coverTolCm,
+    cpm: () => cpm,
+    dimTolCm: () => dimTolCm,
+    evaluateChecklist: () => evaluateChecklist,
+    formatCpm: () => formatCpm,
+    formatDailyReport: () => formatDailyReport,
+    formatNcr: () => formatNcr,
+    isOverdue: () => isOverdue,
+    isoMinusDays: () => isoMinusDays,
+    manpowerTotal: () => manpowerTotal,
+    ncrCode: () => ncrCode,
+    sampleSets: () => sampleSets,
+    slumpTolCm: () => slumpTolCm,
+    weeklySummary: () => weeklySummary
+  });
+
+  // ../bot/site/src/tools/onsite.ts
+  var r1 = (x) => Math.round(x * 10) / 10;
+  var ok = (b) => b ? "\u2705 PASS" : "\u274C FAIL";
+  var nums = (a) => (Array.isArray(a) ? a : a == null ? [] : [a]).map(Number).filter((x) => Number.isFinite(x));
+  var CHECKLISTS = {
+    rebar: {
+      title: "\u0E15\u0E23\u0E27\u0E08\u0E40\u0E2B\u0E25\u0E47\u0E01\u0E40\u0E2A\u0E23\u0E34\u0E21 (\u0E01\u0E48\u0E2D\u0E19\u0E40\u0E17\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15)",
+      items: [
+        "\u0E02\u0E19\u0E32\u0E14 \u0E08\u0E33\u0E19\u0E27\u0E19 \u0E0A\u0E31\u0E49\u0E19\u0E04\u0E38\u0E13\u0E20\u0E32\u0E1E\u0E40\u0E2B\u0E25\u0E47\u0E01 (SD40/SR24) \u0E15\u0E23\u0E07\u0E15\u0E32\u0E21\u0E41\u0E1A\u0E1A \u0E21\u0E35\u0E43\u0E1A mill cert/\u0E1C\u0E25\u0E17\u0E14\u0E2A\u0E2D\u0E1A",
+        "\u0E23\u0E30\u0E22\u0E30\u0E40\u0E23\u0E35\u0E22\u0E07\u0E40\u0E2B\u0E25\u0E47\u0E01\u0E40\u0E2A\u0E23\u0E34\u0E21/\u0E1B\u0E25\u0E2D\u0E01 \u0E15\u0E32\u0E21\u0E41\u0E1A\u0E1A (\u0E04\u0E48\u0E32\u0E04\u0E25\u0E32\u0E14\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19\u0E15\u0E32\u0E21\u0E17\u0E35\u0E48\u0E1C\u0E39\u0E49\u0E2D\u0E2D\u0E01\u0E41\u0E1A\u0E1A\u0E01\u0E33\u0E2B\u0E19\u0E14)",
+        "\u0E23\u0E30\u0E22\u0E30\u0E0A\u0E48\u0E2D\u0E07\u0E27\u0E48\u0E32\u0E07\u0E23\u0E30\u0E2B\u0E27\u0E48\u0E32\u0E07\u0E40\u0E2B\u0E25\u0E47\u0E01 \u2265 max(2.5 cm, db, 4/3\xB7dagg) \u2014 ACI 318-19 \xA725.2.1",
+        "\u0E23\u0E30\u0E22\u0E30\u0E2B\u0E38\u0E49\u0E21 (covering) \u2265 \u0E04\u0E48\u0E32\u0E43\u0E19\u0E41\u0E1A\u0E1A \u2212 \u0E04\u0E48\u0E32\u0E04\u0E25\u0E32\u0E14\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19 \u2014 ACI 318-19 \xA720.5.1.3, Table 26.6.2.1(a)",
+        "\u0E25\u0E39\u0E01\u0E1B\u0E39\u0E19/\u0E40\u0E01\u0E49\u0E32\u0E2D\u0E35\u0E49\u0E40\u0E2B\u0E25\u0E47\u0E01 \u0E41\u0E19\u0E48\u0E19\u0E2B\u0E19\u0E32 \u0E23\u0E30\u0E22\u0E30\u0E44\u0E21\u0E48\u0E40\u0E01\u0E34\u0E19 ~1.0 m",
+        "\u0E23\u0E30\u0E22\u0E30\u0E17\u0E32\u0E1A/\u0E23\u0E30\u0E22\u0E30\u0E1D\u0E31\u0E07/\u0E07\u0E2D\u0E02\u0E2D \u0E15\u0E32\u0E21\u0E41\u0E1A\u0E1A (\u0E15\u0E23\u0E27\u0E08\u0E14\u0E49\u0E27\u0E22\u0E04\u0E33\u0E2A\u0E31\u0E48\u0E07 rebar_development) \u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07\u0E17\u0E32\u0E1A\u0E44\u0E21\u0E48\u0E2D\u0E22\u0E39\u0E48\u0E08\u0E38\u0E14\u0E42\u0E21\u0E40\u0E21\u0E19\u0E15\u0E4C\u0E2A\u0E39\u0E07\u0E2A\u0E38\u0E14",
+        "\u0E1B\u0E25\u0E2D\u0E01\u0E07\u0E2D\u0E02\u0E2D 135\xB0 \u0E43\u0E19\u0E40\u0E2A\u0E32/\u0E04\u0E32\u0E19\u0E23\u0E31\u0E1A\u0E41\u0E23\u0E07\u0E41\u0E1C\u0E48\u0E19\u0E14\u0E34\u0E19\u0E44\u0E2B\u0E27 \u2014 ACI 318-19 \xA725.3.4",
+        "\u0E1C\u0E39\u0E01\u0E25\u0E27\u0E14\u0E41\u0E19\u0E48\u0E19 \u0E40\u0E2B\u0E25\u0E47\u0E01\u0E2A\u0E30\u0E2D\u0E32\u0E14 \u0E44\u0E21\u0E48\u0E21\u0E35\u0E2A\u0E19\u0E34\u0E21\u0E02\u0E38\u0E21\u0E2B\u0E23\u0E37\u0E2D\u0E04\u0E23\u0E32\u0E1A\u0E19\u0E49\u0E33\u0E21\u0E31\u0E19/\u0E14\u0E34\u0E19",
+        "\u0E40\u0E2B\u0E25\u0E47\u0E01\u0E40\u0E2A\u0E35\u0E22\u0E1A/\u0E40\u0E2B\u0E25\u0E47\u0E01\u0E23\u0E2D\u0E15\u0E48\u0E2D \u0E41\u0E25\u0E30\u0E02\u0E2D\u0E07\u0E1D\u0E31\u0E07 (sleeve, anchor) \u0E04\u0E23\u0E1A\u0E15\u0E32\u0E21\u0E41\u0E1A\u0E1A"
+      ]
+    },
+    formwork: {
+      title: "\u0E15\u0E23\u0E27\u0E08\u0E44\u0E21\u0E49\u0E41\u0E1A\u0E1A/\u0E04\u0E49\u0E33\u0E22\u0E31\u0E19",
+      items: [
+        "\u0E02\u0E19\u0E32\u0E14\u0E2B\u0E19\u0E49\u0E32\u0E15\u0E31\u0E14\u0E20\u0E32\u0E22\u0E43\u0E19\u0E41\u0E1A\u0E1A \u0E15\u0E32\u0E21\u0E41\u0E1A\u0E1A (ACI 117-10 \xA72.2.3: \u226430 cm +1.0/\u22120.6, 30\u201390 cm +1.3/\u22121.0, >90 cm +2.5/\u22121.9 cm)",
+        "\u0E14\u0E34\u0E48\u0E07\u0E40\u0E2A\u0E32/\u0E1C\u0E19\u0E31\u0E07 \u2264 6 mm \u0E15\u0E48\u0E2D 3 m \u0E2A\u0E39\u0E07\u0E2A\u0E38\u0E14 25 mm (ACI 117-10)",
+        "\u0E23\u0E30\u0E14\u0E31\u0E1A\u0E17\u0E49\u0E2D\u0E07\u0E41\u0E1A\u0E1A/\u0E04\u0E48\u0E32\u0E41\u0E2D\u0E48\u0E19\u0E25\u0E48\u0E27\u0E07\u0E2B\u0E19\u0E49\u0E32 (camber) \u0E15\u0E32\u0E21\u0E41\u0E1A\u0E1A",
+        "\u0E04\u0E49\u0E33\u0E22\u0E31\u0E19/\u0E19\u0E31\u0E48\u0E07\u0E23\u0E49\u0E32\u0E19 \u0E41\u0E02\u0E47\u0E07\u0E41\u0E23\u0E07 \u0E21\u0E35\u0E10\u0E32\u0E19\u0E23\u0E2D\u0E07\u0E23\u0E31\u0E1A \u0E22\u0E36\u0E14\u0E17\u0E41\u0E22\u0E07\u0E04\u0E23\u0E1A \u0E23\u0E30\u0E22\u0E30\u0E15\u0E32\u0E21\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E04\u0E33\u0E19\u0E27\u0E13\u0E04\u0E49\u0E33\u0E22\u0E31\u0E19 (ACI 347R)",
+        "\u0E23\u0E2D\u0E22\u0E15\u0E48\u0E2D\u0E41\u0E1A\u0E1A\u0E41\u0E19\u0E48\u0E19 \u0E44\u0E21\u0E48\u0E23\u0E31\u0E48\u0E27\u0E19\u0E49\u0E33\u0E1B\u0E39\u0E19 \u0E17\u0E32\u0E19\u0E49\u0E33\u0E22\u0E32\u0E16\u0E2D\u0E14\u0E41\u0E1A\u0E1A\u0E41\u0E25\u0E49\u0E27",
+        "\u0E17\u0E33\u0E04\u0E27\u0E32\u0E21\u0E2A\u0E30\u0E2D\u0E32\u0E14\u0E43\u0E19\u0E41\u0E1A\u0E1A \u0E44\u0E21\u0E48\u0E21\u0E35\u0E40\u0E28\u0E29\u0E44\u0E21\u0E49/\u0E02\u0E22\u0E30 \u0E0A\u0E48\u0E2D\u0E07\u0E40\u0E1B\u0E34\u0E14\u0E17\u0E33\u0E04\u0E27\u0E32\u0E21\u0E2A\u0E30\u0E2D\u0E32\u0E14\u0E1B\u0E34\u0E14\u0E41\u0E25\u0E49\u0E27",
+        "\u0E23\u0E30\u0E22\u0E30\u0E40\u0E27\u0E25\u0E32\u0E16\u0E2D\u0E14\u0E41\u0E1A\u0E1A: \u0E41\u0E1A\u0E1A\u0E02\u0E49\u0E32\u0E07 \u2265 24 \u0E0A\u0E21., \u0E17\u0E49\u0E2D\u0E07\u0E1E\u0E37\u0E49\u0E19/\u0E04\u0E32\u0E19 \u0E40\u0E21\u0E37\u0E48\u0E2D\u0E01\u0E33\u0E25\u0E31\u0E07\u0E2D\u0E31\u0E14 \u2265 70% fc' \u0E2B\u0E23\u0E37\u0E2D\u0E15\u0E32\u0E21\u0E1C\u0E39\u0E49\u0E2D\u0E2D\u0E01\u0E41\u0E1A\u0E1A\u0E01\u0E33\u0E2B\u0E19\u0E14"
+      ]
+    },
+    concrete: {
+      title: "\u0E15\u0E23\u0E27\u0E08\u0E01\u0E32\u0E23\u0E40\u0E17\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15",
+      items: [
+        "\u0E43\u0E1A\u0E2A\u0E48\u0E07\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15: \u0E01\u0E33\u0E25\u0E31\u0E07\u0E2D\u0E31\u0E14/slump/\u0E40\u0E27\u0E25\u0E32\u0E1C\u0E25\u0E34\u0E15 \u0E15\u0E23\u0E07\u0E2A\u0E40\u0E1B\u0E01",
+        "\u0E04\u0E48\u0E32\u0E22\u0E38\u0E1A\u0E15\u0E31\u0E27 (slump) \u0E15\u0E32\u0E21\u0E2A\u0E40\u0E1B\u0E01 \xB1 \u0E04\u0E48\u0E32\u0E04\u0E25\u0E32\u0E14\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19 ASTM C94 \xA76.1 (\u22645 cm \xB11.5, 5\u201310 cm \xB12.5, >10 cm \xB14.0 cm) \u0E27\u0E34\u0E18\u0E35\u0E17\u0E14\u0E2A\u0E2D\u0E1A ASTM C143",
+        "\u0E40\u0E27\u0E25\u0E32\u0E15\u0E31\u0E49\u0E07\u0E41\u0E15\u0E48\u0E1C\u0E2A\u0E21\u0E16\u0E36\u0E07\u0E40\u0E17 \u2264 90 \u0E19\u0E32\u0E17\u0E35 \u2014 ASTM C94 \xA712.7",
+        "\u0E2D\u0E38\u0E13\u0E2B\u0E20\u0E39\u0E21\u0E34\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15\u0E2A\u0E14 \u2264 35 \xB0C (\u0E41\u0E19\u0E27\u0E17\u0E32\u0E07 ACI 305R \u0E2D\u0E32\u0E01\u0E32\u0E28\u0E23\u0E49\u0E2D\u0E19)",
+        "\u0E40\u0E01\u0E47\u0E1A\u0E15\u0E31\u0E27\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E17\u0E14\u0E2A\u0E2D\u0E1A\u0E01\u0E33\u0E25\u0E31\u0E07\u0E2D\u0E31\u0E14 \u2265 1 \u0E0A\u0E38\u0E14/\u0E27\u0E31\u0E19, \u2265 1 \u0E0A\u0E38\u0E14/110 m\xB3, \u2265 1 \u0E0A\u0E38\u0E14/460 m\xB2 \u2014 ACI 318-19 \xA726.12.2.1",
+        "\u0E23\u0E30\u0E22\u0E30\u0E40\u0E17\u0E15\u0E01\u0E2D\u0E34\u0E2A\u0E23\u0E30\u0E44\u0E21\u0E48\u0E40\u0E01\u0E34\u0E19 ~1.5 m \u0E08\u0E35\u0E49\u0E40\u0E02\u0E22\u0E48\u0E32\u0E17\u0E31\u0E48\u0E27\u0E16\u0E36\u0E07 \u0E44\u0E21\u0E48\u0E08\u0E35\u0E49\u0E40\u0E2B\u0E25\u0E47\u0E01",
+        "\u0E23\u0E2D\u0E22\u0E15\u0E48\u0E2D\u0E01\u0E32\u0E23\u0E40\u0E17 (construction joint) \u0E15\u0E32\u0E21\u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07\u0E17\u0E35\u0E48\u0E1C\u0E39\u0E49\u0E2D\u0E2D\u0E01\u0E41\u0E1A\u0E1A\u0E2D\u0E19\u0E38\u0E21\u0E31\u0E15\u0E34",
+        "\u0E1A\u0E48\u0E21\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15 \u2265 7 \u0E27\u0E31\u0E19 (ACI 308R) \u0E40\u0E23\u0E34\u0E48\u0E21\u0E17\u0E31\u0E19\u0E17\u0E35\u0E2B\u0E25\u0E31\u0E07\u0E1C\u0E34\u0E27\u0E41\u0E02\u0E47\u0E07\u0E15\u0E31\u0E27"
+      ]
+    }
+  };
+  var coverTolCm = (dCm) => dCm != null && dCm > 20 ? 1.3 : 1;
+  var slumpTolCm = (spec) => spec <= 5 ? 1.5 : spec <= 10 ? 2.5 : 4;
+  var dimTolCm = (spec) => spec <= 30 ? { plus: 1, minus: 0.6 } : spec <= 90 ? { plus: 1.3, minus: 1 } : { plus: 2.5, minus: 1.9 };
+  var sampleSets = (volumeM3 = 0, areaM2 = 0) => Math.max(1, Math.ceil(volumeM3 / 110), Math.ceil(areaM2 / 460));
+  function evaluateChecklist(i) {
+    var _a, _b, _c, _d, _e, _f;
+    const cl = CHECKLISTS[i.kind];
+    if (!cl) throw new Error(`kind \u0E15\u0E49\u0E2D\u0E07\u0E40\u0E1B\u0E47\u0E19 rebar | formwork | concrete`);
+    const L = [`\u{1F4CB} ${cl.title}`];
+    const fails = [];
+    const chk = (label, pass2, line) => {
+      L.push(`\u2022 ${label}: ${line} \u2192 ${ok(pass2)}`);
+      if (!pass2) fails.push(label);
+    };
+    if (i.kind === "rebar") {
+      const cm = nums(i.coverMeasuredCm);
+      if (i.coverSpecCm != null && cm.length) {
+        const tol = coverTolCm(i.dCm);
+        const lim = r1(i.coverSpecCm - tol);
+        L.push(`\u0E23\u0E30\u0E22\u0E30\u0E2B\u0E38\u0E49\u0E21: \u0E04\u0E48\u0E32\u0E04\u0E25\u0E32\u0E14\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19 \u2212${tol} cm (ACI 318-19 Table 26.6.2.1(a), d ${i.dCm != null && i.dCm > 20 ? ">" : "\u2264"} 20 cm) \u2192 \u0E15\u0E49\u0E2D\u0E07 \u2265 ${i.coverSpecCm} \u2212 ${tol} = ${lim} cm`);
+        cm.forEach((v, k) => chk(`cover \u0E08\u0E38\u0E14\u0E17\u0E35\u0E48 ${k + 1}`, v >= lim - 1e-9, `${v} ${v >= lim - 1e-9 ? "\u2265" : "<"} ${lim} cm`));
+      }
+      const sm = nums(i.spacingMeasuredCm);
+      if (i.spacingSpecCm != null && sm.length) {
+        const tol = (_a = i.spacingTolCm) != null ? _a : 2.5;
+        L.push(`\u0E23\u0E30\u0E22\u0E30\u0E40\u0E23\u0E35\u0E22\u0E07: \u0E2A\u0E40\u0E1B\u0E01 @${i.spacingSpecCm} cm \u0E04\u0E48\u0E32\u0E04\u0E25\u0E32\u0E14\u0E40\u0E04\u0E25\u0E37\u0E48\u0E2D\u0E19 \xB1${tol} cm${i.spacingTolCm == null ? " (\u0E04\u0E48\u0E32\u0E40\u0E23\u0E34\u0E48\u0E21\u0E15\u0E49\u0E19 Bobo \u2014 \u0E1B\u0E23\u0E31\u0E1A\u0E14\u0E49\u0E27\u0E22 spacingTolCm \u0E15\u0E32\u0E21\u0E2A\u0E40\u0E1B\u0E01\u0E42\u0E04\u0E23\u0E07\u0E01\u0E32\u0E23)" : ""}`);
+        sm.forEach((v, k) => {
+          const d = r1(Math.abs(v - i.spacingSpecCm));
+          chk(`spacing \u0E08\u0E38\u0E14\u0E17\u0E35\u0E48 ${k + 1}`, d <= tol + 1e-9, `|${v} \u2212 ${i.spacingSpecCm}| = ${d} ${d <= tol + 1e-9 ? "\u2264" : ">"} ${tol} cm`);
+        });
+      }
+      const clr = nums(i.clearMeasuredCm);
+      if (clr.length) {
+        const db = ((_b = i.barDiaMm) != null ? _b : 0) / 10, ag = 4 / 3 * (((_c = i.aggMm) != null ? _c : 20) / 10);
+        const smin = r1(Math.max(2.5, db, ag));
+        L.push(`\u0E0A\u0E48\u0E2D\u0E07\u0E27\u0E48\u0E32\u0E07\u0E23\u0E30\u0E2B\u0E27\u0E48\u0E32\u0E07\u0E40\u0E2B\u0E25\u0E47\u0E01 (ACI 318-19 \xA725.2.1): s_min = max(2.5, db = ${r1(db)}, 4/3\xB7dagg = 4/3\xD7${((_d = i.aggMm) != null ? _d : 20) / 10} = ${r1(ag)}) = ${smin} cm`);
+        clr.forEach((v, k) => chk(`clear spacing \u0E08\u0E38\u0E14\u0E17\u0E35\u0E48 ${k + 1}`, v >= smin - 1e-9, `${v} ${v >= smin - 1e-9 ? "\u2265" : "<"} ${smin} cm`));
+      }
+    }
+    if (i.kind === "formwork") {
+      const dm = nums(i.dimMeasuredCm);
+      if (i.dimSpecCm != null && dm.length) {
+        const t = dimTolCm(i.dimSpecCm);
+        const hi = r1(i.dimSpecCm + t.plus), lo = r1(i.dimSpecCm - t.minus);
+        L.push(`\u0E02\u0E19\u0E32\u0E14\u0E2B\u0E19\u0E49\u0E32\u0E15\u0E31\u0E14 (ACI 117-10 \xA72.2.3): ${i.dimSpecCm} +${t.plus}/\u2212${t.minus} cm \u2192 \u0E0A\u0E48\u0E27\u0E07\u0E22\u0E2D\u0E21\u0E23\u0E31\u0E1A ${lo} \u2013 ${hi} cm`);
+        dm.forEach((v, k) => chk(`\u0E02\u0E19\u0E32\u0E14 \u0E08\u0E38\u0E14\u0E17\u0E35\u0E48 ${k + 1}`, v >= lo - 1e-9 && v <= hi + 1e-9, `${lo} \u2264 ${v} \u2264 ${hi} cm`));
+      }
+      const po = nums(i.plumbOffsetCm);
+      if (i.heightM != null && po.length) {
+        const lim = r1(Math.min(2.5, 0.6 * i.heightM / 3));
+        L.push(`\u0E14\u0E34\u0E48\u0E07 (ACI 117-10): 0.6 cm \u0E15\u0E48\u0E2D 3 m \u2192 0.6 \xD7 ${i.heightM}/3 = ${r1(0.6 * i.heightM / 3)} cm, \u0E2A\u0E39\u0E07\u0E2A\u0E38\u0E14 2.5 cm \u2192 \u0E43\u0E0A\u0E49 ${lim} cm`);
+        po.forEach((v, k) => chk(`\u0E14\u0E34\u0E48\u0E07 \u0E08\u0E38\u0E14\u0E17\u0E35\u0E48 ${k + 1}`, Math.abs(v) <= lim + 1e-9, `|${v}| ${Math.abs(v) <= lim + 1e-9 ? "\u2264" : ">"} ${lim} cm`));
+      }
+    }
+    if (i.kind === "concrete") {
+      const sl = nums(i.slumpMeasuredCm);
+      if (i.slumpSpecCm != null && sl.length) {
+        const t = slumpTolCm(i.slumpSpecCm);
+        const lo = r1(i.slumpSpecCm - t), hi = r1(i.slumpSpecCm + t);
+        L.push(`Slump (ASTM C94 \xA76.1.1): \u0E2A\u0E40\u0E1B\u0E01 ${i.slumpSpecCm} \xB1 ${t} cm \u2192 ${lo} \u2013 ${hi} cm`);
+        sl.forEach((v, k) => chk(`slump \u0E23\u0E16\u0E17\u0E35\u0E48 ${k + 1}`, v >= lo - 1e-9 && v <= hi + 1e-9, `${lo} \u2264 ${v} \u2264 ${hi} cm`));
+      }
+      nums(i.minutesSinceBatch).forEach((v, k) => chk(`\u0E40\u0E27\u0E25\u0E32\u0E1C\u0E2A\u0E21\u2192\u0E40\u0E17 \u0E23\u0E16\u0E17\u0E35\u0E48 ${k + 1} (ASTM C94 \xA712.7)`, v <= 90, `${v} ${v <= 90 ? "\u2264" : ">"} 90 \u0E19\u0E32\u0E17\u0E35`));
+      nums(i.tempC).forEach((v, k) => chk(`\u0E2D\u0E38\u0E13\u0E2B\u0E20\u0E39\u0E21\u0E34\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15\u0E2A\u0E14 \u0E23\u0E16\u0E17\u0E35\u0E48 ${k + 1} (ACI 305R)`, v <= 35, `${v} ${v <= 35 ? "\u2264" : ">"} 35 \xB0C`));
+      if (i.volumeM3 != null || i.areaM2 != null) {
+        const v = (_e = i.volumeM3) != null ? _e : 0, a = (_f = i.areaM2) != null ? _f : 0;
+        const n = sampleSets(v, a);
+        L.push(`\u0E15\u0E31\u0E27\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E17\u0E14\u0E2A\u0E2D\u0E1A (ACI 318-19 \xA726.12.2.1): max(1, \u2308${v}/110\u2309 = ${Math.ceil(v / 110)}, \u2308${a}/460\u2309 = ${Math.ceil(a / 460)}) = ${n} \u0E0A\u0E38\u0E14 (1 \u0E0A\u0E38\u0E14 = 2 \u0E41\u0E17\u0E48\u0E07 15\xD730 cm \u0E2B\u0E23\u0E37\u0E2D 3 \u0E41\u0E17\u0E48\u0E07 10\xD720 cm \u0E17\u0E14\u0E2A\u0E2D\u0E1A 28 \u0E27\u0E31\u0E19 ; \u0E25\u0E39\u0E01\u0E1A\u0E32\u0E28\u0E01\u0E4C 15 cm \u0E15\u0E32\u0E21\u0E2A\u0E40\u0E1B\u0E01\u0E42\u0E04\u0E23\u0E07\u0E01\u0E32\u0E23)`);
+      }
+    }
+    L.push("", "Checklist:");
+    cl.items.forEach((t, k) => {
+      var _a2;
+      const tk = (_a2 = i.ticked) == null ? void 0 : _a2[k];
+      L.push(`${tk === true ? "\u2611" : tk === false ? "\u2612" : "\u2610"} ${k + 1}. ${t}`);
+      if (tk === false) fails.push(`\u0E02\u0E49\u0E2D ${k + 1}`);
+    });
+    const measured = L.some((x) => x.startsWith("\u2022 "));
+    const pass = fails.length === 0;
+    L.push("", measured || i.ticked ? `\u0E2A\u0E23\u0E38\u0E1B: ${pass ? "\u2705 \u0E1C\u0E48\u0E32\u0E19\u0E17\u0E38\u0E01\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E17\u0E35\u0E48\u0E15\u0E23\u0E27\u0E08" : `\u274C \u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19 ${fails.length} \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23 (${fails.join(", ")}) \u2014 \u0E41\u0E01\u0E49\u0E44\u0E02\u0E01\u0E48\u0E2D\u0E19\u0E40\u0E17\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15/\u0E2D\u0E2D\u0E01 NCR`}` : "\u0E2A\u0E23\u0E38\u0E1B: checklist \u0E1E\u0E23\u0E49\u0E2D\u0E21\u0E43\u0E0A\u0E49 \u2014 \u0E2A\u0E48\u0E07\u0E04\u0E48\u0E32\u0E27\u0E31\u0E14\u0E08\u0E23\u0E34\u0E07\u0E21\u0E32\u0E43\u0E2B\u0E49 Bobo \u0E15\u0E23\u0E27\u0E08 PASS/FAIL \u0E44\u0E14\u0E49\u0E40\u0E25\u0E22");
+    return { report: L.join("\n"), pass, fails };
+  }
+  function concreteAcceptance(fc, tests) {
+    const t = tests.map(Number).filter((x) => Number.isFinite(x) && x > 0);
+    if (!(fc > 0) || !t.length) throw new Error("\u0E15\u0E49\u0E2D\u0E07\u0E21\u0E35 fc (ksc) \u0E41\u0E25\u0E30\u0E1C\u0E25\u0E17\u0E14\u0E2A\u0E2D\u0E1A\u0E2D\u0E22\u0E48\u0E32\u0E07\u0E19\u0E49\u0E2D\u0E22 1 \u0E0A\u0E38\u0E14");
+    const L = [`\u{1F9EA} \u0E22\u0E2D\u0E21\u0E23\u0E31\u0E1A\u0E01\u0E33\u0E25\u0E31\u0E07\u0E2D\u0E31\u0E14\u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15 fc' = ${fc} ksc (ACI 318-19 \xA726.12.3.1)`];
+    const lowLim = fc <= 350 ? fc - 35 : 0.9 * fc;
+    L.push(`(b) \u0E04\u0E48\u0E32\u0E41\u0E15\u0E48\u0E25\u0E30\u0E0A\u0E38\u0E14\u0E15\u0E49\u0E2D\u0E07 \u2265 ${fc <= 350 ? `fc' \u2212 35 = ${fc} \u2212 35` : `0.9fc' = 0.9 \xD7 ${fc}`} = ${r1(lowLim)} ksc`);
+    let pass = true;
+    t.forEach((v, k) => {
+      const p = v >= lowLim - 1e-9;
+      if (!p) pass = false;
+      L.push(`  \u0E0A\u0E38\u0E14\u0E17\u0E35\u0E48 ${k + 1}: ${v} ${p ? "\u2265" : "<"} ${r1(lowLim)} \u2192 ${ok(p)}`);
+    });
+    L.push(`(a) \u0E04\u0E48\u0E32\u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 3 \u0E0A\u0E38\u0E14\u0E15\u0E34\u0E14\u0E01\u0E31\u0E19\u0E15\u0E49\u0E2D\u0E07 \u2265 fc' = ${fc} ksc`);
+    if (t.length < 3) L.push(`  \u0E21\u0E35\u0E1C\u0E25 ${t.length} \u0E0A\u0E38\u0E14 (< 3) \u2014 \u0E22\u0E31\u0E07\u0E1B\u0E23\u0E30\u0E40\u0E21\u0E34\u0E19\u0E02\u0E49\u0E2D (a) \u0E44\u0E21\u0E48\u0E44\u0E14\u0E49 \u0E43\u0E0A\u0E49\u0E02\u0E49\u0E2D (b) \u0E44\u0E1B\u0E01\u0E48\u0E2D\u0E19`);
+    for (let k = 0; k + 3 <= t.length; k++) {
+      const avg = (t[k] + t[k + 1] + t[k + 2]) / 3;
+      const p = avg >= fc - 1e-9;
+      if (!p) pass = false;
+      L.push(`  \u0E0A\u0E38\u0E14 ${k + 1}\u2013${k + 3}: (${t[k]} + ${t[k + 1]} + ${t[k + 2]})/3 = ${r1(avg)} ${p ? "\u2265" : "<"} ${fc} \u2192 ${ok(p)}`);
+    }
+    L.push(pass ? "\u0E2A\u0E23\u0E38\u0E1B: \u2705 \u0E04\u0E2D\u0E19\u0E01\u0E23\u0E35\u0E15\u0E1C\u0E48\u0E32\u0E19\u0E40\u0E01\u0E13\u0E11\u0E4C\u0E22\u0E2D\u0E21\u0E23\u0E31\u0E1A" : "\u0E2A\u0E23\u0E38\u0E1B: \u274C \u0E44\u0E21\u0E48\u0E1C\u0E48\u0E32\u0E19 \u2014 \u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E15\u0E32\u0E21 ACI 318-19 \xA726.12.6 (\u0E40\u0E08\u0E32\u0E30 core 3 \u0E01\u0E49\u0E2D\u0E19/\u0E08\u0E38\u0E14, \u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 \u2265 0.85fc' \u0E41\u0E25\u0E30\u0E44\u0E21\u0E48\u0E21\u0E35\u0E01\u0E49\u0E2D\u0E19\u0E43\u0E14 < 0.75fc') \u0E41\u0E08\u0E49\u0E07\u0E1C\u0E39\u0E49\u0E2D\u0E2D\u0E01\u0E41\u0E1A\u0E1A + \u0E2D\u0E2D\u0E01 NCR");
+    return { report: L.join("\n"), pass };
+  }
+  var manpowerTotal = (d) => (d.manpower || []).reduce((s, m) => s + (Number(m.count) || 0), 0);
+  function formatDailyReport(d) {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
+    const L = [`\u{1F4DD} \u0E23\u0E32\u0E22\u0E07\u0E32\u0E19\u0E1B\u0E23\u0E30\u0E08\u0E33\u0E27\u0E31\u0E19 (Daily Report) ${d.date}${d.project ? ` \u2014 ${d.project}` : ""}`];
+    if (d.weather) L.push(`\u{1F324} \u0E2A\u0E20\u0E32\u0E1E\u0E2D\u0E32\u0E01\u0E32\u0E28: ${d.weather}`);
+    const mp = d.manpower || [];
+    if (mp.length) L.push(`\u{1F477} \u0E41\u0E23\u0E07\u0E07\u0E32\u0E19: ${mp.map((m) => `${m.trade} ${m.count}`).join(" + ")} = ${manpowerTotal(d)} \u0E04\u0E19`);
+    if ((_a = d.equipment) == null ? void 0 : _a.length) L.push(`\u{1F69C} \u0E40\u0E04\u0E23\u0E37\u0E48\u0E2D\u0E07\u0E08\u0E31\u0E01\u0E23: ${d.equipment.join(", ")}`);
+    if ((_b = d.activities) == null ? void 0 : _b.length) {
+      L.push("\u{1F528} \u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E17\u0E33:");
+      d.activities.forEach((a, k) => L.push(`  ${k + 1}. ${a.text}${a.location ? ` @${a.location}` : ""}${a.progressPct != null ? ` (${a.progressPct}%)` : ""}`));
+    }
+    if ((_c = d.issues) == null ? void 0 : _c.length) {
+      L.push("\u26A0\uFE0F \u0E1B\u0E31\u0E0D\u0E2B\u0E32/\u0E2D\u0E38\u0E1B\u0E2A\u0E23\u0E23\u0E04:");
+      d.issues.forEach((x, k) => L.push(`  ${k + 1}. ${x}`));
+    }
+    if (d.safety) L.push(`\u{1F9BA} \u0E04\u0E27\u0E32\u0E21\u0E1B\u0E25\u0E2D\u0E14\u0E20\u0E31\u0E22: ${d.safety}`);
+    if (d.photos) L.push(`\u{1F4F7} \u0E23\u0E39\u0E1B\u0E1B\u0E23\u0E30\u0E01\u0E2D\u0E1A: ${d.photos} \u0E23\u0E39\u0E1B`);
+    if ((_d = d.tomorrow) == null ? void 0 : _d.length) L.push(`\u{1F4C5} \u0E41\u0E1C\u0E19\u0E1E\u0E23\u0E38\u0E48\u0E07\u0E19\u0E35\u0E49: ${d.tomorrow.join(", ")}`);
+    if (d.by) L.push(`\u0E1C\u0E39\u0E49\u0E23\u0E32\u0E22\u0E07\u0E32\u0E19: ${d.by}`);
+    L.push(`\u0E2A\u0E23\u0E38\u0E1B: \u0E41\u0E23\u0E07\u0E07\u0E32\u0E19\u0E23\u0E27\u0E21 ${manpowerTotal(d)} \u0E04\u0E19, \u0E07\u0E32\u0E19 ${(_f = (_e = d.activities) == null ? void 0 : _e.length) != null ? _f : 0} \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23, \u0E1B\u0E31\u0E0D\u0E2B\u0E32 ${(_h = (_g = d.issues) == null ? void 0 : _g.length) != null ? _h : 0} \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23`);
+    return L.join("\n");
+  }
+  var ncrCode = (id) => `NCR-${String(id).padStart(3, "0")}`;
+  var SEV = { minor: "\u{1F7E1} minor", major: "\u{1F7E0} major", critical: "\u{1F534} critical" };
+  function isOverdue(n, todayIso) {
+    return n.status === "open" && !!n.due && n.due < todayIso;
+  }
+  function formatNcr(n, todayIso) {
+    var _a, _b, _c, _d;
+    return [
+      `${n.status === "open" ? "\u{1F4CC}" : "\u2705"} ${ncrCode(n.id)} ${n.title} [${(_a = SEV[n.severity]) != null ? _a : n.severity}]${todayIso && isOverdue(n, todayIso) ? " \u23F0 \u0E40\u0E01\u0E34\u0E19\u0E01\u0E33\u0E2B\u0E19\u0E14" : ""}`,
+      n.location ? `  \u0E15\u0E33\u0E41\u0E2B\u0E19\u0E48\u0E07: ${n.location}` : "",
+      n.detail ? `  \u0E23\u0E32\u0E22\u0E25\u0E30\u0E40\u0E2D\u0E35\u0E22\u0E14: ${n.detail}` : "",
+      n.ref ? `  \u0E2D\u0E49\u0E32\u0E07\u0E2D\u0E34\u0E07: ${n.ref}` : "",
+      n.responsible || n.due ? `  \u0E1C\u0E39\u0E49\u0E23\u0E31\u0E1A\u0E1C\u0E34\u0E14\u0E0A\u0E2D\u0E1A: ${(_b = n.responsible) != null ? _b : "-"}${n.due ? ` \u0E01\u0E33\u0E2B\u0E19\u0E14\u0E41\u0E01\u0E49 ${n.due}` : ""}` : "",
+      n.status === "closed" ? `  \u0E1B\u0E34\u0E14\u0E41\u0E25\u0E49\u0E27 ${(_c = n.closedAt) != null ? _c : ""}: ${(_d = n.action) != null ? _d : ""}` : ""
+    ].filter(Boolean).join("\n");
+  }
+  function weeklySummary(o) {
+    const rs = o.reports.filter((d) => d.date >= o.from && d.date <= o.to).sort((a, b) => a.date.localeCompare(b.date));
+    const md = rs.reduce((s, d) => s + manpowerTotal(d), 0);
+    const L = [`\u{1F4CA} \u0E2A\u0E23\u0E38\u0E1B\u0E04\u0E27\u0E32\u0E21\u0E04\u0E37\u0E1A\u0E2B\u0E19\u0E49\u0E32\u0E23\u0E32\u0E22\u0E2A\u0E31\u0E1B\u0E14\u0E32\u0E2B\u0E4C ${o.from} \u0E16\u0E36\u0E07 ${o.to}${o.project ? ` \u2014 ${o.project}` : ""}`];
+    L.push(`\u0E23\u0E32\u0E22\u0E07\u0E32\u0E19\u0E1B\u0E23\u0E30\u0E08\u0E33\u0E27\u0E31\u0E19 ${rs.length} \u0E27\u0E31\u0E19 ; \u0E41\u0E23\u0E07\u0E07\u0E32\u0E19\u0E23\u0E27\u0E21 ${rs.map(manpowerTotal).join(" + ") || 0} = ${md} \u0E04\u0E19\xB7\u0E27\u0E31\u0E19 ; \u0E40\u0E09\u0E25\u0E35\u0E48\u0E22 ${rs.length ? r1(md / rs.length) : 0} \u0E04\u0E19/\u0E27\u0E31\u0E19`);
+    const rain = rs.filter((d) => /ฝน|rain/i.test(d.weather || "")).length;
+    if (rain) L.push(`\u{1F327} \u0E1D\u0E19\u0E15\u0E01 ${rain} \u0E27\u0E31\u0E19`);
+    const acts = rs.flatMap((d) => (d.activities || []).map((a) => ({ ...a, date: d.date })));
+    if (acts.length) {
+      L.push("\u{1F528} \u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E17\u0E33:");
+      const last = /* @__PURE__ */ new Map();
+      for (const a of acts) last.set(a.text.trim(), a);
+      [...last.values()].forEach((a, k) => L.push(`  ${k + 1}. ${a.text}${a.location ? ` @${a.location}` : ""}${a.progressPct != null ? ` \u2014 ${a.progressPct}%` : ""} (\u0E25\u0E48\u0E32\u0E2A\u0E38\u0E14 ${a.date})`));
+    }
+    const iss = rs.flatMap((d) => (d.issues || []).map((x) => `${d.date}: ${x}`));
+    if (iss.length) {
+      L.push("\u26A0\uFE0F \u0E1B\u0E31\u0E0D\u0E2B\u0E32\u0E17\u0E35\u0E48\u0E23\u0E32\u0E22\u0E07\u0E32\u0E19:");
+      iss.forEach((x) => L.push(`  \u2022 ${x}`));
+    }
+    const opened = o.ncrs.filter((n) => n.openedAt >= o.from && n.openedAt <= o.to + "\uFFFF");
+    const open = o.ncrs.filter((n) => n.status === "open");
+    const over = open.filter((n) => isOverdue(n, o.todayIso));
+    L.push(`\u{1F4CC} NCR: \u0E40\u0E1B\u0E34\u0E14\u0E43\u0E2B\u0E21\u0E48\u0E2A\u0E31\u0E1B\u0E14\u0E32\u0E2B\u0E4C\u0E19\u0E35\u0E49 ${opened.length} ; \u0E04\u0E49\u0E32\u0E07\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14 ${open.length} ; \u0E40\u0E01\u0E34\u0E19\u0E01\u0E33\u0E2B\u0E19\u0E14 ${over.length}`);
+    open.forEach((n) => L.push(`  ${ncrCode(n.id)} ${n.title}${n.responsible ? ` \u2014 ${n.responsible}` : ""}${n.due ? ` (${n.due})` : ""}${isOverdue(n, o.todayIso) ? " \u23F0" : ""}`));
+    L.push(`\u0E2A\u0E23\u0E38\u0E1B: \u0E17\u0E33\u0E07\u0E32\u0E19 ${rs.length} \u0E27\u0E31\u0E19, ${md} \u0E04\u0E19\xB7\u0E27\u0E31\u0E19, NCR \u0E04\u0E49\u0E32\u0E07 ${open.length} (\u0E40\u0E01\u0E34\u0E19\u0E01\u0E33\u0E2B\u0E19\u0E14 ${over.length})${over.length ? " \u2014 \u0E15\u0E49\u0E2D\u0E07\u0E40\u0E23\u0E48\u0E07\u0E41\u0E01\u0E49" : ""}`);
+    return L.join("\n");
+  }
+  function isoMinusDays(iso, n) {
+    const d = /* @__PURE__ */ new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  // ../bot/site/src/tools/pm.ts
+  function addDays(iso, n) {
+    const d = /* @__PURE__ */ new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function cpm(acts) {
+    const byId = new Map(acts.map((a) => [String(a.id), { ...a, id: String(a.id), pred: (a.pred || []).map(String) }]));
+    if (byId.size !== acts.length) throw new Error("\u0E23\u0E2B\u0E31\u0E2A\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21 (id) \u0E0B\u0E49\u0E33");
+    for (const a of byId.values()) {
+      if (!(a.dur >= 0)) throw new Error(`\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21 ${a.id}: dur \u0E15\u0E49\u0E2D\u0E07 \u2265 0`);
+      for (const p of a.pred) if (!byId.has(p)) throw new Error(`\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21 ${a.id}: \u0E44\u0E21\u0E48\u0E1E\u0E1A\u0E07\u0E32\u0E19\u0E01\u0E48\u0E2D\u0E19\u0E2B\u0E19\u0E49\u0E32 ${p}`);
+    }
+    const indeg = new Map([...byId.keys()].map((k) => [k, byId.get(k).pred.length]));
+    const succ = new Map([...byId.keys()].map((k) => [k, []]));
+    for (const a of byId.values()) for (const p of a.pred) succ.get(p).push(a.id);
+    const q = [...byId.keys()].filter((k) => indeg.get(k) === 0);
+    const order = [];
+    while (q.length) {
+      const k = q.shift();
+      order.push(k);
+      for (const s of succ.get(k)) {
+        indeg.set(s, indeg.get(s) - 1);
+        if (indeg.get(s) === 0) q.push(s);
+      }
+    }
+    if (order.length !== byId.size) throw new Error("\u0E25\u0E33\u0E14\u0E31\u0E1A\u0E07\u0E32\u0E19\u0E27\u0E19\u0E40\u0E1B\u0E47\u0E19\u0E27\u0E07\u0E01\u0E25\u0E21 (loop) \u0E15\u0E23\u0E27\u0E08 pred");
+    const es = /* @__PURE__ */ new Map(), ef = /* @__PURE__ */ new Map();
+    for (const k of order) {
+      const a = byId.get(k);
+      const s = Math.max(0, ...a.pred.map((p) => ef.get(p)));
+      es.set(k, s);
+      ef.set(k, s + a.dur);
+    }
+    const duration = Math.max(0, ...[...ef.values()]);
+    const ls = /* @__PURE__ */ new Map(), lf = /* @__PURE__ */ new Map();
+    for (const k of [...order].reverse()) {
+      const ss = succ.get(k);
+      const f = ss.length ? Math.min(...ss.map((s) => ls.get(s))) : duration;
+      lf.set(k, f);
+      ls.set(k, f - byId.get(k).dur);
+    }
+    const rows = order.map((k) => {
+      const a = byId.get(k);
+      const tf = ls.get(k) - es.get(k);
+      return { id: k, name: a.name, dur: a.dur, es: es.get(k), ef: ef.get(k), ls: ls.get(k), lf: lf.get(k), tf, critical: tf === 0 };
+    });
+    return { rows, duration, critical: rows.filter((r) => r.critical).map((r) => r.id) };
+  }
+  function formatCpm(acts, startDate) {
+    const r = cpm(acts);
+    const L = ["\u{1F4C5} \u0E41\u0E1C\u0E19\u0E07\u0E32\u0E19 CPM (\u0E04\u0E27\u0E32\u0E21\u0E2A\u0E31\u0E21\u0E1E\u0E31\u0E19\u0E18\u0E4C Finish-to-Start, \u0E19\u0E31\u0E1A\u0E27\u0E31\u0E19\u0E1B\u0E0F\u0E34\u0E17\u0E34\u0E19)"];
+    L.push("\u0E01\u0E34\u0E08\u0E01\u0E23\u0E23\u0E21: dur | ES\u2013EF | LS\u2013LF | TF = LS \u2212 ES");
+    for (const x of r.rows) {
+      const dates = startDate ? ` | ${addDays(startDate, x.es)} \u2192 ${addDays(startDate, Math.max(x.es, x.ef - 1))}` : "";
+      L.push(`${x.critical ? "\u{1F534}" : "\u26AA"} ${x.id}${x.name ? ` ${x.name}` : ""}: ${x.dur} \u0E27\u0E31\u0E19 | ${x.es}\u2013${x.ef} | ${x.ls}\u2013${x.lf} | TF = ${x.ls} \u2212 ${x.es} = ${x.tf}${x.critical ? " (\u0E27\u0E34\u0E01\u0E24\u0E15)" : ""}${dates}`);
+    }
+    L.push(`\u0E2A\u0E32\u0E22\u0E07\u0E32\u0E19\u0E27\u0E34\u0E01\u0E24\u0E15 (Critical Path): ${r.critical.join(" \u2192 ")}`);
+    L.push(`\u0E2A\u0E23\u0E38\u0E1B: \u0E23\u0E30\u0E22\u0E30\u0E40\u0E27\u0E25\u0E32\u0E42\u0E04\u0E23\u0E07\u0E01\u0E32\u0E23 ${r.duration} \u0E27\u0E31\u0E19${startDate ? ` (${startDate} \u0E16\u0E36\u0E07 ${addDays(startDate, Math.max(0, r.duration - 1))})` : ""} ; \u0E07\u0E32\u0E19\u0E27\u0E34\u0E01\u0E24\u0E15 ${r.critical.length} \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23 \u0E2B\u0E49\u0E32\u0E21\u0E25\u0E48\u0E32\u0E0A\u0E49\u0E32`);
+    return { report: L.join("\n"), duration: r.duration };
+  }
+  return __toCommonJS(entry_exports);
+})();
+</script>
+<script>
+/* Bobo Site Web — UI ฟอร์มหน้างาน (ไม่ใช้ AI ไม่มีหลังบ้าน ข้อมูลเก็บใน localStorage ของเบราว์เซอร์นี้)
+ * logic คำนวณ/จัดรูปรายงาน = BoboSiteCore (มาจาก Bobo Site v1.18.0 src/tools/onsite.ts + pm.ts)
+ * UI แยกจาก logic: ไฟล์นี้อ่านฟอร์ม -> เรียก core -> แสดงผล */
+(function () {
+  'use strict';
+  var C = window.BoboSiteCore;
+  var KEY = 'bobo-site-web:v1';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var today = function () { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+  /* ---------- ข้อมูล ---------- */
+  var S = load();
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v === 1) return s; } catch (e) {}
+    return { v: 1, project: '', reports: [], ncrs: [], nextNcr: 1 };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('บันทึกไม่ได้: ' + e.message); } }
+
+  /* ---------- ตัวช่วย ---------- */
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) { if (k === 'text') e.textContent = attrs[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function numsStr(s) { return String(s || '').split(/[,\s]+/).filter(Boolean).map(Number).filter(isFinite); }
+  function list(s, sep) { return String(s || '').split(sep || /\n|,/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function num(v) { if (v === '' || v == null) return undefined; var n = Number(v); return isFinite(n) ? n : undefined; }
+  function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+  function set(id, v) { var e = document.getElementById(id); if (e) e.value = v == null ? '' : v; }
+  var toastT;
+  function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2600); }
+
+  /* ผลลัพธ์: <pre> + ปุ่มคัดลอก / พิมพ์ */
+  function show(id, text, pass) {
+    var box = document.getElementById(id);
+    box.innerHTML = '';
+    box.className = 'out ' + (pass === true ? 'pass' : pass === false ? 'fail' : '');
+    var pre = el('pre', { text: text });
+    var bar = el('div', { class: 'outbar' }, [
+      el('button', { type: 'button', class: 'ghost', text: '📋 คัดลอก (วางใน LINE ได้)', onclick: function () { copy(text); } }),
+      el('button', { type: 'button', class: 'ghost', text: '🖨️ พิมพ์ / PDF', onclick: function () { printText(text); } })
+    ]);
+    box.appendChild(pre); box.appendChild(bar);
+    box.hidden = false;
+  }
+  function copy(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('คัดลอกแล้ว'); }, function () { fallback(); });
+    else fallback();
+    function fallback() { var a = el('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); toast('คัดลอกแล้ว'); } catch (e) { toast('คัดลอกไม่ได้'); } a.remove(); }
+  }
+  function printText(t) {
+    var p = $('#printArea'); p.textContent = (S.project ? 'โครงการ: ' + S.project + '\n' : '') + t + '\n\n— Bobo Site Web ' + VERSION + ' (' + today() + ')';
+    window.print();
+  }
+  function err(id, e) { show(id, '⚠️ ' + (e && e.message ? e.message : e), false); }
+
+  /* แถวไดนามิก (แรงงาน, กิจกรรม, CPM) */
+  function addRow(tbodyId, cells, values) {
+    var tb = document.getElementById(tbodyId);
+    var tr = el('tr');
+    cells.forEach(function (c, i) {
+      var inp = el('input', { type: c.type || 'text', placeholder: c.ph || '', 'data-k': c.k, inputmode: c.type === 'number' ? 'decimal' : 'text' });
+      if (values && values[i] != null) inp.value = values[i];
+      tr.appendChild(el('td', {}, [inp]));
+    });
+    tr.appendChild(el('td', {}, [el('button', { type: 'button', class: 'x', title: 'ลบแถว', text: '✕', onclick: function () { tr.remove(); } })]));
+    tb.appendChild(tr);
+    return tr;
+  }
+  function rows(tbodyId) {
+    return $$('#' + tbodyId + ' tr').map(function (tr) { var o = {}; $$('input', tr).forEach(function (i) { o[i.dataset.k] = i.value.trim(); }); return o; });
+  }
+  var MP = [{ k: 'trade', ph: 'ช่าง เช่น ช่างเหล็ก' }, { k: 'count', ph: 'คน', type: 'number' }];
+  var ACT = [{ k: 'text', ph: 'งานที่ทำ' }, { k: 'location', ph: 'ตำแหน่ง' }, { k: 'pct', ph: '%', type: 'number' }];
+  var CPMC = [{ k: 'id', ph: 'รหัส' }, { k: 'name', ph: 'ชื่องาน' }, { k: 'dur', ph: 'วัน', type: 'number' }, { k: 'pred', ph: 'งานก่อนหน้า (คั่น ,)' }];
+
+  /* ---------- 1) รายงานประจำวัน ---------- */
+  function readDaily() {
+    var date = val('dDate');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('ใส่วันที่ก่อน');
+    var mp = rows('dMp').filter(function (r) { return r.trade; }).map(function (r) { return { trade: r.trade, count: Number(r.count) || 0 }; });
+    var acts = rows('dAct').filter(function (r) { return r.text; }).map(function (r) { var a = { text: r.text }; if (r.location) a.location = r.location; if (r.pct !== '') a.progressPct = Number(r.pct); return a; });
+    var d = { date: date, project: S.project || undefined, weather: val('dWeather') || undefined, by: val('dBy') || undefined, manpower: mp,
+      equipment: list(val('dEq')), activities: acts, issues: list(val('dIssues'), /\n/), safety: val('dSafety') || undefined,
+      photos: num(val('dPhotos')), tomorrow: list(val('dTomorrow')) };
+    return d;
+  }
+  function daily(saveIt) {
+    try {
+      var d = readDaily();
+      show('dOut', C.formatDailyReport(d));
+      if (saveIt) {
+        d.at = new Date().toISOString();
+        S.reports = S.reports.filter(function (r) { return r.date !== d.date; }).concat([d]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+        save(); renderReports(); toast('บันทึกรายงานวันที่ ' + d.date + ' แล้ว');
+      }
+    } catch (e) { err('dOut', e); }
+  }
+  function fillDaily(d) {
+    set('dDate', d.date); set('dWeather', d.weather); set('dBy', d.by); set('dEq', (d.equipment || []).join(', '));
+    set('dIssues', (d.issues || []).join('\n')); set('dSafety', d.safety); set('dPhotos', d.photos); set('dTomorrow', (d.tomorrow || []).join(', '));
+    $('#dMp').innerHTML = ''; (d.manpower || []).forEach(function (m) { addRow('dMp', MP, [m.trade, m.count]); });
+    $('#dAct').innerHTML = ''; (d.activities || []).forEach(function (a) { addRow('dAct', ACT, [a.text, a.location, a.progressPct]); });
+  }
+  function renderReports() {
+    var ul = $('#dList'); ul.innerHTML = '';
+    if (!S.reports.length) { ul.appendChild(el('li', { class: 'muted', text: 'ยังไม่มีรายงานที่บันทึก' })); return; }
+    S.reports.slice().reverse().forEach(function (r) {
+      ul.appendChild(el('li', {}, [
+        el('span', { text: r.date + ' · แรงงาน ' + C.manpowerTotal(r) + ' คน · งาน ' + (r.activities || []).length + ' รายการ' }),
+        el('span', { class: 'acts' }, [
+          el('button', { type: 'button', class: 'ghost sm', text: 'เปิด', onclick: function () { fillDaily(r); show('dOut', C.formatDailyReport(r)); scrollTo('#tab-daily'); } }),
+          el('button', { type: 'button', class: 'ghost sm', text: 'ลบ', onclick: function () { if (confirm('ลบรายงานวันที่ ' + r.date + ' ?')) { S.reports = S.reports.filter(function (x) { return x !== r; }); save(); renderReports(); } } })
+        ])
+      ]));
+    });
+  }
+
+  /* ---------- 2) ตรวจงาน (checklist) ---------- */
+  var KIND_FIELDS = {
+    rebar: [['cCoverSpec', 'ระยะหุ้มตามแบบ (cm)', '4'], ['cD', 'ความลึกชิ้นส่วน d (cm)', '50'], ['cCoverMeas', 'ระยะหุ้มที่วัดได้ (cm, คั่น ,)', '4, 3.5, 3'],
+      ['cSpSpec', 'ระยะเรียงตามแบบ @ (cm)', '20'], ['cSpTol', 'ค่าคลาดเคลื่อนระยะเรียง ± (cm, เว้นว่าง = 2.5)', ''], ['cSpMeas', 'ระยะเรียงที่วัดได้ (cm, คั่น ,)', '19, 21, 23.5'],
+      ['cDb', 'ขนาดเหล็ก db (mm)', '16'], ['cAgg', 'ขนาดหินโตสุด (mm)', '20'], ['cClear', 'ช่องว่างระหว่างเหล็กที่วัดได้ (cm, คั่น ,)', '3, 2.8']],
+    formwork: [['cDimSpec', 'ขนาดหน้าตัดตามแบบ (cm)', '30'], ['cDimMeas', 'ขนาดที่วัดได้ (cm, คั่น ,)', '30.5, 29.6'],
+      ['cH', 'ความสูงเสา/ผนัง (m)', '3'], ['cPlumb', 'ค่าเอียงดิ่งที่วัดได้ (cm, คั่น ,)', '0.4, 0.7']],
+    concrete: [['cSlSpec', 'slump ตามสเปก (cm)', '10'], ['cSlMeas', 'slump แต่ละรถ (cm, คั่น ,)', '9, 11.5, 12'],
+      ['cMin', 'เวลาตั้งแต่ผสมถึงเท แต่ละรถ (นาที, คั่น ,)', '45, 70, 95'], ['cTemp', 'อุณหภูมิคอนกรีตสด (°C, คั่น ,)', '32, 33, 34'],
+      ['cVol', 'ปริมาตรเทวันนี้ (m³)', '42'], ['cArea', 'พื้นที่เท (m²)', '180']]
+  };
+  function renderKind() {
+    var k = val('cKind') || 'rebar';
+    var f = $('#cFields'); f.innerHTML = '';
+    KIND_FIELDS[k].forEach(function (x) {
+      f.appendChild(el('label', {}, [el('span', { text: x[1] }), el('input', { id: x[0], placeholder: 'เช่น ' + (x[2] || '-'), inputmode: 'decimal' })]));
+    });
+    var tl = $('#cTicks'); tl.innerHTML = '';
+    C.CHECKLISTS[k].items.forEach(function (t, i) {
+      var s = el('select', { 'data-i': i, 'aria-label': 'ผลข้อ ' + (i + 1) }, [el('option', { value: '', text: '☐ ยังไม่ตรวจ' }), el('option', { value: '1', text: '☑ ผ่าน' }), el('option', { value: '0', text: '☒ ไม่ผ่าน' })]);
+      tl.appendChild(el('li', {}, [el('span', { text: (i + 1) + '. ' + t }), s]));
+    });
+    $('#cTitle').textContent = C.CHECKLISTS[k].title;
+  }
+  function checklist() {
+    try {
+      var k = val('cKind'), i = { kind: k };
+      var g = function (id) { return num(val(id)); }, a = function (id) { return numsStr(val(id)); };
+      if (k === 'rebar') { i.coverSpecCm = g('cCoverSpec'); i.dCm = g('cD'); i.coverMeasuredCm = a('cCoverMeas'); i.spacingSpecCm = g('cSpSpec'); i.spacingTolCm = g('cSpTol'); i.spacingMeasuredCm = a('cSpMeas'); i.barDiaMm = g('cDb'); i.aggMm = g('cAgg'); i.clearMeasuredCm = a('cClear'); }
+      if (k === 'formwork') { i.dimSpecCm = g('cDimSpec'); i.dimMeasuredCm = a('cDimMeas'); i.heightM = g('cH'); i.plumbOffsetCm = a('cPlumb'); }
+      if (k === 'concrete') { i.slumpSpecCm = g('cSlSpec'); i.slumpMeasuredCm = a('cSlMeas'); i.minutesSinceBatch = a('cMin'); i.tempC = a('cTemp'); i.volumeM3 = g('cVol'); i.areaM2 = g('cArea'); }
+      var tk = $$('#cTicks select').map(function (s) { return s.value === '' ? undefined : s.value === '1'; });
+      if (tk.some(function (x) { return x !== undefined; })) i.ticked = tk;
+      var r = C.evaluateChecklist(i);
+      show('cOut', r.report, r.pass);
+      $('#cNcr').hidden = r.pass;
+      $('#cNcr').onclick = function () { set('nTitle', C.CHECKLISTS[k].title + ' ไม่ผ่าน: ' + r.fails.join(', ')); set('nRef', 'ผลตรวจ ' + today()); go('ncr'); };
+    } catch (e) { err('cOut', e); }
+  }
+
+  /* ---------- 3) ยอมรับกำลังอัดคอนกรีต ---------- */
+  function acceptance() {
+    try { var r = C.concreteAcceptance(Number(val('aFc')), numsStr(val('aTests'))); show('aOut', r.report, r.pass); }
+    catch (e) { err('aOut', e); }
+  }
+
+  /* ---------- 4) NCR ---------- */
+  function ncrOpen() {
+    try {
+      if (!val('nTitle')) throw new Error('ใส่หัวข้อ NCR ก่อน');
+      var n = { id: S.nextNcr++, title: val('nTitle'), location: val('nLoc') || undefined, detail: val('nDetail') || undefined, severity: val('nSev') || 'minor',
+        ref: val('nRef') || undefined, responsible: val('nResp') || undefined, due: val('nDue') || undefined, status: 'open', openedAt: new Date().toISOString(), openedBy: undefined };
+      S.ncrs.push(n); save(); renderNcrs();
+      show('nOut', C.formatNcr(n, today()));
+      ['nTitle', 'nLoc', 'nDetail', 'nRef', 'nResp', 'nDue'].forEach(function (x) { set(x, ''); });
+      toast('ออก ' + C.ncrCode(n.id) + ' แล้ว');
+    } catch (e) { err('nOut', e); }
+  }
+  function renderNcrs() {
+    var ul = $('#nList'); ul.innerHTML = '';
+    var t = today();
+    var f = val('nFilter') || 'open';
+    var arr = S.ncrs.filter(function (n) { return f === 'all' || n.status === f; });
+    $('#nCount').textContent = 'ค้าง ' + S.ncrs.filter(function (n) { return n.status === 'open'; }).length + ' · เกินกำหนด ' + S.ncrs.filter(function (n) { return C.isOverdue(n, t); }).length + ' · ทั้งหมด ' + S.ncrs.length;
+    if (!arr.length) { ul.appendChild(el('li', { class: 'muted', text: 'ไม่มีรายการ' })); return; }
+    arr.slice().reverse().forEach(function (n) {
+      var li = el('li', { class: n.status + (C.isOverdue(n, t) ? ' overdue' : '') }, [el('pre', { text: C.formatNcr(n, t) })]);
+      var acts = el('span', { class: 'acts' });
+      acts.appendChild(el('button', { type: 'button', class: 'ghost sm', text: '📋 คัดลอก', onclick: function () { copy(C.formatNcr(n, t)); } }));
+      if (n.status === 'open') acts.appendChild(el('button', { type: 'button', class: 'sm', text: '✅ ปิด NCR', onclick: function () {
+        var a = prompt('การแก้ไขที่ทำแล้ว (' + C.ncrCode(n.id) + ')', '');
+        if (a == null) return;
+        n.status = 'closed'; n.action = a.trim() || 'แก้ไขแล้ว'; n.closedAt = t; save(); renderNcrs(); toast(C.ncrCode(n.id) + ' ปิดแล้ว');
+      } }));
+      else acts.appendChild(el('button', { type: 'button', class: 'ghost sm', text: 'เปิดใหม่', onclick: function () { n.status = 'open'; delete n.closedAt; delete n.action; save(); renderNcrs(); } }));
+      li.appendChild(acts); ul.appendChild(li);
+    });
+  }
+
+  /* ---------- 5) CPM ---------- */
+  function cpmRun() {
+    try {
+      var acts = rows('pRows').filter(function (r) { return r.id; }).map(function (r) { return { id: r.id, name: r.name || undefined, dur: Number(r.dur), pred: list(r.pred, /[,\s]+/) }; });
+      if (!acts.length) throw new Error('ใส่กิจกรรมอย่างน้อย 1 แถว');
+      var start = val('pStart') || undefined;
+      var r = C.formatCpm(acts, start);
+      show('pOut', r.report);
+      gantt(C.cpm(acts), start);
+    } catch (e) { err('pOut', e); $('#pGantt').innerHTML = ''; }
+  }
+  function gantt(r, start) {
+    var g = $('#pGantt'); g.innerHTML = '';
+    var D = Math.max(1, r.duration);
+    g.appendChild(el('div', { class: 'gh', text: 'Gantt (แถบแดง = สายงานวิกฤต, แถบจาง = ค่าลอย TF)' }));
+    r.rows.forEach(function (x) {
+      var bar = el('div', { class: 'gb' + (x.critical ? ' crit' : '') });
+      bar.style.left = (x.es / D * 100) + '%'; bar.style.width = Math.max(0.5, x.dur / D * 100) + '%';
+      var fl = el('div', { class: 'gf' }); fl.style.left = (x.ef / D * 100) + '%'; fl.style.width = (x.tf / D * 100) + '%';
+      g.appendChild(el('div', { class: 'gr' }, [el('span', { class: 'gl', text: x.id + (x.name ? ' ' + x.name : '') }), el('span', { class: 'gt' }, [bar, fl])]));
+    });
+    g.appendChild(el('div', { class: 'gh', text: 'ระยะเวลารวม ' + r.duration + ' วัน' + (start ? ' (' + start + ' ถึง ' + C.addDays(start, Math.max(0, r.duration - 1)) + ')' : '') }));
+  }
+
+  /* ---------- 6) สรุปรายสัปดาห์ ---------- */
+  function weekly() {
+    try {
+      var to = val('wTo') || today(), from = val('wFrom') || C.isoMinusDays(to, 6);
+      show('wOut', C.weeklySummary({ from: from, to: to, project: S.project || undefined, reports: S.reports, ncrs: S.ncrs, todayIso: today() }));
+    } catch (e) { err('wOut', e); }
+  }
+
+  /* ---------- สำรอง / นำเข้า ---------- */
+  function exportJson() {
+    var b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+    var a = el('a', { href: URL.createObjectURL(b), download: 'bobo-site-web_' + today() + '.json' });
+    a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('ดาวน์โหลดไฟล์สำรองแล้ว');
+  }
+  function importJson(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var s = JSON.parse(fr.result);
+        if (!s || s.v !== 1 || !Array.isArray(s.reports) || !Array.isArray(s.ncrs)) throw new Error('ไม่ใช่ไฟล์สำรองของ Bobo Site Web');
+        if (!confirm('แทนที่ข้อมูลในเครื่องนี้ด้วยไฟล์สำรอง? (รายงาน ' + s.reports.length + ' วัน, NCR ' + s.ncrs.length + ' รายการ)')) return;
+        S = { v: 1, project: String(s.project || ''), reports: s.reports, ncrs: s.ncrs, nextNcr: Math.max(Number(s.nextNcr) || 1, 1 + Math.max.apply(null, [0].concat(s.ncrs.map(function (n) { return n.id || 0; })))) };
+        save(); set('proj', S.project); renderReports(); renderNcrs(); toast('นำเข้าข้อมูลแล้ว');
+      } catch (e) { toast('นำเข้าไม่ได้: ' + e.message); }
+    };
+    fr.readAsText(file);
+  }
+
+  /* ---------- ตัวอย่างจริง (ปุ่ม "ใส่ตัวอย่าง") ---------- */
+  var EX = {
+    daily: function () {
+      fillDaily({ date: today(), weather: 'แดดจัด บ่ายฝนตกเล็กน้อย', by: 'วิศวกรควบคุมงาน',
+        manpower: [{ trade: 'ช่างเหล็ก', count: 8 }, { trade: 'ช่างไม้', count: 6 }, { trade: 'กรรมกร', count: 10 }],
+        equipment: ['รถแบ็คโฮ 1', 'เครื่องจี้คอนกรีต 2'],
+        activities: [{ text: 'ผูกเหล็กคานชั้น 2', location: 'แกน B-C/2-4', progressPct: 60 }, { text: 'ประกอบแบบหล่อเสาชั้น 2', location: 'C1 แกน 3', progressPct: 40 }, { text: 'เทคอนกรีตพื้นชั้น 1', location: 'โซน A', progressPct: 100 }],
+        issues: ['เหล็ก DB20 ส่งไม่ครบ ขาด 1.2 ตัน'], safety: 'ไม่มีอุบัติเหตุ ตรวจสายรัดนิรภัยทุกคน', photos: 6, tomorrow: ['ตรวจเหล็กคานชั้น 2', 'เทคอนกรีตเสาชั้น 2'] });
+    },
+    check: function () { set('cKind', 'rebar'); renderKind(); KIND_FIELDS.rebar.forEach(function (x) { set(x[0], x[2]); }); $$('#cTicks select').forEach(function (s, i) { s.value = i === 3 ? '0' : '1'; }); },
+    accept: function () { set('aFc', '240'); set('aTests', '255, 248, 236, 229'); },
+    ncr: function () { set('nTitle', 'ระยะหุ้มเหล็กคานต่ำกว่าเกณฑ์'); set('nLoc', 'คาน B2 แกน C/3-4'); set('nDetail', 'วัดได้ 2.5 cm ต้อง ≥ 2.7 cm'); set('nSev', 'major'); set('nRef', 'ACI 318-19 Table 26.6.2.1(a)'); set('nResp', 'หัวหน้าช่างเหล็ก'); set('nDue', C.addDays(today(), 2)); },
+    cpm: function () {
+      $('#pRows').innerHTML = '';
+      [['A', 'ขุดดิน', 3, ''], ['B', 'ฐานราก', 5, 'A'], ['C', 'ตอม่อ', 4, 'B'], ['D', 'ถมดิน', 2, 'B'], ['E', 'คานคอดิน', 6, 'C, D']].forEach(function (r) { addRow('pRows', CPMC, r); });
+      set('pStart', '2027-01-04');
+    }
+  };
+
+  /* ---------- แท็บ ---------- */
+  function go(t) {
+    $$('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === t)); });
+    $$('.panel').forEach(function (p) { p.hidden = p.id !== 'tab-' + t; });
+    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+    if (t === 'ncr') renderNcrs();
+  }
+  function scrollTo(s) { var e = $(s); if (e && e.scrollIntoView) e.scrollIntoView({ behavior: 'smooth' }); }
+
+  var VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '';
+
+  function init() {
+    $$('.tabs button').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.tab); }); });
+    $$('[data-ex]').forEach(function (b) { b.addEventListener('click', function () { EX[b.dataset.ex](); toast('ใส่ตัวอย่างแล้ว กดปุ่มคำนวณ/สร้างรายงานได้เลย'); }); });
+    set('proj', S.project);
+    $('#proj').addEventListener('change', function () { S.project = val('proj'); save(); toast('บันทึกชื่อโครงการแล้ว'); });
+    set('dDate', today()); addRow('dMp', MP); addRow('dAct', ACT);
+    $('#dAddMp').onclick = function () { addRow('dMp', MP); };
+    $('#dAddAct').onclick = function () { addRow('dAct', ACT); };
+    $('#dMake').onclick = function () { daily(false); };
+    $('#dSave').onclick = function () { daily(true); };
+    $('#cKind').addEventListener('change', renderKind); renderKind();
+    $('#cRun').onclick = checklist;
+    $('#aRun').onclick = acceptance;
+    $('#nRun').onclick = ncrOpen; $('#nFilter').addEventListener('change', renderNcrs);
+    for (var i = 0; i < 3; i++) addRow('pRows', CPMC);
+    $('#pAdd').onclick = function () { addRow('pRows', CPMC); };
+    $('#pRun').onclick = cpmRun;
+    set('wTo', today()); set('wFrom', C.isoMinusDays(today(), 6));
+    $('#wRun').onclick = weekly;
+    $('#bkExport').onclick = exportJson;
+    $('#bkImport').addEventListener('change', function (e) { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value = ''; });
+    renderReports(); renderNcrs();
+    var h = (location.hash || '').slice(1);
+    go(['daily', 'check', 'accept', 'ncr', 'cpm', 'week', 'help'].indexOf(h) >= 0 ? h : 'daily');
+    $('#ver').textContent = VERSION.replace(/-web$/, '');
+  }
+  window.BoboSiteWeb = { state: function () { return S; }, go: go, ex: EX, version: VERSION };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+</body>
+</html>
