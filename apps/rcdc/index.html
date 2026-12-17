@@ -185,7 +185,7 @@ textarea{width:100%;min-height:200px;font:12px Consolas,monospace;border:1px sol
 var RC = (typeof globalThis !== 'undefined' ? globalThis : window).RC || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).RC = RC;
 
-RC.VERSION = '2.6.0';
+RC.VERSION = '2.7.0';
 RC.BUILD_DATE = '2026-12-18';
 
   /* v2.6.0 bar notation for drawings: number of bars + spacing, e.g. 8-DB12 @200 (spacing in mm).
@@ -2760,7 +2760,7 @@ RC.comboHasLateral = function (c, S, seen) {
     var pj = String(info.project || '').split('|').filter(Boolean).slice(0, 4), yp = 182.25 + Math.max(0, pj.length - 2) * 1.9; pj.forEach(function (l) { tx(l.trim(), 797.3, yp, 1.6, 'middle'); yp -= 3.82; });
     var lc = String(info.location || '').split('|').filter(Boolean).slice(0, 3), yl = 150; lc.forEach(function (l) { tx(l.trim(), 776.5, yl, 1.51); yl -= 4.99; });
     var yt = 118.5; (info.titles || []).filter(Boolean).map(function (t) { return RC.drawText ? RC.drawText(String(t)) : t; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).slice(0, 5).forEach(function (t) { tx(t, 797.13, yt, 1.97, 'middle'); yt -= 4.2; });
-    tx(info.scale ? '1:' + info.scale + ' (' + paper + ')' : paper, 786, 96.97, 1.27);
+    tx(info.scaleText || (info.scale ? '1:' + info.scale + ' (' + paper + ')' : paper), 786, 96.97, 1.27);
     tx(info.rev || '0', 777.5, 83.2, 1.04); tx(info.revText || 'FOR CONSTRUCTION', 782, 83.2, 1.04); tx(info.date || '', 810, 83.2, 1.0);
     tx(info.drawnBy || '', 788.07, 35.3, 1.27, 'middle'); tx(info.date || '', 811.5, 35.3, 1.1, 'middle');
     tx(info.checkedBy || '', 788.07, 27.3, 1.27, 'middle'); tx(info.date || '', 811.5, 27.3, 1.1, 'middle');
@@ -3860,9 +3860,9 @@ RC.comboHasLateral = function (c, S, seen) {
       if (t.fam === 'H' || t.fam === 'I') { o.d = q[0]; o.bf = q[1]; o.tw = q[2]; o.tf = q[3]; o.Zx = o.bf * o.tf * (o.d - o.tf) + o.tw * Math.pow(o.d - 2 * o.tf, 2) / 4; o.Zy = o.bf * o.bf * o.tf / 2 + (o.d - 2 * o.tf) * o.tw * o.tw / 4; }
       else if (t.fam === 'C') { o.d = q[0]; o.bf = q[1]; o.tw = q[2]; o.tf = q[3]; o.Zx = o.bf * o.tf * (o.d - o.tf) + o.tw * Math.pow(o.d - 2 * o.tf, 2) / 4; o.Zy = 1.5 * o.Sy; }
       else if (t.fam === 'P') { o.D = q[0]; o.t = q[1]; o.Zx = o.Zy = (Math.pow(o.D, 3) - Math.pow(o.D - 2 * o.t, 3)) / 6; o.d = o.bf = o.D; }
-      else if (t.fam === 'SHS' || t.fam === 'RHS') { o.bf = q[0]; o.d = t.fam === 'RHS' ? q[1] : q[0]; o.t = q[t.fam === 'RHS' ? 2 : 1]; var bo = o.bf, dd = o.d, tt = o.t; o.Zx = bo * dd * dd / 4 - (bo - 2 * tt) * Math.pow(dd - 2 * tt, 2) / 4; o.Zy = dd * bo * bo / 4 - (dd - 2 * tt) * Math.pow(bo - 2 * tt, 2) / 4; }
+      else if (t.fam === 'SHS' || t.fam === 'RHS') { /* v2.7.0 fix: table dims = [d, b, t] (was t = b for SHS, d/b swapped for RHS) */ o.d = q[0]; o.bf = q[1]; o.t = q[2]; var bo = o.bf, dd = o.d, tt = o.t; o.Zx = bo * dd * dd / 4 - (bo - 2 * tt) * Math.pow(dd - 2 * tt, 2) / 4; o.Zy = dd * bo * bo / 4 - (dd - 2 * tt) * Math.pow(bo - 2 * tt, 2) / 4; }
       else if (t.fam === 'L') { o.b = q[0]; o.t = q[1]; o.d = o.bf = q[0]; o.Zx = 1.5 * o.Sx; o.Zy = 1.5 * o.Sy; }
-      else if (t.fam === 'LC') { o.d = q[0]; o.bf = q[1]; o.t = q[3]; o.Zx = 1.1 * o.Sx; o.Zy = 1.1 * o.Sy; }
+      else if (t.fam === 'LC') { o.d = q[0]; o.bf = q[1]; o.c = q[2]; o.t = q[3]; o.Zx = 1.1 * o.Sx; o.Zy = 1.1 * o.Sy; }
       else { o.Zx = 1.12 * o.Sx; o.Zy = 1.12 * o.Sy; }
       return o;
     }
@@ -4120,6 +4120,77 @@ RC.comboHasLateral = function (c, S, seen) {
     d.dim(B / 2 + 4, sy - BP.hef, B / 2 + 4, sy, -6, 'hef ' + RC.f(BP.hef * 10, 0), 3);
     return d;
   };
+
+  /* ===== v2.7.0 steel groups: prefixes, auto grouping, section sketch, group assembly figure ===== */
+  RC.STEEL_GPFX = { column: 'SC', beam: 'SB', truss: 'TR', purlin: 'PU', brace: 'BR', xbrace: 'XB' };
+  /* auto group by type + section: SC1, SC2 … numbered in order of first appearance; keep = { id: name } kept as is */
+  RC.steelAutoGroups = function (list, keep) {
+    keep = keep || {}; var map = {}, cnt = {}, out = {};
+    list.forEach(function (m) { if (keep[m.id]) { out[m.id] = keep[m.id]; return; } var k = m.type + '|' + (m.sec || '-');
+      if (!map[k]) { var p = RC.STEEL_GPFX[m.type] || 'ST'; cnt[p] = (cnt[p] || 0) + 1; var nm = p + cnt[p]; while (Object.keys(keep).some(function (q) { return keep[q] === nm; })) { cnt[p]++; nm = p + cnt[p]; } map[k] = nm; }
+      out[m.id] = map[k]; });
+    return out;
+  };
+  /* candidate sections of the same family, light → heavy */
+  RC.steelCandidates = function (fam) {
+    var L = []; (RC.STEEL.families || []).forEach(function (F) { F.list.forEach(function (p) { var s = RC.steelSec(p.name); if (s && s.fam === fam && s.w > 0) L.push(s); }); });
+    return L.sort(function (a, b) { return a.w - b.w || a.A - b.A; });
+  };
+  /* section sketch (mm labels), centred at 0,0, size in cm */
+  RC.drawSteelSection = function (s, title) {
+    var d = new RC.Drawing(); if (!s) return d.text(0, 0, 'No section', 4, 'TEXT', 'middle');
+    var k = Math.max(s.d || 10, s.bf || s.b || 10, s.D || 0) / 30, h = Math.max(1.6, k * 3), mm = function (v) { var x = Math.round(v * 100) / 10; return String(Math.abs(x - Math.round(x)) < 1e-6 ? Math.round(x) : x); };
+    if (s.fam === 'H' || s.fam === 'I' || s.fam === 'C') { var D_ = s.d, B = s.bf, tw = Math.max(s.tw, 0.05), tf = Math.max(s.tf, 0.05), x0 = s.fam === 'C' ? -tw / 2 : -B / 2, x1 = s.fam === 'C' ? B - tw / 2 : B / 2;
+      d.poly([[x0, D_ / 2], [x1, D_ / 2], [x1, D_ / 2 - tf], [tw / 2, D_ / 2 - tf], [tw / 2, -D_ / 2 + tf], [x1, -D_ / 2 + tf], [x1, -D_ / 2], [x0, -D_ / 2], [x0, -D_ / 2 + tf], [s.fam === 'C' ? x0 : -tw / 2, -D_ / 2 + tf], [s.fam === 'C' ? x0 : -tw / 2, D_ / 2 - tf], [x0, D_ / 2 - tf]], 'CONC', false);
+      d.dim(x0, D_ / 2, x1, D_ / 2, 4 * k, mm(B), h).dim(x0, -D_ / 2, x0, D_ / 2, 4 * k, mm(D_), h);
+      d.text(x1 + 2 * k, 0, 'tw ' + mm(tw), h, 'DIMTXT').text(x1 + 2 * k, D_ / 2 - tf, 'tf ' + mm(tf), h, 'DIMTXT'); }
+    else if (s.fam === 'P') { var R1 = s.D / 2; d.circ(0, 0, R1, 'CONC').circ(0, 0, R1 - s.t, 'CONC'); d.dim(-R1, R1, R1, R1, 4 * k, 'Ø' + mm(s.D), h); d.text(R1 + 2 * k, 0, 't ' + mm(s.t), h, 'DIMTXT'); }
+    else if (s.fam === 'SHS' || s.fam === 'RHS') { var b2 = s.bf / 2, d2 = s.d / 2, t = s.t; d.rect(-b2, -d2, 2 * b2, 2 * d2, 'CONC').rect(-b2 + t, -d2 + t, 2 * b2 - 2 * t, 2 * d2 - 2 * t, 'CONC'); d.dim(-b2, d2, b2, d2, 4 * k, mm(s.bf), h).dim(-b2, -d2, -b2, d2, 4 * k, mm(s.d), h); d.text(b2 + 2 * k, 0, 't ' + mm(t), h, 'DIMTXT'); }
+    else if (s.fam === 'L') { var a = s.b, t2 = s.t; d.poly([[0, 0], [a, 0], [a, t2], [t2, t2], [t2, a], [0, a]], 'CONC', false); d.dim(0, 0, a, 0, -4 * k, mm(a), h).dim(0, 0, 0, a, 4 * k, mm(a), h); d.text(a + 2 * k, t2, 't ' + mm(t2), h, 'DIMTXT'); }
+    else if (s.fam === 'LC') { var H = s.d, Bb = s.bf, t3 = s.t, c = s.c || Math.min(Bb / 3, 2); d.poly([[Bb, H / 2 - c], [Bb, H / 2], [0, H / 2], [0, -H / 2], [Bb, -H / 2], [Bb, -H / 2 + c], [Bb - t3, -H / 2 + c], [Bb - t3, -H / 2 + t3], [t3, -H / 2 + t3], [t3, H / 2 - t3], [Bb - t3, H / 2 - t3], [Bb - t3, H / 2 - c]], 'CONC', false); d.dim(0, H / 2, Bb, H / 2, 4 * k, mm(Bb), h).dim(0, -H / 2, 0, H / 2, 4 * k, mm(H), h); d.text(Bb + 2 * k, 0, 't ' + mm(t3), h, 'DIMTXT'); }
+    else { var w2 = (s.bf || 10) / 2, h2 = (s.d || 10) / 2; d.rect(-w2, -h2, 2 * w2, 2 * h2, 'CONC'); d.text(0, 0, 'A = ' + RC.f(s.A, 1) + ' cm²', h, 'TEXT', 'middle'); }
+    var bb = d.bbox(); d.text((bb.x0 + bb.x1) / 2, bb.y0 - 3 * h, title || s.name, h * 1.3, 'TEXT', 'middle');
+    return d;
+  };
+  /* group assembly figure (v2.7.0): elevation of the vertical plane that holds the group's main (governing) member —
+     the truss it belongs to when there is one — with every member of that plane (thin), the group's members (bold, labelled)
+     and the main member in red; o.trusses = RC.findTrusses result. A horizontal group (purlins / beams) is drawn in plan. */
+  RC.steelGroupFig = function (gm, all, P, res, o) {
+    o = o || {}; var d = new RC.Drawing(), ids = {}; gm.forEach(function (m) { ids[m.id] = 1; }); if (!gm.length) return d;
+    var gv = gm.filter(function (m) { return m.id === o.gov; })[0] || gm[0], T = (o.trusses || []).filter(function (t) { return t.m.some(function (q) { return q.id === gv.id; }); })[0];
+    var hv = function (m) { var a = P(m.n1), b = P(m.n2); return [b.u - a.u, b.w - a.w, b.e - a.e]; }, v = hv(gv), hz = Math.hypot(v[0], v[1]);
+    var plan = !T && Math.abs(v[2]) < 0.15 * Math.max(hz, 1) && gm.every(function (m) { var q = hv(m); return Math.abs(q[2]) < 0.15 * Math.max(Math.hypot(q[0], q[1]), 1); });
+    var ang = T ? T.ang : hz > 1 ? Math.atan2(v[1], v[0]) : (function () { /* vertical main member: plane of its longest neighbour */ var best = null, bl = 0, a0 = P(gv.n1), b0 = P(gv.n2); (all || []).forEach(function (m) { if (m.id === gv.id) return; if (m.n1 !== gv.n1 && m.n2 !== gv.n1 && m.n1 !== gv.n2 && m.n2 !== gv.n2) return; var q = hv(m), L = Math.hypot(q[0], q[1]); if (L > bl) { bl = L; best = q; } }); return best ? Math.atan2(best[1], best[0]) : 0; })();
+    if (ang < 0) ang += Math.PI; var ca = Math.cos(ang), sa = Math.sin(ang), nu = -sa, nw = ca, g0 = P(gv.n1), off = nu * g0.u + nw * g0.w, tol = o.tol || 40;
+    var V = plan ? function (q) { return [q.u, -q.w]; } : function (q) { return [q.u * ca + q.w * sa, q.e]; };
+    var inPlane = plan ? function (m) { var a = P(m.n1), b = P(m.n2); return Math.abs(a.e - g0.e) < tol && Math.abs(b.e - g0.e) < tol; }
+      : function (m) { var a = P(m.n1), b = P(m.n2); return Math.abs(nu * a.u + nw * a.w - off) < tol && Math.abs(nu * b.u + nw * b.w - off) < tol; };
+    var vis = (all || []).filter(inPlane), pts = []; vis.forEach(function (m) { pts.push(V(P(m.n1)), V(P(m.n2))); }); if (!pts.length) pts.push(V(P(gv.n1)), V(P(gv.n2)));
+    var ext = Math.max(Math.max.apply(null, pts.map(function (q) { return q[0]; })) - Math.min.apply(null, pts.map(function (q) { return q[0]; })), Math.max.apply(null, pts.map(function (q) { return q[1]; })) - Math.min.apply(null, pts.map(function (q) { return q[1]; })), 100), th = Math.max(6, ext / 110);
+    var nIn = 0, lab = {};
+    vis.forEach(function (m) { var a = V(P(m.n1)), b = V(P(m.n2)), mine = ids[m.id], gov = m.id === gv.id, R = res && res[m.id]; if (mine) nIn++;
+      d.line(a[0], a[1], b[0], b[1], gov ? 'REBAR' : mine ? 'CONC' : m.rc ? 'GRID' : 'DIM');
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) d.circ(a[0], a[1], th * 0.5, gov ? 'REBAR' : mine ? 'CONC' : 'DIM', true);
+      if (!mine) return; var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, k = Math.round(mx / (th * 3)) + '_' + Math.round(my / (th * 1.5)); if (lab[k] && !gov) return; lab[k] = 1;
+      d.text(mx, my + th * 0.4, (m.label || m.id) + (gov && R ? ' (' + RC.f(R.ratio, 2) + ')' : ''), th * (gov ? 1.1 : 0.75), gov ? 'REBAR' : 'TEXT', 'middle'); });
+    /* joints of the plane */
+    var jn = {}; vis.forEach(function (m) { jn[m.n1] = jn[m.n2] = 1; }); Object.keys(jn).forEach(function (n) { var q = V(P(n)); d.circ(q[0], q[1], th * 0.18, 'DIM', true); });
+    var bb = d.bbox(); if (!plan) { d.dim(bb.x0, bb.y0 - th * 2, bb.x1, bb.y0 - th * 2, -th, undefined, th); }
+    d.text(bb.x0, bb.y0 - th * 6, (o.title || 'GROUP') + ' — ' + (plan ? 'PLAN at EL. ' + RC.f(g0.e / 100, 2) + ' m' : (T ? 'TRUSS ' + T.name + ' ELEVATION' : 'ELEVATION') + ' (plane ' + RC.f(ang * 180 / Math.PI, 0) + '°)') + ' · bold = group (' + nIn + ' of ' + gm.length + ' in this view) · red = main member ' + (gv.label || gv.id), th * 1.2, 'TEXT');
+    d._view = plan ? 'plan' : 'elev'; d._nIn = nIn;
+    return d;
+  };
+  /* key plan: all steel members (thin) with the group's members bold, main member red */
+  RC.steelGroupKey = function (gm, all, P, o) {
+    o = o || {}; var d = new RC.Drawing(), ids = {}; gm.forEach(function (m) { ids[m.id] = 1; });
+    var pts = []; (all || []).forEach(function (m) { if (m.rc) return; var a = P(m.n1), b = P(m.n2); pts.push([a.u, -a.w], [b.u, -b.w]); });
+    if (!pts.length) return d; var ext = Math.max(Math.max.apply(null, pts.map(function (q) { return q[0]; })) - Math.min.apply(null, pts.map(function (q) { return q[0]; })), Math.max.apply(null, pts.map(function (q) { return q[1]; })) - Math.min.apply(null, pts.map(function (q) { return q[1]; })), 100), th = Math.max(6, ext / 60);
+    (all || []).forEach(function (m) { if (m.rc || ids[m.id]) return; var a = P(m.n1), b = P(m.n2); if (Math.hypot(b.u - a.u, b.w - a.w) < 1) return; d.line(a.u, -a.w, b.u, -b.w, 'DIM'); });
+    gm.slice().sort(function (p1, p2) { return (p1.id === o.gov) - (p2.id === o.gov); }).forEach(function (m) { var a = P(m.n1), b = P(m.n2), gv = m.id === o.gov; if (Math.hypot(b.u - a.u, b.w - a.w) < 1) d.circ(a.u, -a.w, th * 0.3, gv ? 'REBAR' : 'CONC', true); else d.line(a.u, -a.w, b.u, -b.w, gv ? 'REBAR' : 'CONC');
+      if (gv) { d.circ((a.u + b.u) / 2, -(a.w + b.w) / 2, th * 0.9, 'REBAR', false); d.text((a.u + b.u) / 2 + th, -(a.w + b.w) / 2 + th, m.label || m.id, th, 'REBAR'); } });
+    var bb = d.bbox(); d.text(bb.x0, bb.y0 - th * 2, 'KEY PLAN — ' + (o.title || 'GROUP') + ' (bold) · main member (red)', th, 'TEXT');
+    return d;
+  };
 })(RC);
 
 /* ==== etabs.js ==== */
@@ -4196,6 +4267,22 @@ RC.comboHasLateral = function (c, S, seen) {
     if (s.D && s.TF && /TUBE|BOX/.test(sh)) return BX(s.D * L, (s.B || s.D) * L, s.TF * L, s.TW || s.TF);
     return null;
   };
+  /* v2.7.0 model geometry check (Model → ตรวจรูปทรงโมเดล): dangling member ends, duplicate / zero-length members,
+     members much longer than others of the same section (spikes). joints {id:[x,y,z] model units}, members [{id,j1,j2,name,story,sec,kind}] */
+  RC.modelGeomCheck = function (joints, members, supports, L) {
+    var use = {}, sup = {}, out = { free: [], dup: [], zero: [], long: [], n: members.length };
+    (supports || []).forEach(function (j) { sup[j] = 1; });
+    members.forEach(function (m) { use[m.j1] = (use[m.j1] || 0) + 1; use[m.j2] = (use[m.j2] || 0) + 1; });
+    var seen = {}, len = function (m) { var a = joints[m.j1], b = joints[m.j2]; return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 0; }, bySec = {};
+    members.forEach(function (m) { var k = Math.min(m.j1, m.j2) + '-' + Math.max(m.j1, m.j2), Lm = len(m), nm = (m.name || m.id) + (m.story ? '@' + m.story : '');
+      if (Lm < 1e-6) out.zero.push(nm); if (seen[k]) out.dup.push(nm + ' = ' + seen[k]); else seen[k] = nm;
+      [m.j1, m.j2].forEach(function (j) { if (use[j] === 1 && !sup[j]) out.free.push({ m: nm, j: j }); });
+      (bySec[(m.kind || '') + '|' + (m.sec || '')] = bySec[(m.kind || '') + '|' + (m.sec || '')] || []).push([nm, Lm]); });
+    Object.keys(bySec).forEach(function (k) { var a = bySec[k].map(function (q) { return q[1]; }).sort(function (x, y) { return x - y; }), med = a[Math.floor(a.length / 2)]; if (a.length < 5) return;
+      bySec[k].forEach(function (q) { if (q[1] > 3 * med && q[1] > 2 / (L || 1) * (L || 1)) out.long.push({ m: q[0], L: q[1], med: med }); }); });
+    out.ok = !out.free.length && !out.dup.length && !out.zero.length && !out.long.length;
+    return out;
+  };
   RC.e2kToSTD = function (E) {
     var L = E.L, F = E.F, joints = {}, jn = 0, jmap = {}, members = [], mmap = {}, out = [];
     var storyBelowN = function (s, n) { var k = s; for (var i = 0; i < (n || 1); i++) k = E.storyBelow[k] || k; return k; };
@@ -4205,12 +4292,25 @@ RC.comboHasLateral = function (c, S, seen) {
       jn++; jmap[key] = jn; joints[jn] = [P.x * L, z * L, -P.y * L]; return jn;
     };
     var secOf = {};
+    /* v2.7.0 brace orientation: ETABS writes LINE "D1" BRACE "I" "J" n with the I-end n stories BELOW and the J-end at the story
+       (v2.0.1–2.6.0 had them the other way → roof-truss diagonals became 7.6 m spikes). Every brace is checked against the joints of
+       the columns / beams: the orientation whose two ends land on existing joints wins (I-below by default). */
+    var XYZ = function (p, story) { var P = E.points[p]; return P ? [P.x, P.y, (E.storyZ[story] || 0) - (P.dz || 0)] : null; }, xyzKey = function (q) { return q ? q.map(function (v) { return Math.round(v * 1000) / 1000; }).join(',') : ''; }, known = {};
+    E.lineAssigns.forEach(function (a) { var ln = E.lines[a.l]; if (!ln || ln.type === 'BRACE' || (ln.type === 'COLUMN' && ln.i !== ln.j)) return; if (ln.type === 'BEAM') { known[xyzKey(XYZ(ln.i, a.story))] = 1; known[xyzKey(XYZ(ln.j, a.story))] = 1; } else { known[xyzKey(XYZ(ln.i, ln.n === 0 ? a.story : storyBelowN(a.story, ln.n || 1)))] = 1; known[xyzKey(XYZ(ln.j, a.story))] = 1; } });
+    var braceFix = { n: 0, alt: 0, loose: [] }; /* braces + columns with two different points */
+    var braceEnds = function (ln, a) {
+      if (!ln.n) return [[ln.i, a.story], [ln.j, a.story]];
+      var lo = storyBelowN(a.story, ln.n), opts = [[[ln.i, lo], [ln.j, a.story]], [[ln.j, lo], [ln.i, a.story]], [[ln.i, a.story], [ln.j, a.story]]];
+      var sc = opts.map(function (o) { return o.filter(function (e) { return known[xyzKey(XYZ(e[0], e[1]))]; }).length; }), best = 0; for (var k = 1; k < 3; k++) if (sc[k] > sc[best]) best = k;
+      braceFix.n++; if (best) braceFix.alt++; if (sc[best] < 2) braceFix.loose.push(a.l + '@' + a.story);
+      return opts[best];
+    };
     E.lineAssigns.forEach(function (a) {
       var ln = E.lines[a.l]; if (!ln) return;
       var j1, j2, kind;
-      if (ln.type === 'COLUMN') { j1 = J(ln.j, ln.n === 0 ? a.story : storyBelowN(a.story, ln.n || 1)); j2 = J(ln.i, a.story); kind = 'column'; } /* v2.0.1: n = 0 → both ends on the same story (points placed by DZ) */
+      if (ln.type === 'COLUMN') { if (ln.i === ln.j) { j1 = J(ln.i, ln.n === 0 ? a.story : storyBelowN(a.story, ln.n || 1)); j2 = J(ln.j, a.story); } else { var ce = braceEnds(ln, a); j1 = J(ce[0][0], ce[0][1]); j2 = J(ce[1][0], ce[1][1]); } kind = 'column'; } /* v2.0.1: n = 0 → both ends on the same story (points placed by DZ); v2.7.0 two different points: I-end below, J-end at the story (checked by connectivity) */
       else if (ln.type === 'BEAM') { j1 = J(ln.i, a.story); j2 = J(ln.j, a.story); kind = 'beam'; }
-      else { j1 = J(ln.j, ln.n ? storyBelowN(a.story, ln.n) : a.story); j2 = J(ln.i, a.story); kind = 'brace'; }
+      else { var be = braceEnds(ln, a); j1 = J(be[0][0], be[0][1]); j2 = J(be[1][0], be[1][1]); kind = 'brace'; }
       if (!j1 || !j2 || j1 === j2) return;
       var id = members.length + 1, s = E.sections[a.sec] || {}, sh = String(s.shape || '').toUpperCase();
       var D = s.D || s.T3 || 0.5, B = s.B || s.T2 || D;
@@ -4298,7 +4398,8 @@ RC.comboHasLateral = function (c, S, seen) {
     var memByName = {}; members.forEach(function (m) { memByName[m.name + '@' + m.story] = m.id; });
     var svc = combos.filter(function (c) { return c.by === 'name' && (/yes/i.test(c.service || '') || /^\s*(S\d|SERV|SLS|WSD)/i.test(c.title)); }).map(function (c) { return c.id; });
     var slabInfo = []; E.areaAssigns.forEach(function (a) { var sx = E.slabSections[a.sec], ar = E.areas[a.a]; if (!sx || !ar || !sx.t || ar.type !== 'FLOOR') return; var bx = areaBox(a.a, a.story); if (!bx) return; slabInfo.push({ area: a.a, sec: sx.name, story: a.story, y: bx.z, x: [bx.x0, bx.x1], z: [-bx.y1, -bx.y0], t: sx.t * L * 100 }); });
-    var info = { slabs: slabInfo, jmap: jmap, mmap: memByName, members: members, caseId: caseId, patId: patId, fc: fc, combos: combos, comboMeta: E.combos, svc: svc, units: E.units, program: E.program, nStories: E.stories.length - 1 };
+    var geom = RC.modelGeomCheck(joints, members, sup.map(function (q) { return q.j; }), L); geom.brace = braceFix;
+    var info = { geom: geom, slabs: slabInfo, jmap: jmap, mmap: memByName, members: members, caseId: caseId, patId: patId, fc: fc, combos: combos, comboMeta: E.combos, svc: svc, units: E.units, program: E.program, nStories: E.stories.length - 1 };
     return { text: out.join('\n'), info: info };
   };
   function fx(v) { return (Math.round(v * 1e6) / 1e6).toString(); }
@@ -4704,6 +4805,429 @@ RC.comboHasLateral = function (c, S, seen) {
     D.text(Lx / 2, y0 - tb - 32, 'Base TOP  X: ' + RC.barTxt(R.base.top.sel, bLy) + '  ·  Y: ' + RC.barTxt(R.base.top.sel, bLx), 9, 'TEXT', 'middle');
     D.dim(Lx + tw + 30, y0, Lx + tw + 30, y0 + H, 14, RC.mm(H)); D.text(Lx / 2, y0 + H + 40, 'SECTION A-A', 14, 'TEXT', 'middle');
     return D;
+  };
+})(RC);
+
+/* ==== pack.js ==== */
+/* v2.7.0 Drawing Set sheet layout — several drawings on one sheet, paper + scale per drawing,
+   Auto mode that packs drawings onto the fewest / smallest sheets (MaxRects bin packing, best short side fit)
+   and a manual mode (user assigns every drawing to a sheet; positions are packed inside that sheet).
+   Units: paper mm for packing; drawings are in model cm, placed on the sheet at their own scale 1:S. */
+(function (RC) {
+  'use strict';
+  RC.PACK = { gap: 8, cap: 9, papers: ['A3', 'A2', 'A1', 'A0'] };
+  /* usable drawing area of one sheet in paper mm (company frame = StructDetailing title block, simple = RC.sheet) */
+  RC.sheetArea = function (paper, frame) {
+    var P = RC.PAPER[paper] || RC.PAPER.A3;
+    if ((frame || 'company') === 'company') { var k = P[1] / 594; return { w: (RC.TB.BW - 12) * k, h: (RC.TB.H - 12) * k }; }
+    return { w: P[0] - 20 - 6, h: P[1] - 20 - 28 - 6 };
+  };
+  /* footprint of a drawing (bbox w × h in cm) at scale 1:S on paper, incl. caption + gap (mm) */
+  RC.partFoot = function (w, h, S) { var g = RC.PACK.gap; return { w: w * 10 / S + g, h: h * 10 / S + RC.PACK.cap + g }; };
+  /* finest standard scale (from start) at which the drawing fits the sheet area; 0 = does not fit even at the coarsest */
+  RC.partScale = function (w, h, A, start) {
+    var L = RC.SCALES.filter(function (s) { return s >= (start || 10); });
+    for (var i = 0; i < L.length; i++) { var f = RC.partFoot(w, h, L[i]); if (f.w <= A.w + 1e-6 && f.h <= A.h + 1e-6) return L[i]; }
+    return 0;
+  };
+  /* ---- MaxRects bin (origin top-left, y down) ---- */
+  function Bin(W, H) { this.W = W; this.H = H; this.free = [{ x: 0, y: 0, w: W, h: H }]; this.used = []; }
+  Bin.prototype.find = function (w, h) {
+    var best = null;
+    this.free.forEach(function (f) { if (w <= f.w + 1e-6 && h <= f.h + 1e-6) { var ss = Math.min(f.w - w, f.h - h), ls = Math.max(f.w - w, f.h - h); if (!best || ss < best.ss - 1e-6 || (Math.abs(ss - best.ss) < 1e-6 && (ls < best.ls - 1e-6 || (Math.abs(ls - best.ls) < 1e-6 && f.y + f.x * 1e-3 < best.y + best.x * 1e-3)))) best = { x: f.x, y: f.y, ss: ss, ls: ls }; } });
+    return best;
+  };
+  Bin.prototype.place = function (r) {
+    var nf = [];
+    this.free.forEach(function (f) {
+      if (r.x >= f.x + f.w - 1e-6 || r.x + r.w <= f.x + 1e-6 || r.y >= f.y + f.h - 1e-6 || r.y + r.h <= f.y + 1e-6) { nf.push(f); return; }
+      if (r.x > f.x + 1e-6) nf.push({ x: f.x, y: f.y, w: r.x - f.x, h: f.h });
+      if (r.x + r.w < f.x + f.w - 1e-6) nf.push({ x: r.x + r.w, y: f.y, w: f.x + f.w - r.x - r.w, h: f.h });
+      if (r.y > f.y + 1e-6) nf.push({ x: f.x, y: f.y, w: f.w, h: r.y - f.y });
+      if (r.y + r.h < f.y + f.h - 1e-6) nf.push({ x: f.x, y: r.y + r.h, w: f.w, h: f.y + f.h - r.y - r.h });
+    });
+    this.free = nf.filter(function (a, i) { return !nf.some(function (b, j) { return j !== i && a.x >= b.x - 1e-6 && a.y >= b.y - 1e-6 && a.x + a.w <= b.x + b.w + 1e-6 && a.y + a.h <= b.y + b.h + 1e-6 && (j < i || a.w !== b.w || a.h !== b.h || a.x !== b.x || a.y !== b.y); }); });
+    this.used.push(r);
+  };
+  RC.PackBin = Bin;
+  /* pack footprints [{i,w,h}] into one sheet area; returns placed [{i,x,y,w,h}] or null if any does not fit */
+  RC.packOne = function (fp, A) { var b = new Bin(A.w, A.h); for (var n = 0; n < fp.length; n++) { var q = fp[n], p = b.find(q.w, q.h); if (!p) return null; b.place({ i: q.i, x: p.x, y: p.y, w: q.w, h: q.h }); } return b.used; };
+  /* pack many footprints onto sheets of one paper: global best-fit over all open sheets (order 'tight' = big first) */
+  RC.packMany = function (fp, A, order) {
+    var list = fp.slice(); if (order !== 'keep') list.sort(function (a, b) { return b.w * b.h - a.w * a.h || b.h - a.h; });
+    var bins = [];
+    list.forEach(function (q) {
+      if (q.w > A.w + 1e-6 || q.h > A.h + 1e-6) { var ob = new Bin(A.w, A.h); ob.over = true; ob.used.push({ i: q.i, x: 0, y: 0, w: q.w, h: q.h }); ob.free = []; bins.push(ob); return; }
+      var best = null, bi = -1;
+      bins.forEach(function (b, k) { if (b.over) return; var p = b.find(q.w, q.h); if (p && (order === 'keep' ? bi < 0 : (!best || p.ss < best.ss - 1e-6 || (Math.abs(p.ss - best.ss) < 1e-6 && p.ls < best.ls)))) { best = p; bi = k; } });
+      if (bi < 0) { bins.push(new Bin(A.w, A.h)); bi = bins.length - 1; best = bins[bi].find(q.w, q.h); }
+      bins[bi].place({ i: q.i, x: best.x, y: best.y, w: q.w, h: q.h });
+    });
+    return bins.map(function (b) { return { used: b.used, over: !!b.over }; });
+  };
+  function paperAreaM2(p) { var P = RC.PAPER[p]; return P[0] * P[1] / 1e6; }
+  function useOf(items, A) { var s = 0; items.forEach(function (q) { s += q.w * q.h; }); return s / (A.w * A.h); }
+  /* smallest paper (from list) whose area holds all footprints of one sheet */
+  function shrink(fp, papers, frame) { for (var i = 0; i < papers.length; i++) { var A = RC.sheetArea(papers[i], frame), u = RC.packOne(fp, A); if (u) return { paper: papers[i], used: u, A: A }; } return null; }
+  /* parts: [{w,h (cm), sc:'auto'|number}] · o: {paper:'auto'|'A3'…, refPaper, scale:'auto'|n, start, frame, order:'tight'|'keep'}
+     → {sheets:[{paper, items:[{i,S,x,y,w,h}], use, over}], area (m²), n, warn[]} */
+  RC.autoLayout = function (parts, o) {
+    o = o || {}; var frame = o.frame || 'company', autoP = !o.paper || o.paper === 'auto', papers = (o.papers || RC.PACK.papers).filter(function (p) { return RC.PAPER[p]; });
+    var cand = autoP ? papers : [o.paper], ref = autoP ? (o.refPaper || 'A3') : o.paper, warn = [];
+    /* 1. scale of every drawing: fixed, or the finest scale that fits the reference paper (bigger paper if it does not) */
+    var S = parts.map(function (q, i) {
+      var fx = q.sc && q.sc !== 'auto' ? +q.sc : (o.scale && o.scale !== 'auto' ? +o.scale : 0); if (fx) return fx;
+      var s = RC.partScale(q.w, q.h, RC.sheetArea(ref, frame), o.start);
+      if (!s && autoP) for (var k = papers.indexOf(ref) + 1; k < papers.length && !s; k++) s = RC.partScale(q.w, q.h, RC.sheetArea(papers[k], frame), o.start);
+      if (!s) { s = RC.SCALES[RC.SCALES.length - 1]; warn.push('แบบที่ ' + (i + 1) + ' ใหญ่เกินกระดาษที่ 1:' + s); }
+      return s;
+    });
+    var fp = parts.map(function (q, i) { var f = RC.partFoot(q.w, q.h, S[i]); return { i: i, w: f.w, h: f.h }; });
+    /* 2. try every candidate paper, shrink each sheet to the smallest paper that still holds it (paper Auto) */
+    var best = null;
+    cand.forEach(function (P) {
+      var A = RC.sheetArea(P, frame);
+      if (autoP && fp.some(function (q) { return q.w > A.w + 1e-6 || q.h > A.h + 1e-6; }) && P !== cand[cand.length - 1]) return;
+      var sh = RC.packMany(fp, A, o.order).map(function (b) {
+        var items = b.used, paper = P, AA = A;
+        if (autoP && !b.over) { var r = shrink(items.map(function (q) { return { i: q.i, w: q.w, h: q.h }; }).sort(function (a, c) { return c.w * c.h - a.w * a.h; }), papers.slice(0, papers.indexOf(P) + 1), frame); if (r) { paper = r.paper; items = r.used; AA = r.A; } }
+        return { paper: paper, items: items.map(function (q) { return { i: q.i, S: S[q.i], x: q.x, y: q.y, w: q.w, h: q.h }; }), use: useOf(items, AA), over: b.over };
+      });
+      var area = sh.reduce(function (a, q) { return a + paperAreaM2(q.paper); }, 0);
+      if (!best || area < best.area - 1e-9 || (Math.abs(area - best.area) < 1e-9 && sh.length < best.sheets.length)) best = { sheets: sh, area: area };
+    });
+    best.sheets.forEach(function (q) { q.items.sort(function (a, b) { return a.i - b.i; }); });
+    best.sheets.sort(function (a, b) { return a.items[0].i - b.items[0].i; });
+    best.n = best.sheets.length; best.warn = warn; best.scales = S; return best;
+  };
+  /* manual: asg[i] = {sh: sheet number (1…), sc} · sheetPaper[sh] = 'auto'|'A1'… · drawings without a sheet are auto-packed after */
+  RC.manualLayout = function (parts, asg, sheetPaper, o) {
+    o = o || {}; var frame = o.frame || 'company', papers = (o.papers || RC.PACK.papers), warn = [], groups = {}, rest = [];
+    parts.forEach(function (q, i) { var a = asg[i]; if (a && +a.sh > 0) (groups[+a.sh] = groups[+a.sh] || []).push(i); else rest.push(i); });
+    var out = [];
+    Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+      var ids = groups[n], pp = (sheetPaper && sheetPaper[n]) || o.paper || 'auto', autoP = pp === 'auto', ref = autoP ? (o.refPaper || 'A3') : pp;
+      var S = ids.map(function (i) { var a = asg[i] || {}, fx = a.sc && a.sc !== 'auto' ? +a.sc : (o.scale && o.scale !== 'auto' ? +o.scale : 0); return fx || RC.partScale(parts[i].w, parts[i].h, RC.sheetArea(ref, frame), o.start) || RC.SCALES[RC.SCALES.length - 1]; });
+      var fp = ids.map(function (i, k) { var f = RC.partFoot(parts[i].w, parts[i].h, S[k]); return { i: i, w: f.w, h: f.h, S: S[k] }; });
+      var tryP = autoP ? papers : [pp], done = null, fixedOf = function (i) { var a = asg[i] || {}; return a.sc && a.sc !== 'auto' ? +a.sc : (o.scale && o.scale !== 'auto' ? +o.scale : 0); };
+      /* auto-scale drawings: the finest common scale (from start) at which every drawing of this sheet fits together, on the smallest paper */
+      for (var t = 0; t < tryP.length && !done; t++) { var A = RC.sheetArea(tryP[t], frame), SL = RC.SCALES.filter(function (q) { return q >= (o.start || 10); });
+        for (var si = 0; si < SL.length && !done; si++) { var S2 = ids.map(function (i, k) { return fixedOf(i) || Math.max(SL[si], S[k]); }), fp2 = ids.map(function (i, k) { var f = RC.partFoot(parts[i].w, parts[i].h, S2[k]); return { i: i, w: f.w, h: f.h, S: S2[k] }; }), u = RC.packOne(fp2, A);
+          if (u) { done = { paper: tryP[t], used: u, A: A }; fp = fp2; } } }
+      if (!done) { /* does not fit: pack in order and spill the rest onto continuation sheets */
+        var P0 = autoP ? papers[papers.length - 1] : pp, A0 = RC.sheetArea(P0, frame), bins = RC.packMany(fp, A0, 'keep');
+        warn.push('แผ่นที่ ' + n + ': แบบไม่พอดีกระดาษ ' + P0 + ' → แยกเป็น ' + bins.length + ' แผ่น');
+        bins.forEach(function (b, k) { out.push({ no: n, part: k, paper: P0, items: b.used.map(function (q) { return { i: q.i, S: fp.filter(function (z) { return z.i === q.i; })[0].S, x: q.x, y: q.y, w: q.w, h: q.h }; }), use: useOf(b.used, A0), over: b.over || true }); });
+        return;
+      }
+      out.push({ no: n, paper: done.paper, items: done.used.map(function (q) { return { i: q.i, S: fp.filter(function (z) { return z.i === q.i; })[0].S, x: q.x, y: q.y, w: q.w, h: q.h }; }), use: useOf(done.used, done.A), over: false });
+    });
+    if (rest.length) { var L = RC.autoLayout(rest.map(function (i) { return Object.assign({}, parts[i], { sc: (asg[i] || {}).sc }); }), o); L.sheets.forEach(function (s) { s.items.forEach(function (q) { q.i = rest[q.i]; }); s.auto = true; out.push(s); }); warn = warn.concat(L.warn); }
+    return { sheets: out, n: out.length, area: out.reduce(function (a, q) { return a + paperAreaM2(q.paper); }, 0), warn: warn };
+  };
+  /* one sheet holding several drawings: parts [{d, t, S, x, y}] (x, y = top-left of the footprint in mm inside the usable area)
+     o: {paper, frame, info, sheetNo, total, project}. Model space is true size for the most common scale on the sheet. */
+  RC.sheetMulti = function (parts, o) {
+    o = o || {}; var paper = o.paper || 'A3', P = RC.PAPER[paper] || RC.PAPER.A3, frame = o.frame || 'company', cnt = {};
+    parts.forEach(function (q) { cnt[q.S] = (cnt[q.S] || 0) + 1; });
+    var Sref = +Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || b - a; })[0] || 50, u = Sref / 10, d = new RC.Drawing(), one = Object.keys(cnt).length === 1, A, g = RC.PACK.gap;
+    var titles = parts.map(function (q) { return q.t; });
+    if (frame === 'company') {
+      A = RC.companyTitleBlock(d, paper, u, Object.assign({}, o.info || {}, { scale: one ? Sref : 0, scaleText: one ? '' : 'AS SHOWN (' + paper + ')', no: o.sheetNo, total: o.total, titles: titles }));
+    } else {
+      var W = P[0] * u, H = P[1] * u, m = 10 * u, tb = 28 * u, th = 3.5 * u, ts = 2.5 * u, yA = m + tb * 0.62, yB = m + tb * 0.25;
+      d.rect(0, 0, W, H, 'DIM'); d.rect(m, m, W - 2 * m, H - 2 * m, 'CONC'); d.line(m, m + tb, W - m, m + tb, 'CONC'); [0.45, 0.65, 0.8].forEach(function (r) { d.line(m + (W - 2 * m) * r, m, m + (W - 2 * m) * r, m + tb, 'CONC'); });
+      d.text(m + 4 * u, yA, titles.length > 1 ? titles[0] + ' +' + (titles.length - 1) : titles[0] || '', th, 'TEXT'); d.text(m + 4 * u, yB, titles.slice(1, 4).join(' · '), ts, 'TEXT');
+      d.text(m + (W - 2 * m) * 0.47, yA, 'PROJECT', ts, 'TEXT'); d.text(m + (W - 2 * m) * 0.47, yB, o.project || '-', ts, 'TEXT');
+      d.text(m + (W - 2 * m) * 0.67, yA, one ? 'SCALE 1:' + Sref : 'SCALE AS SHOWN', th, 'TEXT'); d.text(m + (W - 2 * m) * 0.67, yB, 'PAPER ' + paper + ' (' + P[0] + '×' + P[1] + ' mm)', ts, 'TEXT');
+      d.text(m + (W - 2 * m) * 0.82, yA, o.sheetNo || 'S-1', th, 'TEXT'); d.text(m + (W - 2 * m) * 0.82, yB, 'Bobo RC Design Center', ts, 'TEXT');
+      A = { x0: m + 3 * u, y0: m + tb + 3 * u, x1: W - m - 3 * u, y1: H - m - 3 * u };
+    }
+    parts.forEach(function (q) {
+      var bb = q.d.bbox(), k = Sref / q.S, dw = (bb.x1 - bb.x0) * 10 / q.S, dh = (bb.y1 - bb.y0) * 10 / q.S;
+      var left = A.x0 + (q.x + g / 2) * u, top = A.y1 - (q.y + g / 2) * u;
+      d.add(q.d, left - bb.x0 * k, top - bb.y1 * k, k);
+      var cx = left + dw * u / 2, cy = top - dh * u - 4.2 * u, tt = String(q.t || ''), wt = Math.min(dw, tt.length * 3.2 * 0.62);
+      d.text(cx, cy, tt, 3.2 * u, 'TEXT', 'middle'); d.line(cx - wt * u / 2, cy - 0.9 * u, cx + wt * u / 2, cy - 0.9 * u, 'TEXT');
+      d.text(cx, cy - 3.6 * u, 'SCALE 1:' + q.S, 2.3 * u, 'TEXT', 'middle');
+    });
+    d.scale = Sref; d.paper = paper; d.area = A; d.multi = parts.length; d.scales = Object.keys(cnt).map(Number);
+    return d;
+  };
+})(RC);
+
+/* ==== cutlist.js ==== */
+/* v2.7.0 Bar Cut List (บัญชีตัดเหล็ก) — every bar of a member gets a bar mark, shape code, bent dimensions,
+   cut length, count and weight; long bars are split at the stock length (10 m) with tension laps;
+   two output formats: table (HTML / drawing) and assembly drawings with the bar marks at their real positions.
+   Lengths in cm (outer dimensions, no bend deduction), weights kg. Hooks ACI 318-19 §25.3: 90° = 12db,
+   tie / stirrup 135° = 6db ≥ 7.5 cm, cross-tie 90° end = 6db. Laps: column compression §25.5.5.1 (0.071 fy db ≥ 300 mm),
+   beam tension lap Class B = 1.3 ld (Table 25.4.2.3 simplified, ψt = 1.3 top bars). */
+(function (RC) {
+  'use strict';
+  var f = RC.f;
+  RC.CUT = { stock: 1000, round: 1 };
+  RC.SHAPES = { '00': 'Straight (ตรง)', '11': 'L-bar 90° (งอฉาก 1 ด้าน)', '21': 'U-bar / C-bar 90° (งอฉาก 2 ด้าน)', '51': 'Closed tie 135° (ปลอกปิด)', '99': 'Cross tie 135°/90° (เหล็กยึดขวาง)' };
+  var up = function (v) { return Math.ceil(v / RC.CUT.round - 1e-9) * RC.CUT.round; };
+  RC.hook90 = function (bar) { return up(12 * RC.bar(bar).d); };
+  RC.hook135 = function (bar) { return up(Math.max(6 * RC.bar(bar).d, 7.5)); };
+  RC.lapC = function (bar, fy) { var db = RC.bar(bar).d * 10, fyM = (fy || 4000) / 10.197; return Math.ceil(Math.max(300, 0.071 * fyM * db) / 50) * 5; };
+  RC.ldT = function (bar, fc, fy, top) { var db = RC.bar(bar).d * 10, fcM = Math.min((fc || 240) / 10.197, 69), fyM = (fy || 4000) / 10.197, k = db <= 20 ? 2.1 : 1.7; return Math.max(300, fyM * (top ? 1.3 : 1) / (k * Math.sqrt(fcM)) * db) / 10; };
+  RC.lapT = function (bar, fc, fy, top) { return Math.ceil(Math.max(30, 1.3 * RC.ldT(bar, fc, fy, top)) / 5) * 5; };
+  /* cut length of a shape (cm) */
+  RC.shapeLen = function (code, D, bar) {
+    if (code === '00') return D.A; if (code === '11') return D.A + D.B; if (code === '21') return D.A + D.B + D.C;
+    if (code === '51') return 2 * (D.A + D.B) + 2 * RC.hook135(bar); if (code === '99') return D.A + RC.hook135(bar) + up(Math.max(6 * RC.bar(bar).d, 7.5));
+    return D.A || 0;
+  };
+  function row(o) { o.D = o.D || {}; Object.keys(o.D).forEach(function (k) { o.D[k] = up(o.D[k]); }); o.len = RC.shapeLen(o.code, o.D, o.bar); o.wt1 = o.len / 100 * RC.bar(o.bar).w; return o; }
+  /* split a horizontal bar longer than the stock length into pieces with laps: code 00 / 11 / 21 (hooks hL / hR at the ends) */
+  function splitH(o, H, hL, hR, lap, x1) {
+    var stock = RC.CUT.stock, tot = H + (hL || 0) + (hR || 0);
+    if (tot <= stock) { var c = hL && hR ? '21' : hL || hR ? '11' : '00', D = c === '21' ? { A: hL, B: H, C: hR } : c === '11' ? (hL ? { A: hL, B: H } : { A: H, B: hR }) : { A: H }; return [row(Object.assign({}, o, { code: c, D: D, x1: x1, x2: x1 + H }))]; }
+    var k = Math.ceil((tot - lap) / (stock - lap) - 1e-9), hp = (H + (k - 1) * lap) / k, out = [];
+    while (true) { var ok = true; for (var i = 0; i < k; i++) { if (hp + (i === 0 ? hL || 0 : 0) + (i === k - 1 ? hR || 0 : 0) > stock + 1e-6) ok = false; } if (ok) break; k++; hp = (H + (k - 1) * lap) / k; }
+    for (var j = 0; j < k; j++) { var a = j === 0 ? hL : 0, b = j === k - 1 ? hR : 0, cc = a && b ? '21' : a || b ? '11' : '00', DD = cc === '21' ? { A: a, B: hp, C: b } : cc === '11' ? (a ? { A: a, B: hp } : { A: hp, B: b }) : { A: hp };
+      out.push(row(Object.assign({}, o, { code: cc, D: DD, x1: x1 + j * (hp - lap), x2: x1 + j * (hp - lap) + hp, piece: (j + 1) + '/' + k, lap: lap }))); }
+    return out;
+  }
+  /* number of cross ties needed on one face with nb bars (ACI 318-19 §25.7.2.3: every corner + alternate bar, no bar > 150 mm clear from a supported one) */
+  RC.crossTies = function (nb, clear) { if (nb <= 2) return 0; if (clear > 15) return nb - 2; return Math.max(0, Math.ceil((nb - 4) / 3 - 1e-9)); };
+  function mark(list, label) { var n = 0, seen = {}; list.forEach(function (r) { var sig = [r.bar, r.code, JSON.stringify(r.D), r.role].join('|'); if (!seen[sig]) seen[sig] = ++n; r.no = seen[sig]; r.mk = (n < 0 ? '' : '') + (r.no < 10 ? '0' : '') + r.no; r.mark = label + '-' + r.mk; }); return list; }
+  /* ---------------- COLUMN STACK ----------------
+     st = {label, ftgH (cm, optional), segs:[{storey, H (storey height cm), B, D, cover, reb:{bar,n,nY,nZ}, tie:{bar,s}, fy, fc}]} */
+  RC.cutColumn = function (S) {
+    var rows = [], segs = S.segs || [], y = 0, cvF = 7.5;
+    segs.forEach(function (g, i) {
+      var bar = g.reb.bar, db = RC.bar(bar).d, c = g.cover || 4, first = i === 0, last = i === segs.length - 1, lap = last ? 0 : RC.lapC(bar, g.fy);
+      var below = first && S.ftgH ? Math.max(0, S.ftgH - cvF - 2 * RC.bar(bar).d) : 0, V = below + g.H + (last ? -c : lap), hB = first && S.ftgH ? RC.hook90(bar) : 0, hT = last ? RC.hook90(bar) : 0;
+      var code = hB && hT ? '21' : hB || hT ? '11' : '00', D = code === '21' ? { A: hB, B: V, C: hT } : code === '11' ? (hB ? { A: hB, B: V } : { A: V, B: hT }) : { A: V };
+      rows.push(row({ role: 'main', seg: i, bar: bar, n: g.reb.n, code: code, D: D, y1: y - below, y2: y + g.H + (last ? -c : lap), pos: 'เหล็กยืน (main) ชั้น ' + (g.storey || i + 1) + (lap ? ' + ต่อทาบ ' + lap + ' cm' : '') + (hB ? ' + งอเข้าฐานราก' : '') + (hT ? ' + งอปลายบน' : '') }));
+      var tb = g.tie.bar, nT = RC.nBars(g.H, g.tie.s), Ao = g.B - 2 * c, Bo = g.D - 2 * c;
+      rows.push(row({ role: 'tie', seg: i, bar: tb, n: nT, code: '51', D: { A: Ao, B: Bo }, y1: y, y2: y + g.H, pos: 'ปลอกเสา ชั้น ' + (g.storey || i + 1) + ' @' + Math.round(g.tie.s * 10) + ' mm' }));
+      var e = c + RC.bar(tb).d + db / 2, nY = g.reb.nY || Math.max(2, Math.round(g.reb.n / 4) + 1), nZ = g.reb.nZ || Math.max(2, g.reb.n / 2 - nY + 2);
+      var spY = nY > 1 ? (g.B - 2 * e) / (nY - 1) - db : 0, spZ = nZ > 1 ? (g.D - 2 * e) / (nZ - 1) - db : 0, cY = RC.crossTies(nY, spY), cZ = RC.crossTies(nZ, spZ);
+      if (cY) rows.push(row({ role: 'ct', seg: i, dir: 'y', cnt: cY, bar: tb, n: nT * cY, code: '99', D: { A: Bo }, y1: y, y2: y + g.H, pos: 'เหล็กยึดขวาง (cross tie) ' + cY + ' เส้น/ชุด ขนานด้าน D ชั้น ' + (g.storey || i + 1) }));
+      if (cZ) rows.push(row({ role: 'ct', seg: i, dir: 'z', cnt: cZ, bar: tb, n: nT * cZ, code: '99', D: { A: Ao }, y1: y, y2: y + g.H, pos: 'เหล็กยึดขวาง (cross tie) ' + cZ + ' เส้น/ชุด ขนานด้าน B ชั้น ' + (g.storey || i + 1) }));
+      g.y0 = y; g.nY = nY; g.nZ = nZ; y += g.H;
+    });
+    return { kind: 'column', label: S.label, segs: segs, ftgH: S.ftgH || 0, rows: mark(rows, S.label) };
+  };
+  /* ---------------- BEAM LINE ----------------
+     L = {label, spans:[beam results R (b,h,L,cover,fc,fy,loc,zones,stirrup)], sup:[support widths cm], curt} */
+  RC.cutBeam = function (Ln) {
+    var sp = Ln.spans, n = sp.length, sup = Ln.sup || [], A = RC.beamLineBars(sp, Ln.curt, sup), xs = A.xs, rows = [], R0 = sp[0], c = (R0.cover || 4);
+    var w = function (j) { return +sup[j] || 0; }, xL = -w(0) / 2 + c, xR = A.total + w(n) / 2 - c, fc = R0.fc, fy = R0.fy;
+    var T = A.topCont, hT = RC.hook90(T.bar);
+    splitH({ role: 'top', bar: T.bar, n: T.n, pos: 'เหล็กบนต่อเนื่อง (top cont.) ตลอดแนว' }, xR - xL, hT, hT, RC.lapT(T.bar, fc, fy, true), xL).forEach(function (r) { rows.push(r); });
+    A.topExtra.forEach(function (E) {
+      var a = E.sup === 0 ? xL : E.x1, b = E.sup === n ? xR : E.x2, hl = E.sup === 0 ? RC.hook90(E.bar) : 0, hr = E.sup === n ? RC.hook90(E.bar) : 0;
+      splitH({ role: 'topx', bar: E.bar, n: E.n, sup: E.sup, pos: 'เหล็กบนเสริมที่ฐานรองรับ ' + (E.sup + 1) + (E.type === 'E' ? ' (ริม)' : ' (กลาง)') }, b - a, hl, hr, RC.lapT(E.bar, fc, fy, true), a).forEach(function (r) { rows.push(r); });
+    });
+    A.bot.forEach(function (Bt, i) {
+      var C = Bt.cont, a = i === 0 ? xL : Math.max(xs[i] - w(i) / 2 + c, xs[i] + w(i) / 2 - 15), b = i === n - 1 ? xR : Math.min(xs[i + 1] + w(i + 1) / 2 - c, xs[i + 1] - w(i + 1) / 2 + 15), hl = i === 0 ? RC.hook90(C.bar) : 0, hr = i === n - 1 ? RC.hook90(C.bar) : 0;
+      splitH({ role: 'bot', span: i, bar: C.bar, n: C.n, pos: 'เหล็กล่างหลัก span ' + (i + 1) + ' (ฝังเข้าฐานรองรับ ≥ 15 cm, ACI §9.7.3.8.2)' }, b - a, hl, hr, RC.lapT(C.bar, fc, fy, false), a).forEach(function (r) { rows.push(r); });
+      if (Bt.extra) rows.push(row({ role: 'botx', span: i, bar: Bt.extra.bar, n: Bt.extra.n, code: '00', D: { A: Bt.extra.x2 - Bt.extra.x1 }, x1: Bt.extra.x1, x2: Bt.extra.x2, pos: 'เหล็กล่างเสริม span ' + (i + 1) }));
+      var R = sp[i], Lc = Math.max(10, R.L - w(i) / 2 - w(i + 1) / 2), z = R.zones || {}, cnt = 0, by = {};
+      [['L', 0.25], ['M', 0.5], ['R', 0.25]].forEach(function (q) { var Z = z[q[0]] || { s: 20 }, nz = Math.ceil(Lc * q[1] / Math.max(Z.s || 20, 5) - 1e-9) + (q[0] === 'R' ? 1 : 0), bar = Z.bar || R.stirrup || 'RB9', legs = Z.legs || 2, key = bar + '|' + legs; by[key] = by[key] || { bar: bar, legs: legs, n: 0, s: [] }; by[key].n += nz; by[key].s.push(q[0] + ' @' + Math.round((Z.s || 20) * 10)); cnt += nz; });
+      Object.keys(by).forEach(function (k) { var q = by[k], Ao = R.b - 2 * c, Bo = R.h - 2 * c, nc = Math.floor(q.legs / 2), n1 = q.legs % 2;
+        rows.push(row({ role: 'stir', span: i, bar: q.bar, n: q.n, code: '51', D: { A: Ao, B: Bo }, x1: xs[i] + w(i) / 2, x2: xs[i + 1] - w(i + 1) / 2, pos: 'ปลอกคาน span ' + (i + 1) + ' (' + q.s.join(', ') + ' mm)' }));
+        if (nc > 1) rows.push(row({ role: 'stir2', span: i, bar: q.bar, n: q.n * (nc - 1), code: '51', D: { A: Math.max(10, Ao / 3), B: Bo }, x1: xs[i], x2: xs[i + 1], pos: 'ปลอกใน (inner tie) ' + q.legs + ' ขา span ' + (i + 1) }));
+        if (n1) rows.push(row({ role: 'stir1', span: i, bar: q.bar, n: q.n, code: '99', D: { A: Bo }, x1: xs[i], x2: xs[i + 1], pos: 'ขาปลอกเดี่ยว (single leg) span ' + (i + 1) })); });
+    });
+    return { kind: 'beam', label: Ln.label, spans: sp, sup: sup, xs: xs, total: A.total, xL: xL, xR: xR, rows: mark(rows, Ln.label) };
+  };
+  /* ---------------- FOOTING (B × L × H, AB = bars along B, AL = bars along L) ---------------- */
+  RC.cutFooting = function (F) {
+    var c = F.cover || 7.5, rows = [], leg = function (bar) { return Math.min(Math.max(RC.hook90(bar), 15), Math.max(10, F.H - 2 * c)); };
+    if (F.AB) rows.push(row({ role: 'fB', bar: F.AB.bar, n: F.AB.n || RC.nBars(F.L - 2 * c, F.AB.s), code: '21', D: { A: leg(F.AB.bar), B: F.B - 2 * c, C: leg(F.AB.bar) }, pos: 'เหล็กล่างแนว B (AB) @' + Math.round((F.AB.s || 0) * 10) + ' mm' }));
+    if (F.AL) rows.push(row({ role: 'fL', bar: F.AL.bar, n: F.AL.n || RC.nBars(F.B - 2 * c, F.AL.s), code: '21', D: { A: leg(F.AL.bar), B: F.L - 2 * c, C: leg(F.AL.bar) }, pos: 'เหล็กล่างแนว L (AL) @' + Math.round((F.AL.s || 0) * 10) + ' mm' }));
+    return { kind: 'footing', label: F.label, B: F.B, L: F.L, H: F.H, cover: c, rows: mark(rows, F.label) };
+  };
+  /* ---------------- PILE CAP (L along x, B along z, h; flex [{dir:'x'|'z', bar, n}]) ---------------- */
+  RC.cutPileCap = function (P) {
+    var c = 7.5, rows = [], leg = Math.max(10, P.h - 2 * c);
+    (P.flex || []).forEach(function (F, i) { var x = (F.dir || (i ? 'z' : 'x')) === 'x'; rows.push(row({ role: x ? 'fB' : 'fL', bar: F.bar, n: F.n, code: '21', D: { A: leg, B: (x ? P.L : P.B) - 2 * c, C: leg }, pos: 'เหล็กล่างแนว ' + (x ? 'x (L)' : 'z (B)') + ' งอขึ้นข้างฐาน' })); });
+    return { kind: 'pilecap', label: P.label, B: P.L, L: P.B, H: P.h, cover: c, rows: mark(rows, P.label) };
+  };
+  /* ---------------- SLAB PANEL (S short, L long span c/c, t; R.mom with edge keys) ---------------- */
+  RC.cutSlab = function (R) {
+    var K = RC.slabMarks(R), S = R.S, L = R.L, t = R.t, c = 2, rows = [], hk = Math.max(5, t - 2 * c);
+    if (K.O) rows.push(row({ role: 'O', bar: K.O.bar, n: RC.nBars(L, K.O.s), code: '00', D: { A: S }, pos: 'O ล่างแนวช่วงสั้น @' + Math.round(K.O.s * 10) }));
+    if (K.P) rows.push(row({ role: 'P', bar: K.P.bar, n: RC.nBars(S, K.P.s), code: '00', D: { A: L }, pos: 'P ล่างแนวช่วงยาว @' + Math.round(K.P.s * 10) }));
+    (R.mom || []).forEach(function (o) {
+      if (!o.top || !o.des || !o.des.sel) return; var e = o.k.split('-')[2] || '', sel = o.des.sel, span = o.dir === 'short' ? S : L, edgeL = o.dir === 'short' ? L : S;
+      if (o.cont && !/^[WS]$/.test(e)) return; /* continuous edge: bar owned by the panel on its W / S side */
+      if (o.cont) rows.push(row({ role: 'top', edge: e, dir: o.dir, bar: sel.bar, n: RC.nBars(edgeL, sel.s), code: '00', D: { A: 2 * 0.3 * span }, pos: (o.dir === 'short' ? 'Q' : 'R') + ' บนต่อเนื่องขอบ ' + e + ' (0.3L สองข้าง)' }));
+      else rows.push(row({ role: 'top', edge: e, dir: o.dir, bar: sel.bar, n: RC.nBars(edgeL, sel.s), code: '11', D: { A: 0.2 * span + 10, B: hk }, pos: (o.dir === 'short' ? 'M' : 'N') + ' บนขอบไม่ต่อเนื่อง ' + e + ' (0.2L + งอลง)' }));
+    });
+    return { kind: 'slab', label: R.label, S: S, L: L, t: t, shortAlongX: R.shortAlongX, rows: mark(rows, R.label) };
+  };
+  /* ---------------- WATER TANK (walls + base) ---------------- */
+  RC.cutTank = function (R) {
+    var T = R.T, rows = [], c = 5, tw = T.tw, Hh = T.H * 100, base = (T.tb || 30);
+    (R.walls || []).forEach(function (Wl, i) { var Lw = (i === 0 ? T.Lx : T.Ly) * 100, d = Wl.design;
+      [['vOut', 'V นอก'], ['vIn', 'V ใน']].forEach(function (q) { var s = d[q[0]] && d[q[0]].sel; if (s) rows.push(row({ role: 'wv', bar: s.bar, n: 2 * RC.nBars(Lw, s.s), code: '11', D: { A: Hh + base - 2 * c, B: RC.hook90(s.bar) }, pos: q[1] + ' ผนัง' + (i ? 'ด้านสั้น' : 'ด้านยาว') + ' ×2 ผนัง' })); });
+      [['hOut', 'H นอก'], ['hIn', 'H ใน']].forEach(function (q) { var s = d[q[0]] && d[q[0]].sel; if (s) splitH({ role: 'wh', bar: s.bar, n: 2 * RC.nBars(Hh, s.s), pos: q[1] + ' ผนัง' + (i ? 'ด้านสั้น' : 'ด้านยาว') + ' ×2 ผนัง' }, Lw + 2 * tw - 2 * c, RC.hook90(s.bar), RC.hook90(s.bar), RC.lapT(s.bar, R.fc, R.fy, false), 0).forEach(function (r) { rows.push(r); }); });
+    });
+    var bx = T.Lx * 100 + 2 * tw + 2 * (T.proj || 0), by = T.Ly * 100 + 2 * tw + 2 * (T.proj || 0);
+    ['bot', 'top'].forEach(function (q) { var s = R.base && R.base[q] && R.base[q].sel; if (!s) return; [[bx, by, 'X'], [by, bx, 'Y']].forEach(function (z) { splitH({ role: 'base', bar: s.bar, n: RC.nBars(z[1] - 2 * c, s.s), pos: 'พื้นถัง ' + q.toUpperCase() + ' แนว ' + z[2] }, z[0] - 2 * c, 0, 0, RC.lapT(s.bar, R.fc, R.fy, false), 0).forEach(function (r) { rows.push(r); }); }); });
+    return { kind: 'tank', label: R.label, rows: mark(rows, R.label) };
+  };
+  /* merge identical members (same rows) → nm = number of members */
+  RC.cutMerge = function (list) {
+    var map = {}, out = [];
+    list.forEach(function (C) { var sig = C.kind + '|' + C.rows.map(function (r) { return [r.role, r.bar, r.n, r.code, JSON.stringify(r.D)].join(','); }).join(';');
+      if (map[sig]) { map[sig].nm++; map[sig].labels.push(C.label); return; } C.nm = 1; C.labels = [C.label]; map[sig] = C; out.push(C); });
+    return out;
+  };
+  /* totals per bar size + stock bars needed (first-fit decreasing from stock length) */
+  RC.cutSummary = function (list, stock) {
+    stock = stock || RC.CUT.stock; var by = {};
+    list.forEach(function (C) { C.rows.forEach(function (r) { var q = by[r.bar] = by[r.bar] || { bar: r.bar, n: 0, len: 0, wt: 0, pieces: [] }, N = r.n * (C.nm || 1); q.n += N; q.len += N * r.len / 100; q.wt += N * r.wt1; for (var i = 0; i < N && q.pieces.length < 20000; i++) q.pieces.push(r.len); }); });
+    return Object.keys(by).sort(function (a, b) { return RC.bar(a).d - RC.bar(b).d || a.localeCompare(b); }).map(function (k) {
+      var q = by[k], bins = []; q.pieces.sort(function (a, b) { return b - a; }).forEach(function (p) { if (p > stock) { bins.push(p); return; } for (var i = 0; i < bins.length; i++) if (bins[i] + p <= stock + 1e-6) { bins[i] += p; return; } bins.push(p); });
+      var used = q.pieces.reduce(function (a, p) { return a + p; }, 0) / 100; q.stock = bins.length; q.waste = bins.length ? 1 - used / (bins.length * stock / 100) : 0; q.stockWt = bins.length * stock / 100 * RC.bar(k).w; delete q.pieces; return q;
+    });
+  };
+  /* ---------------- shape sketch (SVG for the HTML table) ---------------- */
+  RC.shapeSVG = function (r) {
+    var P = { '00': [[6, 18], [84, 18]], '11': [[6, 6], [6, 26], [84, 26]], '21': [[6, 6], [6, 26], [84, 26], [84, 6]], '51': [[20, 6], [70, 6], [70, 30], [20, 30], [20, 6], [30, 14]], '99': [[14, 10], [10, 20], [80, 20], [80, 10]] }[r.code] || [[6, 18], [84, 18]];
+    var t = function (x, y, s) { return '<text x="' + x + '" y="' + y + '" font-size="8" fill="#555">' + s + '</text>'; }, D = r.D, lab = '';
+    if (r.code === '00') lab = t(36, 14, 'A=' + D.A); else if (r.code === '11') lab = (D.A > D.B || !D.B ? t(-1, 18, '') : '') + t(10, 15, (D.A >= D.B ? 'B=' + D.B : 'A=' + D.A)) + t(34, 34, (D.A >= D.B ? 'A=' + D.A : 'B=' + D.B));
+    else if (r.code === '21') lab = t(9, 14, 'A=' + D.A) + t(34, 34, 'B=' + D.B) + t(60, 14, 'C=' + D.C); else if (r.code === '51') lab = t(30, 3, '') + t(36, 27, 'A=' + D.A) + t(72, 20, 'B=' + D.B); else if (r.code === '99') lab = t(34, 32, 'A=' + D.A);
+    return '<svg width="96" height="38" viewBox="-2 0 96 38"><polyline points="' + P.map(function (p) { return p.join(','); }).join(' ') + '" fill="none" stroke="#c02020" stroke-width="1.6"/>' + lab + '</svg>';
+  };
+  /* shape sketch in a drawing (cm units, box w × h) */
+  function shapeDraw(d, r, x, y, w, h) {
+    var m = 4, X0 = x + m, X1 = x + w - m, Y0 = y + m, Y1 = y + h - m, ly = 'REBAR', th = 7;
+    if (r.code === '00') { d.line(X0, (Y0 + Y1) / 2, X1, (Y0 + Y1) / 2, ly); }
+    else if (r.code === '11') { if (r.D.A < r.D.B) { d.line(X0, Y0, X1, Y0, ly).line(X1, Y0, X1, Y1, ly); } else { d.line(X0, Y1, X0, Y0, ly).line(X0, Y0, X1, Y0, ly); } }
+    else if (r.code === '21') { d.line(X0, Y1, X0, Y0, ly).line(X0, Y0, X1, Y0, ly).line(X1, Y0, X1, Y1, ly); }
+    else if (r.code === '51') { var cx = (X0 + X1) / 2, a = Math.min(w, h * 1.6) / 2 - m; d.rect(cx - a, Y0, 2 * a, Y1 - Y0, ly); d.line(cx - a, Y1, cx - a + 6, Y1 - 6, ly).line(cx - a + 3, Y1, cx - a + 9, Y1 - 6, ly); }
+    else { d.line(X0 + 4, Y1 - 4, X0, (Y0 + Y1) / 2, ly).line(X0, (Y0 + Y1) / 2, X1, (Y0 + Y1) / 2, ly).line(X1, (Y0 + Y1) / 2, X1, Y1 - 4, ly); }
+    void th;
+  }
+  /* ---------------- cut list table as a drawing ---------------- */
+  RC.drawCutTable = function (list, title, sum) {
+    var d = new RC.Drawing(), cols = [['MEMBER', 150], ['MARK', 90], ['BAR', 60], ['SHAPE', 110], ['CODE', 45], ['A', 55], ['B', 55], ['C', 55], ['No./MEM', 65], ['MEM', 45], ['TOTAL No.', 70], ['CUT L (m)', 70], ['TOT L (m)', 75], ['WEIGHT (kg)', 85], ['POSITION', 330]], RH = 34, xs = [0];
+    cols.forEach(function (c) { xs.push(xs[xs.length - 1] + c[1]); }); var W = xs[xs.length - 1], y = 0;
+    d.text(0, 46, title || 'BAR CUT LIST — บัญชีตัดเหล็ก', 20, 'TEXT');
+    d.text(0, 22, 'Lengths = outer dimensions (cm), cut length = A+B+C (+ hooks 135° for ties), stock ' + RC.CUT.stock / 100 + ' m · ACI 318-19 §25.3 hooks, §25.5 laps', 10, 'TEXT');
+    var hdr = function () { cols.forEach(function (c, i) { d.text(xs[i] + c[1] / 2, y - RH / 2 - 4, c[0], 10, 'TEXT', 'middle'); }); d.line(0, y - RH, W, y - RH, 'CONC'); y -= RH; };
+    var y0 = y; hdr(); var tw = 0;
+    list.forEach(function (C) {
+      C.rows.forEach(function (r, k) {
+        var N = r.n * (C.nm || 1), wt = N * r.wt1; tw += wt;
+        var cells = [k === 0 ? C.labels.length > 2 ? C.labels[0] + ' (+' + (C.labels.length - 1) + ')' : C.labels.join(',') : '', r.mark, r.bar, '', r.code, r.D.A != null ? f(r.D.A, 0) : '', r.D.B != null ? f(r.D.B, 0) : '', r.D.C != null ? f(r.D.C, 0) : '', r.n, C.nm || 1, N, f(r.len / 100, 2), f(N * r.len / 100, 2), f(wt, 1), (r.piece ? '[' + r.piece + '] ' : '') + r.pos];
+        cells.forEach(function (t, i) { if (t === '' || t == null) return; d.text(i === 14 ? xs[i] + 6 : xs[i] + cols[i][1] / 2, y - RH / 2 - 4, String(t), 10, i === 1 ? 'REBAR' : 'TEXT', i === 14 ? 'start' : 'middle'); });
+        shapeDraw(d, r, xs[3] + 4, y - RH + 3, cols[3][1] - 8, RH - 6);
+        d.line(0, y - RH, W, y - RH, k === C.rows.length - 1 ? 'CONC' : 'DIM'); y -= RH;
+      });
+    });
+    d.text(xs[13] - 6, y - RH / 2 - 4, 'TOTAL', 11, 'TEXT', 'end'); d.text(xs[13] + cols[13][1] / 2, y - RH / 2 - 4, f(tw, 1), 11, 'TEXT', 'middle'); y -= RH;
+    d.rect(0, y, W, y0 - y, 'CONC'); xs.slice(1, -1).forEach(function (x) { d.line(x, y0, x, y + RH, 'DIM'); });
+    if (sum && sum.length) { /* summary per bar size */
+      y -= 40; d.text(0, y, 'SUMMARY BY BAR SIZE — สรุปตามขนาดเหล็ก (stock ' + RC.CUT.stock / 100 + ' m)', 14, 'TEXT'); y -= 14;
+      var sc = [['BAR', 80], ['No. OF BARS', 100], ['TOTAL L (m)', 110], ['WEIGHT (kg)', 110], ['STOCK BARS', 110], ['WASTE %', 90]], sx = [0]; sc.forEach(function (c) { sx.push(sx[sx.length - 1] + c[1]); });
+      var top = y; sc.forEach(function (c, i) { d.text(sx[i] + c[1] / 2, y - 22, c[0], 10, 'TEXT', 'middle'); }); y -= 30; d.line(0, y, sx[6], y, 'CONC');
+      sum.forEach(function (q) { [q.bar, q.n, f(q.len, 1), f(q.wt, 1), q.stock, f(q.waste * 100, 1)].forEach(function (t, i) { d.text(sx[i] + sc[i][1] / 2, y - 20, String(t), 10, 'TEXT', 'middle'); }); y -= 28; d.line(0, y, sx[6], y, 'DIM'); });
+      d.rect(0, y, sx[6], top - y, 'CONC'); sx.slice(1, -1).forEach(function (x) { d.line(x, top, x, y, 'DIM'); });
+    }
+    return d;
+  };
+  /* ---------------- assembly drawings: member with every bar and its mark bubble ---------------- */
+  function bub(d, x, y, mk, tx, ty) { if (tx != null) d.line(x, y, tx, ty, 'DIM'); d.circ(tx != null ? tx : x, ty != null ? ty : y, 9, 'DIM'); d.text(tx != null ? tx : x, (ty != null ? ty : y) - 3.5, mk, 9, 'REBAR', 'middle'); }
+  function miniTable(d, C, x, y) {
+    var cols = [['MARK', 46], ['BAR', 46], ['SHAPE', 84], ['A', 40], ['B', 40], ['C', 40], ['No.', 40], ['L (m)', 52], ['kg', 52]], xs = [x], RH = 26; cols.forEach(function (c) { xs.push(xs[xs.length - 1] + c[1]); });
+    var top = y; cols.forEach(function (c, i) { d.text(xs[i] + c[1] / 2, y - 17, c[0], 9, 'TEXT', 'middle'); }); y -= RH; d.line(x, y, xs[xs.length - 1], y, 'CONC');
+    var seen = {}; C.rows.forEach(function (r) { if (seen[r.mk]) { seen[r.mk].n += r.n; return; } seen[r.mk] = Object.assign({}, r); }); /* copy: never change the member's own rows */
+    Object.keys(seen).sort().forEach(function (k) { var r = seen[k]; [r.mk, r.bar, '', r.D.A != null ? f(r.D.A, 0) : '', r.D.B != null ? f(r.D.B, 0) : '', r.D.C != null ? f(r.D.C, 0) : '', r.n, f(r.len / 100, 2), f(r.n * r.wt1, 1)].forEach(function (t, i) { if (t !== '') d.text(xs[i] + cols[i][1] / 2, y - 17, String(t), 9, i === 0 ? 'REBAR' : 'TEXT', 'middle'); });
+      shapeDraw(d, r, xs[2] + 3, y - RH + 2, cols[2][1] - 6, RH - 4); y -= RH; d.line(x, y, xs[xs.length - 1], y, 'DIM'); });
+    d.rect(x, y, xs[xs.length - 1] - x, top - y, 'CONC'); xs.slice(1, -1).forEach(function (q) { d.line(q, top, q, y, 'DIM'); });
+    return y;
+  }
+  RC.drawCutAssembly = function (C) {
+    var d = new RC.Drawing(), title = 'BAR CUT LIST / ASSEMBLY — ' + (C.labels && C.labels.length ? C.labels.join(', ') : C.label) + ((C.nm || 1) > 1 ? ' (' + C.nm + ' MEMBERS)' : ''), bx = 0;
+    if (C.kind === 'column') {
+      var B = C.segs[0].B, H = C.segs.reduce(function (a, g) { return a + g.H; }, 0), x = 0;
+      d.text(0, H + 70, title, 16, 'TEXT');
+      if (C.ftgH) { d.rect(-80, -C.ftgH, B + 160, C.ftgH, 'CONC'); d.text(B + 85, -C.ftgH / 2 - 4, 'FOOTING', 9, 'TEXT'); }
+      C.segs.forEach(function (g, i) { d.rect(x + (B - g.B) / 2, g.y0, g.B, g.H, 'CONC'); d.line(x - 40, g.y0 + g.H, x + B + 40, g.y0 + g.H, 'GRID'); d.text(x - 44, g.y0 + g.H - 4, String(g.storey || i + 1), 9, 'TEXT', 'end'); });
+      var side = 0;
+      C.rows.forEach(function (r) { var g = C.segs[r.seg], c = (g.cover || 4) + 1, xl = (B - g.B) / 2 + c + (r.seg % 2) * 3, xr = (B + g.B) / 2 - c - (r.seg % 2) * 3;
+        if (r.role === 'main') { [xl, xr].forEach(function (xx, k) { d.line(xx, r.y1, xx, r.y2, 'REBAR'); var hk = r.code !== '00'; if (hk && r.D.A && (r.code === '21' || r.D.A < r.D.B)) d.line(xx, r.y1, xx + (k ? 1 : -1) * Math.min(r.D.A, 40), r.y1, 'REBAR'); if (r.code === '21' || (r.code === '11' && r.D.A > r.D.B)) d.line(xx, r.y2, xx + (k ? -1 : 1) * Math.min(r.code === '21' ? r.D.C : r.D.B, 40), r.y2, 'REBAR'); }); bub(d, xl, (r.y1 + r.y2) / 2 + 20, r.mk, -60, (r.y1 + r.y2) / 2 + 20); }
+        else if (r.role === 'tie') { for (var yy = r.y1 + 5; yy < r.y2; yy += Math.max(g.tie.s, 5) * 2) d.line((B - g.B) / 2 + 2, yy, (B + g.B) / 2 - 2, yy, 'STIR'); bub(d, (B + g.B) / 2 - 2, r.y1 + g.H * 0.35, r.mk, B + 60, r.y1 + g.H * 0.35); }
+        else if (r.role === 'ct') { bub(d, B / 2, r.y1 + g.H * (0.55 + (r.dir === 'z' ? 0.12 : 0)), r.mk, B + 60, r.y1 + g.H * (0.55 + (r.dir === 'z' ? 0.12 : 0))); }
+        side++; });
+      /* typical section of the first storey with tie / cross tie marks */
+      var g0 = C.segs[0], sx = B + 150, sy = Math.min(H * 0.5, 200), cv = g0.cover || 4;
+      d.text(sx, sy + g0.D + 30, 'SECTION (STOREY ' + (g0.storey || 1) + ')', 11, 'TEXT');
+      d.rect(sx, sy, g0.B, g0.D, 'CONC'); d.rect(sx + cv, sy + cv, g0.B - 2 * cv, g0.D - 2 * cv, 'STIR');
+      var e = cv + 1.5, ny = g0.nY || 2, nz = g0.nZ || 2;
+      for (var a = 0; a < ny; a++) for (var b = 0; b < nz; b++) if (a === 0 || b === 0 || a === ny - 1 || b === nz - 1) d.circ(sx + e + a * (g0.B - 2 * e) / (ny - 1), sy + e + b * (g0.D - 2 * e) / (nz - 1), Math.max(1, RC.bar(g0.reb.bar).d / 2), 'REBAR', true);
+      C.rows.filter(function (r) { return r.seg === 0; }).forEach(function (r, k) {
+        if (r.role === 'main') bub(d, sx + e, sy + e, r.mk, sx - 30, sy - 20);
+        else if (r.role === 'tie') bub(d, sx + g0.B - cv, sy + g0.D / 2, r.mk, sx + g0.B + 30, sy + g0.D / 2);
+        else if (r.role === 'ct') { var mid = r.dir === 'y' ? sx + g0.B / 2 : sx + cv; if (r.dir === 'y') d.line(mid, sy + cv, mid, sy + g0.D - cv, 'STIR'); else d.line(sx + cv, sy + g0.D / 2, sx + g0.B - cv, sy + g0.D / 2, 'STIR'); bub(d, r.dir === 'y' ? mid : sx + g0.B / 2, r.dir === 'y' ? sy + g0.D * 0.3 : sy + g0.D / 2, r.mk, sx + g0.B + 30, sy + g0.D + 10 + k * 22); } });
+      bx = sx + g0.B + 90; miniTable(d, C, bx, Math.max(H, 260)); return d;
+    }
+    if (C.kind === 'beam') {
+      var h = Math.max.apply(null, C.spans.map(function (R) { return R.h; })), sup = C.sup, xs = C.xs, tot = C.total, lvl = { top: h - 6, topx: h - 14, bot: 6, botx: 14 };
+      d.text(C.xL, h + 120, title, 16, 'TEXT');
+      d.rect(C.xL - 4, 0, C.xR - C.xL + 8, h, 'CONC'); xs.forEach(function (x, j) { var w = +sup[j] || 30; d.rect(x - w / 2, -60, w, h + 120, 'CONC'); d.line(x, -80, x, h + 90, 'GRID'); });
+      var tierCount = {};
+      C.rows.forEach(function (r) {
+        if (r.role === 'top' || r.role === 'topx' || r.role === 'bot' || r.role === 'botx') {
+          var t = (tierCount[r.role] = (tierCount[r.role] || 0) + 1), y = lvl[r.role] + (r.role.indexOf('top') === 0 ? -1 : 1) * ((t - 1) % 2) * 3, dn = r.role.indexOf('top') === 0 ? -1 : 1;
+          d.line(r.x1, y, r.x2, y, 'REBAR'); if (r.code === '21' || (r.code === '11' && r.D.A < (r.D.B || 0))) d.line(r.x1, y, r.x1, y + dn * Math.min(r.D.A, h - 12), 'REBAR'); if (r.code === '21' || (r.code === '11' && r.D.A >= (r.D.B || 0))) d.line(r.x2, y, r.x2, y + dn * Math.min(r.code === '21' ? r.D.C : r.D.B, h - 12), 'REBAR');
+          var xm = (r.x1 + r.x2) / 2 + (t % 3) * 25, yb = r.role.indexOf('top') === 0 ? h + 30 + (r.role === 'topx' ? 28 : 0) + ((t - 1) % 2) * 0 : -30 - (r.role === 'botx' ? 28 : 0);
+          bub(d, xm, y, r.mk, xm, yb);
+        } else if (r.role === 'stir') { for (var x = r.x1 + 5; x < r.x2; x += 25) d.line(x, 3, x, h - 3, 'STIR'); bub(d, r.x1 + 40, h / 2, r.mk, r.x1 + 40, -95); }
+        else bub(d, (r.x1 + r.x2) / 2 + 30, h / 2, r.mk, (r.x1 + r.x2) / 2 + 30, -95);
+      });
+      var R0 = C.spans[0], sx2 = C.xR + 120, cv2 = R0.cover || 4; d.text(sx2, h + 30, 'SECTION', 11, 'TEXT'); d.rect(sx2, 0, R0.b, R0.h, 'CONC'); d.rect(sx2 + cv2, cv2, R0.b - 2 * cv2, R0.h - 2 * cv2, 'STIR');
+      C.rows.filter(function (r) { return r.role === 'stir' && r.span === 0; }).slice(0, 1).forEach(function (r) { bub(d, sx2 + R0.b - cv2, R0.h / 2, r.mk, sx2 + R0.b + 30, R0.h / 2); });
+      miniTable(d, C, C.xL, -140); return d;
+    }
+    if (C.kind === 'footing' || C.kind === 'pilecap') {
+      var Bf = C.B, Lf = C.L, Hf = C.H, cf = C.cover;
+      d.text(0, Lf + 60, title, 16, 'TEXT'); d.rect(0, 0, Bf, Lf, 'CONC'); d.text(Bf / 2, -26, 'PLAN', 11, 'TEXT', 'middle');
+      C.rows.forEach(function (r, k) {
+        if (r.role === 'fB') { for (var i = 0; i < 5; i++) { var yy = cf + i * (Lf - 2 * cf) / 4; d.line(cf, yy, Bf - cf, yy, 'REBAR'); } bub(d, Bf * 0.3, cf, r.mk, Bf * 0.3, -50); }
+        else { for (var j = 0; j < 5; j++) { var xx = cf + j * (Bf - 2 * cf) / 4; d.line(xx, cf, xx, Lf - cf, 'REBAR'); } bub(d, Bf - cf, Lf * 0.6, r.mk, Bf + 40, Lf * 0.6); }
+        void k; });
+      var sx3 = Bf + 120; d.text(sx3, Hf + 40, 'SECTION', 11, 'TEXT'); d.rect(sx3, 0, Bf, Hf, 'CONC');
+      C.rows.filter(function (r) { return r.role === 'fB'; }).forEach(function (r) { d.line(sx3 + cf, cf + r.D.A, sx3 + cf, cf, 'REBAR').line(sx3 + cf, cf, sx3 + Bf - cf, cf, 'REBAR').line(sx3 + Bf - cf, cf, sx3 + Bf - cf, cf + r.D.C, 'REBAR'); bub(d, sx3 + Bf / 2, cf, r.mk, sx3 + Bf / 2, -40); });
+      miniTable(d, C, 0, -110); return d;
+    }
+    if (C.kind === 'slab') {
+      var X = C.shortAlongX ? C.S : C.L, Y = C.shortAlongX ? C.L : C.S;
+      d.text(0, Y + 60, title, 16, 'TEXT'); d.rect(0, 0, X, Y, 'CONC');
+      C.rows.forEach(function (r, k) {
+        var alongX = (r.role === 'O' && C.shortAlongX) || (r.role === 'P' && !C.shortAlongX) || (r.role === 'top' && ((r.dir === 'short') === !!C.shortAlongX));
+        if (r.role === 'O' || r.role === 'P') { var p = alongX ? Y * (r.role === 'O' ? 0.45 : 0.55) : X * (r.role === 'O' ? 0.45 : 0.55); if (alongX) d.line(5, p, X - 5, p, 'REBAR'); else d.line(p, 5, p, Y - 5, 'REBAR'); bub(d, alongX ? X * 0.3 : p, alongX ? p : Y * 0.3, r.mk, alongX ? X * 0.3 : p + 30, alongX ? p + 30 : Y * 0.3); }
+        else { var e = r.edge, Lt = r.D.A, xx1, yy1, xx2, yy2; if (e === 'W') { xx1 = 0; xx2 = Math.min(Lt / (r.code === '00' ? 2 : 1), X); yy1 = yy2 = Y * 0.7; } else if (e === 'E') { xx2 = X; xx1 = X - Lt; yy1 = yy2 = Y * 0.7; } else if (e === 'S') { yy1 = 0; yy2 = Math.min(Lt / (r.code === '00' ? 2 : 1), Y); xx1 = xx2 = X * 0.7; } else { yy2 = Y; yy1 = Y - Lt; xx1 = xx2 = X * 0.7; }
+          d.line(xx1, yy1, xx2, yy2, 'REBAR'); bub(d, (xx1 + xx2) / 2, (yy1 + yy2) / 2, r.mk, (xx1 + xx2) / 2 + 25, (yy1 + yy2) / 2 + 25 + k * 4); }
+      });
+      miniTable(d, C, 0, -60); return d;
+    }
+    d.text(0, 40, title, 16, 'TEXT'); miniTable(d, C, 0, 0); return d;
+  };
+  /* ---------------- HTML table ---------------- */
+  RC.cutTableHTML = function (list, sum, esc) {
+    esc = esc || function (s) { return String(s); };
+    var h = '<table class="rep"><tr><th>Member</th><th>Mark</th><th>Bar</th><th>Shape</th><th>Code</th><th>A</th><th>B</th><th>C</th><th>No./member</th><th>Members</th><th>Total No.</th><th>Cut L (m)</th><th>Total L (m)</th><th>Weight (kg)</th><th>Position</th></tr>', tw = 0;
+    list.forEach(function (C) { C.rows.forEach(function (r, k) { var N = r.n * (C.nm || 1), wt = N * r.wt1; tw += wt;
+      h += '<tr' + (k === 0 ? ' style="border-top:2px solid #888"' : '') + '><td style="text-align:left">' + (k === 0 ? esc(C.labels.join(', ')) : '') + '</td><td><b>' + esc(r.mark) + '</b></td><td>' + r.bar + '</td><td>' + RC.shapeSVG(r) + '</td><td>' + r.code + '</td><td>' + (r.D.A != null ? f(r.D.A, 0) : '') + '</td><td>' + (r.D.B != null ? f(r.D.B, 0) : '') + '</td><td>' + (r.D.C != null ? f(r.D.C, 0) : '') + '</td><td>' + r.n + '</td><td>' + (C.nm || 1) + '</td><td>' + N + '</td><td>' + f(r.len / 100, 2) + '</td><td>' + f(N * r.len / 100, 2) + '</td><td>' + f(wt, 1) + '</td><td style="text-align:left">' + (r.piece ? '[' + r.piece + '] ' : '') + esc(r.pos) + '</td></tr>'; }); });
+    h += '<tr><th colspan="13">Total</th><th>' + f(tw, 1) + '</th><th></th></tr></table>';
+    if (sum) h += '<h3>สรุปตามขนาดเหล็ก (stock ' + RC.CUT.stock / 100 + ' m)</h3><table class="rep"><tr><th>Bar</th><th>No. of bars</th><th>Total L (m)</th><th>Weight (kg)</th><th>Stock bars</th><th>Stock weight (kg)</th><th>Waste %</th></tr>' + sum.map(function (q) { return '<tr><td>' + q.bar + '</td><td>' + q.n + '</td><td>' + f(q.len, 1) + '</td><td>' + f(q.wt, 1) + '</td><td>' + q.stock + '</td><td>' + f(q.stockWt, 1) + '</td><td>' + f(q.waste * 100, 1) + '</td></tr>'; }).join('') + '</table>';
+    return h;
+  };
+  RC.cutCSV = function (list) {
+    var L = [['Member', 'Mark', 'Bar', 'Code', 'A', 'B', 'C', 'No/member', 'Members', 'Total No', 'Cut L (m)', 'Total L (m)', 'Weight (kg)', 'Position'].join(',')];
+    list.forEach(function (C) { C.rows.forEach(function (r) { var N = r.n * (C.nm || 1); L.push(['"' + C.labels.join(' ') + '"', r.mark, r.bar, r.code, r.D.A != null ? r.D.A : '', r.D.B != null ? r.D.B : '', r.D.C != null ? r.D.C : '', r.n, C.nm || 1, N, (r.len / 100).toFixed(2), (N * r.len / 100).toFixed(2), (N * r.wt1).toFixed(1), '"' + (r.piece ? '[' + r.piece + '] ' : '') + r.pos + '"'].join(',')); }); });
+    return L.join('\n');
   };
 })(RC);
 
@@ -5352,7 +5876,19 @@ RC.comboHasLateral = function (c, S, seen) {
         { x: '<b>3) เหล็กเสริมแบบ จำนวนเส้น-ขนาด @ระยะ</b> ① จำนวนเส้น n = ปัดขึ้น(L / s) + 1 โดย L = ความยาวที่เหล็กกระจายตัว, s = ระยะเรียง (ระยะจริงจึงไม่เกิน @ ที่เขียน) ② ฐานราก: ตาราง S2-01 และแบบขยาย <b>AB : 13-DB12 @175</b> ③ พื้น: Slab Layout, แบบเหล็กบน+ล่าง, รูปตัดพื้น, Slab Section และตาราง O P M N Q R — n คิดตามความยาวด้านของแผ่นที่เหล็กกระจาย (เหล็กวิ่งด้านสั้นกระจายตลอดด้านยาว) ④ เสา: ปลอกต่อชั้น <b>15-RB9 @250</b> (L = ความสูงชั้น) ทั้งตารางเสา รูปด้านเสา และรูปตัด ⑤ คาน: เหล็กยืน <b>2-DB12</b>, ปลอก <b>S2: 13-2L-RB9 @200</b> (มีอยู่แล้ว) ⑥ Pile cap: <b>4-DB16 @150 (x)</b> ⑦ ถังน้ำ: ผนัง V/H ทั้งผิวในผิวนอก และพื้นฐานทั้ง X และ Y. หมายเหตุใต้แบบอธิบาย n-DBxx @s ทุกแผ่น' },
         { x: '<b>ตัวอย่างจริง (ไฟล์ sample.std)</b> ① พื้น S1-1 ขนาด 4.00 × 5.00 m (S = 400, L = 500 cm), t = 120 mm: O = DB10 @22.5 cm วิ่งด้านสั้น กระจายตลอด L = 500 → n = ปัดขึ้น(500 / 22.5 = 22.2) + 1 = 23 + 1 = <b>24-DB10 @225</b>; P = DB10 @22.5 กระจายตลอด S = 400 → ปัดขึ้น(17.8) + 1 = 18 + 1 = <b>19-DB10 @225</b>; M = RB9 @20 → ปัดขึ้น(500 / 20 = 25) + 1 = <b>26-RB9 @200</b>; N = RB9 @20 → 400 / 20 = 20 + 1 = <b>21-RB9 @200</b>; Q = DB10 @20 → <b>26-DB10 @200</b>; R = DB10 @22.5 → <b>19-DB10 @225</b> ② ฐานราก F1 (F-C6, F-C7) 2.10 × 2.10 × 0.35 m: ความยาวกระจาย = 210 − 2 × 7.5 − 1.2 = 193.8 cm, s = 17.5 → ปัดขึ้น(193.8 / 17.5 = 11.07) + 1 = 12 + 1 = <b>AB : 13-DB12 @175</b>, AL เหมือนกัน (ระยะจริง 193.8 / 12 = 16.2 cm ≤ 17.5 ✓) ③ เสา C1 ชั้น 1 สูง 3.50 m, 40 × 40 cm, 8-DB16, ปลอก RB9 @25 → 350 / 25 = 14 + 1 = <b>15-RB9 @250</b>' },
       ] },
-    { id: 'faq', t: '17. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
+    { id: 'v27', t: '17. ใหม่ใน v2.7.0 — จัดแบบประหยัดกระดาษ, Bar Cut List, เปลี่ยนหน้าตัดเหล็ก/จัดกลุ่ม, แก้ Truss จาก ETABS', p: 'รอบนี้เพิ่ม 5 เรื่อง: ① ชุดแบบรวมเลือกขนาดกระดาษ + Scale ได้ มีหน้าต่างรวมแผ่นเอง และโหมด Auto ประหยัดกระดาษ ② Bar Cut List (ตาราง + แบบประกอบพร้อมเบอร์เหล็ก) ③ เหล็กรูปพรรณ: ดับเบิลคลิกเปลี่ยนหน้าตัด จัดกลุ่ม ตรวจทันที ④ แก้ปัญหา Truss วางผิดจาก ETABS + คำสั่ง Model Geometry Check ⑤ รายการคำนวณเหล็กตามกลุ่ม พร้อมรูปแบบประกอบ',
+      s: [
+        { x: '<b>1) ชุดแบบรวม — รูปแบบการจัดแบบ</b> Reports → <b>ชุดแบบรวม (Drawing Set)</b> → ช่อง <b>รูปแบบการจัด</b>: ① <b>1 แบบ / แผ่น</b> = แบบเดิม (เลือกกระดาษ A0–A4 และ Scale หรือ Auto) ② <b>Auto ประหยัดกระดาษ</b> = โปรแกรมหา Scale ที่ละเอียดที่สุดของแต่ละแบบ (เริ่ม 1:20 → 1:25 → 1:50 → 1:75 → 1:100 → 1:200) แล้วจัดอัดหลายแบบลงแผ่นใหญ่ (MaxRects) เลือกขนาดแผ่นที่ใช้พื้นที่กระดาษรวมน้อยที่สุด; ช่อง Paper = auto ให้โปรแกรมเลือกขนาดแผ่นเอง หรือกำหนด A1/A2 ให้ทุกแผ่นเท่ากัน ③ <b>จัดเอง (Manual)</b> → ปุ่ม <b>หน้าต่างรวมแผ่น…</b>: ตารางรายการแบบทุกชิ้น ใส่ <b>เลขแผ่น</b> และ <b>Scale</b> เองได้ทีละแบบ, การ์ดแต่ละแผ่นเลือกขนาดกระดาษ และแสดง % พื้นที่ใช้งาน + คำเตือนถ้าล้นแผ่น; ปุ่ม <b>เริ่มจาก Auto</b> เติมแผนการจัดอัตโนมัติให้ก่อนแล้วค่อยแก้. แบบในแผ่นเดียวกันมีคำบรรยายใต้รูป <b>SCALE 1:S</b> และกรอบชื่อแบบเขียน <b>AS SHOWN</b>. ลำดับแบบเลือกได้ <b>อัดแน่นสุด</b> หรือ <b>คงลำดับ</b>' },
+        { x: '<b>ตัวอย่างจริง (sample.std ติ๊กทุกรายการ)</b> 1 แบบ/แผ่น A3 = <b>65 แผ่น</b> · Auto ประหยัดกระดาษ = <b>6 แผ่น</b> (4 × A0 + 1 × A3 …) พื้นที่กระดาษ ≈ <b>4.12 m²</b> เทียบกับ 1 แบบ/แผ่น A3 ≈ 75 × 0.42 × 0.297 = <b>9.36 m²</b> → ประหยัด ≈ 56%. ทดลองในหน้าต่าง Manual: บังคับ 2 แบบไว้แผ่นที่ 99 Scale 1:100 → ได้ทั้งสองแบบอยู่แผ่นเดียวกัน รวม 7 แผ่น' },
+        { x: '<b>2) Bar Cut List — ตารางตัดเหล็ก + แบบประกอบเบอร์เหล็ก</b> เมนู <b>BBS → Bar Cut List</b> → เลือกชิ้นส่วน (เสา คาน ฐานราก pile cap พื้น ถังน้ำ), ขอบเขต (ทั้งหมด / ที่เลือก), รูปแบบ: <b>ตาราง HTML</b> (ส่งออก CSV/Excel ได้), <b>ตารางในแบบ (Drawing)</b>, <b>แบบประกอบชิ้นส่วน + เบอร์เหล็ก</b> หรือทั้งหมด, รวมเบอร์ที่เหมือนกัน, ความยาวเหล็กท่อน 10 / 12 m (คำนวณจำนวนท่อนแบบ First-Fit). เบอร์เหล็กเป็น <b>ชื่อชิ้นส่วน-ลำดับ</b> เช่น C1-01, 1B1-03, F1-02 พร้อมรูปทรงเหล็ก (รหัส 00 ตรง, 11 งอฉาก, 51 ปลอก …), ระยะ A/B/C, ความยาวตัด, จำนวน, น้ำหนัก. แบบประกอบเขียนรูปชิ้นส่วนและป้ายเบอร์ชี้ตำแหน่งเหล็กแต่ละเส้น. เพิ่มเข้าชุดแบบรวมได้ (รายการ ตารางตัดเหล็ก / แบบประกอบ + เบอร์เหล็ก — ปิดไว้เป็นค่าเริ่มต้น)' },
+        { x: '<b>ตัวอย่างจริง Bar Cut List</b> sample.std (เสา 24 คาน 34 ฐานราก 12 พื้น 12) → <b>25 แบบเหล็ก · 50 ชิ้นส่วน · 5,174 kg</b>. เสา C1 ชั้น 1 (40 × 40 cm, สูง 3.50 m, ฐานราก h = 30 cm): เหล็กยืน DB16 ต่อทาบ = 0.071 × fy × db = 0.071 × 392 × 16 = 446 mm → <b>45 cm</b>, งอเข้าฐานราก 12db = 12 × 1.6 = 19.2 → 20 cm; ปลอก RB9 ขนาด A = B = 40 − 2 × 4 = <b>32 cm</b>, ตัดยาว 2 × (32 + 32) + ขอ 135° 2 × 8 = 144 cm, จำนวน 350 / 25 + 1 = <b>15 ตัว</b>. คาน ช่วง 5.00 m ปลอก RB9 17 × 42 ตัดยาว 134 cm @20 → <b>25 ตัว</b>; เหล็กบนต่อเนื่องยาวเกิน 12 m แยกเป็น 2 ท่อน ต่อทาบ 80 cm (ld × 1.3 = 60 × 1.3 = 78 → 80). ฐานราก F1 DB12 ขางอ 15 cm, 13 เส้น @175' },
+        { x: '<b>3) เหล็กรูปพรรณ — เปลี่ยนหน้าตัด / จัดกลุ่ม / ตรวจทันที</b> Design Element = Steel → ① <b>ดับเบิลคลิก</b> แถวในตาราง Design Output หรือชิ้นส่วนในภาพ 3D → หน้าต่าง <b>Steel Member — Change Section / Group</b>: เลือกชนิด (เสา คาน/จันทัน โครงถัก แป ค้ำยัน X-brace), ตระกูล (H, I, C, L, Pipe, □, ▭, C รีดเย็น), หน้าตัด, ชื่อกลุ่ม และ <b>ใช้กับ</b>: ชิ้นนี้ / ทั้งกลุ่ม / ชนิด+หน้าตัดเดียวกัน / ที่เลือกไว้. ทุกครั้งที่เปลี่ยน ช่องขวา <b>ตรวจสอบทันที</b> แสดง ratio, สมการที่ควบคุม, PASS/FAIL ของทุกชิ้นที่จะถูกเปลี่ยน (ยังไม่บันทึก) ② ปุ่ม <b>หาหน้าตัดเบาสุดที่ผ่าน</b> ไล่หน้าตัดในตระกูลจากเบาไปหนักจนทุกชิ้นผ่าน ③ <b>Apply + Re-design</b> บันทึกและออกแบบใหม่ทันที ④ <b>Ctrl+คลิก</b> เลือกหลายชิ้น (ตารางหรือ 3D) แล้วดับเบิลคลิก → ใช้กับที่เลือกไว้ ⑤ Modify → <b>Steel Section Groups</b>: จัดกลุ่มอัตโนมัติตามชนิด+หน้าตัด (SC เสา, SB คาน, TR โครงถัก, PU แป, BR ค้ำยัน, XB X-brace + ลำดับ), แก้ชื่อกลุ่ม, พิมพ์หน้าตัดของกลุ่มแล้วออกแบบทั้งกลุ่มทันที, ปุ่ม <b>เบาสุด</b> ต่อกลุ่ม หรือ <b>หน้าตัดเบาสุดทุกกลุ่ม</b>. ตาราง Steel Members และ Design Output มีคอลัมน์ Group' },
+        { x: '<b>ตัวอย่างจริง (ETABS M-02box, หลังคาโครงถักท่อ 573 ชิ้น)</b> Auto group ได้ 9 กลุ่ม (TR1 193 ชิ้น P 60.5X2.3 … ). กลุ่ม TR1 เดิม ratio สูงสุด 1.741 <b>FAIL</b> → ปุ่มเบาสุด ได้ <b>P 76.3X2.8</b> ratio สูงสุด 0.898 <b>PASS</b> (หน้าตัดที่เบากว่าถัดไป P 60.5X3.2 ไม่ผ่าน). ตรวจมือชิ้นหลัก B305 (L = 1.20 m, แรงดึง + ดัด, LC 1015): A = 6.465 cm², S = 11.461 cm³; fa = P/A = 109.2 / 6.465 = 16.9 ksc; fbx = Mx/S = 3,227.6 / 11.461 = 281.6 ksc; fby = My/S = 13,198.4 / 11.461 = 1,151.6 ksc; Ft = 0.60Fy = 0.60 × 2,450 = 1,470 ksc; Fb = 0.66Fy = 1,617 ksc (ท่อ compact F3-1) → H2-1: 16.9/1,470 + 281.6/1,617 + 1,151.6/1,617 = 0.011 + 0.174 + 0.712 = <b>0.898 ≤ 1.0 PASS</b>. (แรงจาก Built-in analysis — นำเข้าแรงจาก ETABS ก่อนใช้งานจริง)' },
+        { x: '<b>4) Truss วางผิดจาก ETABS — สาเหตุและการแก้</b> ไฟล์ .e2k เขียน <code>LINE "D1" BRACE "I" "J" n</code> โดยปลาย I อยู่ <b>n ชั้นด้านล่าง</b> และปลาย J อยู่ที่ชั้นของบรรทัดนั้น — รุ่น 2.0.1–2.6.0 อ่านกลับด้าน ทำให้ diagonal ของโครงถักหลังคาลากข้ามชั้นเป็นเส้นยาว ~7.6 m. v2.7.0 อ่านตามรูปแบบ ETABS และตรวจทุก brace / เสาสองจุด กับจุดต่อที่มีอยู่ (เลือกทิศที่ปลายทั้งสองไปต่อกับโครงสร้าง) ผล: M-02box_1712 = 792 ชิ้นส่วน, brace 66 ชิ้น ยาวสุด 2.49 m, ไม่มีปลายลอย/ซ้ำ/ยาวผิดปกติ. คำสั่งใหม่ <b>View → ตรวจรูปทรงโมเดล (Model Geometry Check)</b>: ตารางรายการ brace/เสาสองจุดที่ตรวจทิศ, ปลายลอย (free end), member ซ้ำ, ความยาวศูนย์, ยาวผิดปกติ (> 3 เท่าค่ากลางของชนิด+หน้าตัดเดียวกัน) → OK / CHECK; เปิดไฟล์ ETABS แล้วถ้ามีรายการต้องตรวจจะขึ้นเตือนที่แถบสถานะ. <b>แนะนำ</b>: โปรเจกต์ ETABS เดิมให้ File → Update Analysis File ด้วยไฟล์ .e2k อีกครั้ง' },
+        { x: '<b>5) รายการคำนวณเหล็กตามกลุ่ม + รูปแบบประกอบ</b> Reports → <b>รายการคำนวณเหล็กตามกลุ่ม + รูปแบบประกอบ (Steel Calc by Group)</b> (หรือปุ่ม Group Calc Report ในหน้าต่าง Steel Section Groups): ① ตารางสรุปทุกกลุ่ม (ชนิด หน้าตัด จำนวน ชิ้นส่วนหลัก ratio PASS/FAIL น้ำหนัก) ② ต่อกลุ่ม: <b>ชิ้นส่วนหลัก</b> = ชิ้นที่ ratio สูงสุดในกลุ่ม, <b>รูปแบบประกอบ</b> = รูปด้านของระนาบโครงถัก (หรือระนาบดิ่ง) ที่มีชิ้นส่วนหลัก: เส้นหนา = ชิ้นในกลุ่ม พร้อมชื่อ, เส้นแดง = ชิ้นส่วนหลัก + ratio, เส้นบาง = ชิ้นอื่นในระนาบ/โครง คสล. + ระยะรวม mm; <b>Key Plan</b> ตำแหน่งชิ้นในกลุ่ม; <b>รูปหน้าตัด</b> พร้อมขนาด mm ③ ตารางชิ้นในกลุ่มเรียงตาม ratio ④ รายการคำนวณละเอียดของชิ้นส่วนหลัก (แทนค่าตัวเลขทุกสมการ + PASS/FAIL) และ base plate ถ้ามี. ตัวอย่าง M-02box: 9 กลุ่ม 27 รูป' },
+        { x: '<b>แก้ไขเพิ่มเติม</b> ① คุณสมบัติท่อเหลี่ยม □/▭: ความหนา t อ่านจากตารางผิด (□ อ่าน t = ด้านกว้าง, ▭ สลับ d/b) ทำให้ Zx สูงเกินจริงมาก (มีผลเฉพาะ AISC 360 ที่ใช้ Mn = Fy·Zx) — แก้แล้ว: □ 100X100X3.2 Zx = 10 × 10²/4 − 9.36 × 9.36²/4 = 44.99 cm³ (Zx/Sx = 1.16) ② ปลอกเหล็กในแบบประกอบ cut list จำนวนเพิ่มเป็นสองเท่าเมื่อรวมเบอร์ — แก้แล้ว ③ ความลึกฐานรากของเหล็กยืนเสาหาจากฐานราก/pile cap จริงใต้เสา' },
+      ] },
+    { id: 'faq', t: '18. ปัญหาที่พบบ่อยและข้อควรระวัง', p: '',
       s: [
         { x: '<b>เสาไม่ผ่าน “Max reinforcement insufficient”</b>: ขยายหน้าตัด (Modify → Redesign Section หรือแก้ใน Column Size) แล้วกลับไปวิเคราะห์ใน STAAD/ETABS ใหม่ ถ้าเห็นข้อความ “capped at 1.4 × first-order” แปลว่าโครงสร้างอ่อนต่อแรงด้านข้างเกินไปตาม §6.2.6 ต้องเพิ่มความแข็ง' },
         { x: '<b>ผลต่างจาก RCDC</b>: ให้ตรวจการตั้งค่าเหล่านี้ให้เหมือนกัน — Frame (Auto/Braced/Sway), k, Minimum eccentricity, cover (RCDC วัดถึงผิวเหล็กยืน ส่วนโปรแกรมนี้วัดถึงผิวเหล็กปลอก), ขนาดเหล็กที่อนุญาต และ combination ที่เลือก ผลทดสอบกับ RCDC 2023 บนโมเดล TEST-10F (200 ต้น, แรงจาก STAAD ชุดเดียวกัน) พบว่า ratio ต่างกันไม่เกิน ±0.05 จำนวน 172 ต้น' },
@@ -5454,7 +5990,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       : M === 'tank' ? [['Add Tank', addTank, 'new'], ['Edit Tank Data', redesignDlg, 'redo', !st.sel], ['Delete Tank', delTank, null, !st.sel], ['Ignore Tank', toggleIgnore, 'ign'], '-', ['Material & Soil', function () { setPage('in'); st.inTab.tank = 'mat'; renderIn(); }], ['Drawing Style', drawStyleToggle]]
       : M === 'pilecap' ? [['Group / Ungroup Pile Caps — Auto / Assign / Edit', function () { footingGroupDlg(); }, 'grid', !has()], ['เลือก Pile Cap จาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], '-', ['Redesign Pile Cap', redesignDlg, 'redo'], ['Ignore Pile Cap', toggleIgnore, 'ign'], ['Pile & Soil Data', function () { setPage('in'); st.inTab.pilecap = 'piles'; renderIn(); }], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]]
       : M === 'footing' ? [['Footing Editor (แก้ขนาด/เหล็กฐานราก)', function () { if (st.sel) footingEditor(st.sel.id); else msg('Select a footing first', true); }, null, !st.A], ['Footing Groups — Auto / Assign / Edit (จัดกลุ่มฐานราก)', function () { footingGroupDlg(); }, 'grid', !has()], ['Auto Group Footings (best ratio)', footingAutoGroup, 'grid', !has()], ['เลือกฐานรากจาก Layout → Assign Group', function () { footingPickMode(true); }, null, !has()], ['Redesign Footing', redesignDlg, 'redo'], ['Ignore Footing', toggleIgnore, 'ign'], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]]
-      : M === 'steel' ? [['Steel Members (type / section / K / Lb)', function () { setPage('in'); st.inTab.steel = 'mem'; renderIn(); }, 'redo'], ['Steel Settings (code / grade)', function () { setPage('in'); st.inTab.steel = 'set'; renderIn(); }], ['Auto Member Type', function () { (st.M.steel || []).forEach(function (m) { m._st = 0; var o = st.ov.steel[m.id]; if (o) delete o.type; }); st._trussTyped = 0; steelItems(); st.res.steel = {}; renderAll(); msg('Member types re-detected — Auto Design'); }], '-', ['Truss Drawings + Joint Details', steelDrawings, 'dwg', !has()], ['Base Plates + Anchor Bolts', function () { basePlates(true); }, null, !has()], ['Ignore Member', toggleIgnore, 'ign']]
+      : M === 'steel' ? [['Steel Members (type / section / K / Lb)', function () { setPage('in'); st.inTab.steel = 'mem'; renderIn(); }, 'redo'], ['Steel Settings (code / grade)', function () { setPage('in'); st.inTab.steel = 'set'; renderIn(); }], ['Change Section / Group of Selected (เปลี่ยนหน้าตัด)', function () { if (st.sel && st.mod === 'steel') steelEditor(st.sel.id); else msg('Select a steel member (Design Output or 3D view) first', true); }, null, !has()], ['Steel Section Groups (จัดกลุ่มหน้าตัด + ตรวจทันที)', steelGroupDlg, 'redo'], ['Auto Member Type', function () { (st.M.steel || []).forEach(function (m) { m._st = 0; var o = st.ov.steel[m.id]; if (o) delete o.type; }); st._trussTyped = 0; steelItems(); st.res.steel = {}; renderAll(); msg('Member types re-detected — Auto Design'); }], '-', ['Truss Drawings + Joint Details', steelDrawings, 'dwg', !has()], ['Base Plates + Anchor Bolts', function () { basePlates(true); }, null, !has()], ['Ignore Member', toggleIgnore, 'ign']]
       : [['Edit Slab Data', redesignDlg, 'redo'], ['Ignore Slab', toggleIgnore, 'ign'], ['Slab Panels & Loads', function () { setPage('in'); st.inTab.slab = 'loads'; renderIn(); }], '-', ['Grid Lines', toggleGrid, 'grid'], ['Drawing Style', drawStyleToggle]];
     var drawName = M === 'beam' ? 'Elevation and Section' : 'Detailed Drawing';
     var reports = [['Text Schedule', null, 'sum', false, [['Schedule — ' + MODS[M], function () { openReport('sched'); }], ['All design elements', function () { openReport('schedAll'); }]]],
@@ -5462,6 +5998,7 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     if (M === 'column') reports.push(['Elevation', function () { openReport('colElev'); }, 'elev']);
     if (M === 'beam') reports.push(['Beam Schedule (ตารางคาน)', beamSchedule, 'sum', !has()]);
     if (M === 'footing') reports.push(['Footing Schedule (ตารางฐานราก)', footingSchedule, 'sum', !has()]);
+    if (M === 'steel') reports.push(['รายการคำนวณเหล็กตามกลุ่ม + รูปแบบประกอบ (Steel Calc by Group)', steelGroupReport, 'calc', !has()], ['Steel Section Groups', steelGroupDlg, 'sum', !st.M]);
     if (M === 'slab') reports.push(['Slab Section (RCDC)', function () { slabSectionDlg(); }, 'sum', !st.A], ['Slab Schedule (ตารางพื้น S2-03)', slabSchedule, 'sum', !has()]);
     reports = reports.concat(['-', ['เล่มรายการคำนวณ (Calculation Book)', bookDlg, 'calc', !st.M], ['ชุดแบบรวม (Drawing Set)', drawingSetDlg, 'dwg', !st.M], '-', ['Project Settings', function () { openReport('settings'); }], ['Design Summary', function () { openReport('summary'); }, 'sum'], ['Design Calculations', function () { openReport('calc'); }, 'calc'],
       ['Joint Checks', jointReport, null, !has()], ['Design For All Load Combinations', function () { openReport('allLC'); }, null, !has()], '-', ['Crack Width Check', crackReport, null, !has()], ['Snapshot', snapshot, 'snap'], '-',
@@ -5476,11 +6013,11 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       ['Settings', [['Design Settings', designSettingsDlg, 'dset'], ['Reinforcement Settings', reinfSettingsDlg, 'rset'], ['Rebar Curtailment', curtailDlg], ['Detailing & Drawing Settings', detailSettingsDlg], ['ตั้งค่าฐานราก / ดิน (Footing & Soil)', footingSoilDlg], ['Zone & Rebar Settings', zoneDlg], '-', ['Merge Columns', mergeDlg, null, !st.M], ['Pile Cap Settings', function () { switchMod('pilecap'); setPage('in'); st.inTab.pilecap = 'piles'; renderIn(); }], '-',
         ['Basic Load Cases', function () { openReport('lcases'); }, null, !has()], ['Load Combinations', comboDlg, 'comb', !has()]]],
       ['Design', [['Auto Design', function () { designModule(st.mod); }, 'auto', !has()], ['Un Lock Design', unlock, 'lock', !has()], '-', ['Design All Elements', designAll, 'auto', !has()], ['Analyze (built-in solver)', function () { runAnalysis(); }, 'run', !st.S]]],
-      ['View', [['Primary Load Cases', function () { openReport('lcases'); }, null, !has()], ['Load Combinations', function () { openReport('lcases'); }, 'comb', !has()], ['Member Forces', function () { openReport('forces'); }, 'run', !has()], ['Force Diagrams — P V2 V3 T M2 M3 (ETABS style)', openForceDiagrams, 'anl', !has()], ['Model View — 3D / Plan / Elevation', function () { fdState(); st.fd.k = RC.FD.NONE; st.fd.disp = Object.assign(st.fd.disp || {}, { color: 'material', extrude: true }); openForceDiagrams(); }, null, !st.A], ['Steel Section Table (มอก. / JIS)', function () { addTab('stl', 'Steel Sections', 'html', header('STEEL SECTION TABLE — TIS (มอก.) / JIS') + RC.STEEL.html()); }], '-',
+      ['View', [['Primary Load Cases', function () { openReport('lcases'); }, null, !has()], ['Load Combinations', function () { openReport('lcases'); }, 'comb', !has()], ['Member Forces', function () { openReport('forces'); }, 'run', !has()], ['Force Diagrams — P V2 V3 T M2 M3 (ETABS style)', openForceDiagrams, 'anl', !has()], ['ตรวจรูปทรงโมเดล (Model Geometry Check)', geomCheckDlg, null, !st.S], ['Model View — 3D / Plan / Elevation', function () { fdState(); st.fd.k = RC.FD.NONE; st.fd.disp = Object.assign(st.fd.disp || {}, { color: 'material', extrude: true }); openForceDiagrams(); }, null, !st.A], ['Steel Section Table (มอก. / JIS)', function () { addTab('stl', 'Steel Sections', 'html', header('STEEL SECTION TABLE — TIS (มอก.) / JIS') + RC.STEEL.html()); }], '-',
         ['Design Element', null, null, false, Object.keys(MODS).map(function (k) { return [(k === M ? '● ' : '   ') + MODS[k], function () { switchMod(k); }]; })]]],
       ['Modify', modify],
       ['Reports', reports],
-      ['BBS', [['Rebar Tag Manager', tagDlg], ['Generate BBS', function () { openReport('bbs'); }, 'bbs']]],
+      ['BBS', [['Rebar Tag Manager', tagDlg], ['Generate BBS', function () { openReport('bbs'); }, 'bbs'], '-', ['Bar Cut List — ตาราง / แบบประกอบ + เบอร์เหล็ก', cutListDlg, 'bbs', !st.M && !(st.tanks || []).length]]],
       ['Help', [['User Manual (คู่มือการใช้งาน)', function () { showStart('help'); }, 'help', false, null, 'F1'], ['About', function () { showStart('license'); }]]]
     ];
   }
@@ -6229,8 +6766,8 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     var nx = negs(sx), nz = negs(sz); o.txc = nx[0]; o.txe = nx[1]; o.tyc = nz[0]; o.tye = nz[1];
     return o;
   }
-  $('outBody').addEventListener('click', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if ((st.mod === 'footing' || st.mod === 'pilecap') && (e.ctrlKey || e.shiftKey || st.fpickMode)) { select(+tr.dataset.m); footTogglePick(+tr.dataset.m); return; } select((st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m); });
-  $('outBody').addEventListener('dblclick', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if (st.mod === 'slab' && st.A) { select(tr.dataset.m); slabEditor(tr.dataset.m); return; } if (st.mod === 'footing' && st.A) { select(+tr.dataset.m); footingEditor(+tr.dataset.m); return; } openReport('calc', [(st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m]); });
+  $('outBody').addEventListener('click', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if ((st.mod === 'footing' || st.mod === 'pilecap') && (e.ctrlKey || e.shiftKey || st.fpickMode)) { select(+tr.dataset.m); footTogglePick(+tr.dataset.m); return; } if (st.mod === 'steel') { var sid = +tr.dataset.m; st.selS = (e.ctrlKey || e.shiftKey || e.metaKey) ? (st.selS || {}) : {}; if (st.selS[sid] && (e.ctrlKey || e.shiftKey || e.metaKey)) delete st.selS[sid]; else st.selS[sid] = 1; } select((st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m); });
+  $('outBody').addEventListener('dblclick', function (e) { var tr = e.target.closest('#outGrid tr[data-m]'); if (!tr) return; if (st.mod === 'slab' && st.A) { select(tr.dataset.m); slabEditor(tr.dataset.m); return; } if (st.mod === 'footing' && st.A) { select(+tr.dataset.m); footingEditor(+tr.dataset.m); return; } if (st.mod === 'steel' && st.A) { select(+tr.dataset.m); steelEditor(+tr.dataset.m); return; } openReport('calc', [(st.mod === 'slab' || st.mod === 'tank') ? tr.dataset.m : +tr.dataset.m]); });
 
   function select(id) {
     st.sel = { m: st.mod, id: id };
@@ -6369,9 +6906,9 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   var drag = null;
   $('ws').addEventListener('mousedown', function (e) { if (e.target.tagName !== 'CANVAS') return; drag = { x: e.clientX, y: e.clientY, moved: false, cv: e.target }; });
   window.addEventListener('mousemove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true; if (drag.moved) { st.cam.ox += dx; st.cam.oy += dy; drag.x = e.clientX; drag.y = e.clientY; draw(); } });
-  window.addEventListener('mouseup', function (e) { if (drag && !drag.moved) { var r = drag.cv.getBoundingClientRect(), h = hitTest(drag.cv.id, e.clientX - r.left, e.clientY - r.top); if (h) { select(h.id); if ((st.mod === 'footing' || st.mod === 'pilecap') && (st.fpickMode || e.ctrlKey || e.shiftKey)) footTogglePick(h.id); } } drag = null; });
+  window.addEventListener('mouseup', function (e) { if (drag && !drag.moved) { var r = drag.cv.getBoundingClientRect(), h = hitTest(drag.cv.id, e.clientX - r.left, e.clientY - r.top); if (h) { if (st.mod === 'steel') { var mk = e.ctrlKey || e.shiftKey || e.metaKey; st.selS = mk ? (st.selS || {}) : {}; if (mk && st.selS[h.id]) delete st.selS[h.id]; else st.selS[h.id] = 1; } select(h.id); if ((st.mod === 'footing' || st.mod === 'pilecap') && (st.fpickMode || e.ctrlKey || e.shiftKey)) footTogglePick(h.id); } } drag = null; });
   $('ws').addEventListener('wheel', function (e) { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); var k = e.deltaY < 0 ? 1.15 : 1 / 1.15, r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; st.cam.ox = x - (x - st.cam.ox) * k; st.cam.oy = y - (y - st.cam.oy) * k; st.cam.s *= k; draw(); }, { passive: false });
-  $('ws').addEventListener('dblclick', function (e) { if (e.target.tagName === 'CANVAS' && e.target.id !== 'fdCv' && st.sel) { if (st.mod === 'beam' && st.A) sectionEditor(st.sel.id); else if (st.mod === 'slab' && st.A) slabEditor(st.sel.id); else if (st.mod === 'column' && st.A) columnEditor(st.sel.id); else if (st.mod === 'footing' && st.A) footingEditor(st.sel.id); else openReport('calc', [st.sel.id]); } });
+  $('ws').addEventListener('dblclick', function (e) { if (e.target.tagName === 'CANVAS' && e.target.id !== 'fdCv' && st.sel) { if (st.mod === 'beam' && st.A) sectionEditor(st.sel.id); else if (st.mod === 'slab' && st.A) slabEditor(st.sel.id); else if (st.mod === 'column' && st.A) columnEditor(st.sel.id); else if (st.mod === 'footing' && st.A) footingEditor(st.sel.id); else if (st.mod === 'steel' && st.A) steelEditor(st.sel.id); else openReport('calc', [st.sel.id]); } });
   /* splitters */
   $('ws').addEventListener('mousedown', function (e) { var g = e.target.closest('.gutter'); if (!g) return; e.preventDefault(); var sp = $(g.dataset.split); var mv = function (ev) { var r = sp.getBoundingClientRect(); sp.style.setProperty('--leftW', RC.clamp((ev.clientX - r.left) / r.width * 100, 15, 85) + '%'); resizeCv(); }; var up = function () { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); }; window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); });
   function toggleGrid() { st.grid = !st.grid; draw(); }
@@ -6745,6 +7282,57 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     var tot = rows.reduce(function (a, r) { return a + parseFloat(String(r[6]).replace(/,/g, '')); }, 0);
     return '<table class="rep"><tr><th>Element</th><th>Bar mark</th><th>Bar</th><th>No.</th><th>Length (m)</th><th>Shape</th><th>Weight (kg)</th></tr>' + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (i === 5 || i === 0 ? ' style="text-align:left"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '<tr><th colspan="6">Total</th><th>' + f(tot, 0) + '</th></tr></table><p class="ref">Approximate BBS for estimating; hooks/laps simplified. Final BBS per shop drawings.</p>';
   }
+  /* ================= v2.7.0 BAR CUT LIST (ตารางตัดเหล็ก + แบบประกอบชิ้นส่วนพร้อมเบอร์เหล็ก) ================= */
+  function cutCfg() { var c = st.ST.cut = st.ST.cut || {}; if (!c.mods) c.mods = [st.mod]; c.fmt = c.fmt || 'all'; c.scope = c.scope || 'all'; if (c.merge == null) c.merge = true; c.stock = c.stock || 1000; return c; }
+  function cutCollect(mods, scope) {
+    var out = [], sel = scope === 'sel' && st.sel ? st.sel : null, S = st.ST, keep = function (mod, idsOf) { return !sel || (sel.mod === mod && idsOf.some(function (q) { return String(q) === String(sel.id); })); };
+    if (mods.indexOf('column') >= 0 && st.M) st.M.colStacks.forEach(function (sk) {
+      var segs = sk.segs.map(function (m) { var R = st.res.column[m.id]; return R && R.reb && R.tie ? { storey: R.storey || m.storey || '', H: R.L, B: R.B, D: R.H, cover: S.column.cover, reb: R.reb, tie: R.tie, fy: S.fy, fc: S.fc } : null; });
+      if (!segs.length || segs.some(function (q) { return !q; }) || !keep('column', sk.segs.map(function (m) { return m.id; }))) return;
+      var m0 = sk.segs[0], fh = 0; ['footing', 'pilecap'].forEach(function (md) { Object.keys(st.res[md] || {}).forEach(function (k) { var R = st.res[md][k]; if (R && (R.node === m0.n1 || R.node === m0.n2)) fh = fh || R.h; }); });
+      out.push(RC.cutColumn({ label: sk.label, ftgH: fh || (S.footing && S.footing.hMin) || 60, segs: segs })); });
+    if (mods.indexOf('beam') >= 0 && st.M) { var seen = {}; st.M.beams.forEach(function (m) { var ln = m.line; if (!ln || seen[ln.label]) return; seen[ln.label] = 1;
+      var sp = ln.members.map(function (q) { return st.res.beam[q.id]; }); if (sp.some(function (r) { return !r || !r.loc; }) || !keep('beam', ln.members.map(function (q) { return q.id; }))) return;
+      out.push(RC.cutBeam({ label: ln.label, spans: sp, sup: lineSupports(ln), curt: RC.CURT[S.beam.curt] || RC.CURT.S202 })); }); }
+    if (mods.indexOf('footing') >= 0) { var fl = Object.keys(st.res.footing || {}).map(function (k) { return st.res.footing[k]; }).filter(function (R) { return R && R.flex && (!sel || (sel.mod === 'footing' && String(R.id || R.node) === String(sel.id)) || (sel.mod === 'footing' && st.res.footing[sel.id] === R)); });
+      RC.footingScheduleRows(fl, 'F').forEach(function (r) { var C = RC.cutFooting({ label: r.type, B: r.B, L: r.L, H: r.H, AB: r.AB, AL: r.AL, cover: S.footing.cover || 7.5 }); C.nm = r.members.length; C.labels = r.members; C.fixed = 1; out.push(C); }); }
+    if (mods.indexOf('pilecap') >= 0) Object.keys(st.res.pilecap || {}).forEach(function (k) { var R = st.res.pilecap[k]; if (R && R.flex && R.lay !== undefined && keep('pilecap', [k])) out.push(RC.cutPileCap(R)); else if (R && R.flex && keep('pilecap', [k])) out.push(RC.cutPileCap(R)); });
+    if (mods.indexOf('slab') >= 0) Object.keys(st.res.slab || {}).forEach(function (k) { var R = st.res.slab[k]; if (R && R.mom && keep('slab', [k])) out.push(RC.cutSlab(R)); });
+    if (mods.indexOf('tank') >= 0) Object.keys(st.res.tank || {}).forEach(function (k) { var R = st.res.tank[k]; if (R && R.walls && keep('tank', [k])) out.push(RC.cutTank(R)); });
+    return out;
+  }
+  function cutListDlg() {
+    if (!st.M && !(st.tanks || []).length) { msg('เปิดโปรเจกต์และออกแบบก่อน', true); return; }
+    var c = cutCfg(), mods = [['column', 'เสา'], ['beam', 'คาน'], ['footing', 'ฐานราก'], ['pilecap', 'ฐานรากเสาเข็ม'], ['slab', 'พื้น'], ['tank', 'ถังเก็บน้ำ']];
+    var h = '<fieldset><legend>ชิ้นส่วน (Members)</legend>' + mods.map(function (q) { var n = Object.keys(st.res[q[0]] || {}).length; return '<label style="display:inline-block;min-width:150px"><input type="checkbox" class="cutM" value="' + q[0] + '"' + (c.mods.indexOf(q[0]) >= 0 ? ' checked' : '') + (n ? '' : ' disabled') + '> ' + q[1] + ' (' + n + ')</label>'; }).join('') + '</fieldset>' +
+      '<fieldset><legend>ขอบเขต</legend><label><input type="radio" name="cutS" value="all"' + (c.scope === 'all' ? ' checked' : '') + '> ทั้งหมดที่ออกแบบแล้ว</label> &nbsp; <label><input type="radio" name="cutS" value="sel"' + (c.scope === 'sel' ? ' checked' : '') + (st.sel ? '' : ' disabled') + '> เฉพาะชิ้นที่เลือก' + (st.sel ? ' (' + esc(String(st.sel.id)) + ')' : '') + '</label></fieldset>' +
+      '<fieldset><legend>รูปแบบ (Format)</legend>' + [['table', 'ตาราง Bar Cut List (HTML + CSV)'], ['dwgTable', 'ตารางตัดเหล็กในแบบ (Drawing)'], ['asm', 'แบบประกอบชิ้นส่วน + ตำแหน่งเบอร์เหล็ก'], ['all', 'ทั้งหมด']].map(function (q) { return '<label style="display:block"><input type="radio" name="cutF" value="' + q[0] + '"' + (c.fmt === q[0] ? ' checked' : '') + '> ' + q[1] + '</label>'; }).join('') + '</fieldset>' +
+      '<fieldset><legend>ตัวเลือก</legend><label><input type="checkbox" id="cutMg"' + (c.merge ? ' checked' : '') + '> รวมชิ้นส่วนที่เหมือนกัน (คูณจำนวน)</label> &nbsp; ความยาวเหล็กท่อน <select id="cutSt"><option value="1000"' + (c.stock === 1000 ? ' selected' : '') + '>10 m</option><option value="1200"' + (c.stock === 1200 ? ' selected' : '') + '>12 m</option></select></fieldset>' +
+      '<p style="font-size:11px;color:#666">เบอร์เหล็ก (bar mark) = ชื่อชิ้นส่วน-ลำดับ เช่น C1-01 · รหัสรูปทรง BS 8666: 00 ตรง, 11 งอ 90°, 21 รูปตัว U, 51 ปลอกปิด 135°, 99 เหล็กยึดขวาง · ระยะทาบ/ระยะฝังตาม ACI 318-19 §25.4, §25.5</p>';
+    modal('Bar Cut List (ตารางตัดเหล็ก)', h, [['สร้าง (Generate)', function () {
+      c.mods = [].slice.call(document.querySelectorAll('.cutM')).filter(function (e) { return e.checked; }).map(function (e) { return e.value; });
+      c.scope = (document.querySelector('input[name=cutS]:checked') || {}).value || 'all'; c.fmt = (document.querySelector('input[name=cutF]:checked') || {}).value || 'all'; c.merge = $('cutMg').checked; c.stock = +$('cutSt').value; closeModal(); makeCutList(); }, true], ['Close', closeModal]]);
+  }
+  function cutListData() {
+    var c = cutCfg(), raw = cutCollect(c.mods, c.scope), fixed = raw.filter(function (q) { return q.fixed; }), rest = raw.filter(function (q) { return !q.fixed; });
+    var list = c.merge ? fixed.concat(RC.cutMerge(rest)) : raw.map(function (q) { q.nm = q.nm || 1; q.labels = q.labels || [q.label]; return q; });
+    return { c: c, list: list, sum: RC.cutSummary(list, c.stock) };
+  }
+  function cutAssemblyDrawing(list) {
+    var d = new RC.Drawing(), x = 0, y = 0, rowH = 0, W = 2600;
+    list.forEach(function (C) { var a = RC.drawCutAssembly(C), b = a.bbox(); if (x > 0 && x + b.x1 - b.x0 > W) { x = 0; y -= rowH + 140; rowH = 0; } d.add(a, x - b.x0, y - b.y1); x += b.x1 - b.x0 + 140; rowH = Math.max(rowH, b.y1 - b.y0); });
+    return d;
+  }
+  function makeCutList() {
+    var D0 = cutListData(), c = D0.c, list = D0.list, sum = D0.sum, base = (st.file || 'project').replace(/\.\w+$/, '');
+    if (!list.length) { msg('ไม่มีชิ้นส่วนที่ออกแบบแล้วสำหรับ Bar Cut List — Design → Auto Design ก่อน', true); return; }
+    var nm = list.reduce(function (a, q) { return a + (q.nm || 1); }, 0), wt = sum.reduce(function (a, q) { return a + q.wt; }, 0);
+    if (c.fmt === 'dwgTable' || c.fmt === 'all') addTab('cutTab', 'Bar Cut List (Drawing)', 'dwg', { d: RC.drawCutTable(list, 'BAR CUT LIST — ' + (st.proj.name || base), sum), note: list.length + ' types · ' + nm + ' members · ' + f(wt, 0) + ' kg' }, base + '_bar_cut_list');
+    if (c.fmt === 'asm' || c.fmt === 'all') addTab('cutAsm', 'แบบประกอบ + เบอร์เหล็ก', 'dwg', { d: cutAssemblyDrawing(list), note: 'Assembly drawings with bar marks · ' + list.length + ' types' }, base + '_bar_assembly');
+    if (c.fmt === 'table' || c.fmt === 'all') addTab('cutHtml', 'Bar Cut List', 'html', header('BAR CUT LIST — ตารางตัดเหล็ก') + '<p><button class="pri" onclick="RC.app._cutCSV()">ส่งออก CSV (Excel)</button></p>' + RC.cutTableHTML(list, sum, esc));
+    msg('Bar Cut List: ' + list.length + ' types, ' + nm + ' members, ' + f(wt, 0) + ' kg (stock ' + c.stock / 100 + ' m)');
+  }
+  st._cutCSV = function () { var D0 = cutListData(); saveFile((st.file || 'project').replace(/\.\w+$/, '') + '_bar_cut_list.csv', '\ufeff' + RC.cutCSV(D0.list), 'text/csv'); };
   function compareTab() {
     if (st.src === 'etabs') {
       if (!st.etT) { msg('File → Import ETABS Results (.xlsx / .txt) first', true); return; }
@@ -7009,9 +7597,9 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     ['beamLay', 'แปลนคาน (Beam layout)', 'beam'], ['beamElev', 'รูปด้านคาน + หน้าตัด (Beam elevations)', 'beam'], ['beamSched', 'ตารางคาน S2-02 (Beam schedule)', 'beam'],
     ['ftgLay', 'ผังฐานราก (Foundation layout)', 'footing'], ['ftgSched', 'ตารางฐานราก S2-01 (Footing schedule + details)', 'footing'], ['ftgDet', 'แบบขยายฐานราก (Footing plans / sections)', 'footing'], ['pcap', 'ฐานรากเสาเข็ม (Pile caps)', 'pilecap'],
     ['slabLay', 'แปลนพื้น (Slab layouts)', 'slab'], ['slabSec', 'หน้าตัดพื้น (Slab sections)', 'slab'], ['slabSched', 'ตารางพื้น S2-03 (Slab schedule)', 'slab'], ['tank', 'ถังเก็บน้ำ (Water tanks)', 'tank'],
-    ['truss', 'โครงถัก + จุดต่อ (Steel trusses & joints)', 'steel'], ['steelSched', 'ตารางเหล็กรูปพรรณ (Steel member schedule)', 'steel'], ['bplate', 'แผ่นเหล็กฐานเสา (Base plates)', 'steel']];
-  function dsetCfg() { var c = st.ST.dset = st.ST.dset || {}; c.paper = c.paper || ((st.ST.draw || {}).paper) || 'A3'; c.scale = c.scale || 'auto'; c.prefix = c.prefix == null ? 'S-' : c.prefix; c.start = c.start || 1; c.cols = c.cols || 2; c.per = c.per || 2;
-    if (!c.items) c.items = DSET_ITEMS.map(function (q) { return { k: q[0], on: true }; }); DSET_ITEMS.forEach(function (q, i) { if (c.items.some(function (x) { return x.k === q[0]; })) return; var at = -1; for (var j = i - 1; j >= 0 && at < 0; j--) c.items.forEach(function (x, n) { if (x.k === DSET_ITEMS[j][0]) at = n; }); c.items.splice(at + 1, 0, { k: q[0], on: true }); }); /* v2.6.0 new items keep their place */ return c; }
+    ['truss', 'โครงถัก + จุดต่อ (Steel trusses & joints)', 'steel'], ['steelSched', 'ตารางเหล็กรูปพรรณ (Steel member schedule)', 'steel'], ['bplate', 'แผ่นเหล็กฐานเสา (Base plates)', 'steel'], ['cutTab', 'ตารางตัดเหล็ก (Bar cut list)', null], ['cutAsm', 'แบบประกอบ + เบอร์เหล็ก (Bar assembly)', null]];
+  function dsetCfg() { var c = st.ST.dset = st.ST.dset || {}; c.paper = c.paper || ((st.ST.draw || {}).paper) || 'A3'; c.scale = c.scale || 'auto'; c.prefix = c.prefix == null ? 'S-' : c.prefix; c.start = c.start || 1; c.cols = c.cols || 2; c.per = c.per || 2; c.mode = c.mode || 'single'; c.ref = c.ref || 'A3'; c.order = c.order || 'tight'; c.asg = c.asg || {}; c.sheetPaper = c.sheetPaper || {};
+    if (!c.items) c.items = DSET_ITEMS.map(function (q) { return { k: q[0], on: q[0].indexOf('cut') !== 0 }; }); DSET_ITEMS.forEach(function (q, i) { if (c.items.some(function (x) { return x.k === q[0]; })) return; var at = -1; for (var j = i - 1; j >= 0 && at < 0; j--) c.items.forEach(function (x, n) { if (x.k === DSET_ITEMS[j][0]) at = n; }); c.items.splice(at + 1, 0, { k: q[0], on: q[0].indexOf('cut') !== 0 }); }); /* v2.6.0 new items keep their place */ return c; }
   function capture(mod, fn) { var keep = st.mod, cap = st._capture = []; st.mod = mod; try { fn(); } catch (e) { cap.length = 0; } st.mod = keep; st._capture = null; return cap.filter(function (q) { return q.d; }); }
   function pack(list, per) { var out = []; for (var i = 0; i < list.length; i += per) { var d = new RC.Drawing(), x = 0, ttl = []; list.slice(i, i + per).forEach(function (q) { var bb = q.d.bbox(); d.add(q.d, x - bb.x0, -bb.y1); x += bb.x1 - bb.x0 + 120; ttl.push(q.t); }); out.push({ t: ttl.join(' · '), d: d }); } return out; }
   function dsetDrawings(k, c) {
@@ -7040,33 +7628,85 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
       R2.forEach(function (q, i) { var y = -h * (i + 2) + 7; [q.type, q.sec, q.n, RC.f(q.L / 100, 1), RC.f(q.rmax, 3), q.fail || '-'].forEach(function (t, j) { d.text(cw[j] + 6, y, String(t), 10, j === 4 && q.rmax > 1 ? 'REBAR' : 'TEXT'); }); d.line(0, -h * (i + 2), cw[6], -h * (i + 2), 'DIM'); });
       d.rect(0, -h * (R2.length + 1), cw[6], h * (R2.length + 1), 'CONC'); d.line(0, -h, cw[6], -h, 'CONC'); cw.slice(1, 6).forEach(function (x) { d.line(x, 0, x, -h * (R2.length + 1), 'DIM'); });
       return [{ t: 'STEEL MEMBER SCHEDULE', d: d }]; }
+    if (k === 'cutTab' || k === 'cutAsm') { var cc = cutCfg(), km = cc.mods; cc.mods = ['column', 'beam', 'footing', 'pilecap', 'slab', 'tank'].filter(has); var sc0 = cc.scope; cc.scope = 'all'; var CD = cutListData(); cc.mods = km; cc.scope = sc0; if (!CD.list.length) return [];
+      if (k === 'cutTab') return [{ t: 'BAR CUT LIST', d: RC.drawCutTable(CD.list, 'BAR CUT LIST', CD.sum) }];
+      return CD.list.map(function (C) { return { t: 'BAR ASSEMBLY ' + C.label, d: RC.drawCutAssembly(C) }; }); }
     if (k === 'bplate' && has('steel')) return capture('steel', function () { basePlates(true); }).map(function (q) { return { t: 'STEEL BASE PLATES', d: q.d }; });
     return [];
   }
+  /* v2.7.0 drawing list of the set (enabled items, in order) and the sheet packing for Auto / Manual layout */
+  function dsetList(c) { var L = [], seen = {}; c.items.forEach(function (it) { if (!it.on || it.k === 'idx') return; dsetDrawings(it.k, c).forEach(function (q) { var key = it.k + ':' + q.t; seen[key] = (seen[key] || 0) + 1; q.key = key + (seen[key] > 1 ? '#' + seen[key] : ''); L.push(q); }); }); return L; }
+  function dsetParts(c, list) { return list.map(function (q) { var bb = q.d.bbox(), a = c.mode === 'manual' ? c.asg[q.key] || {} : {}; return { w: Math.max(1, bb.x1 - bb.x0), h: Math.max(1, bb.y1 - bb.y0), sc: a.sc || 'auto' }; }); }
+  function dsetPack(c, list) {
+    var frame = (st.ST.draw && st.ST.draw.frame || 'company') === 'company' ? 'company' : 'simple', parts = dsetParts(c, list), o = { paper: c.paper, refPaper: c.ref || 'A3', scale: c.scale, start: 10, frame: frame, order: c.order };
+    var L = c.mode === 'manual' ? RC.manualLayout(parts, list.map(function (q) { return c.asg[q.key] || {}; }), c.sheetPaper, o) : RC.autoLayout(parts, o);
+    var sp = RC.PAPER[c.paper] ? c.paper : c.ref || 'A3'; L.single = { n: list.length, paper: sp, area: list.length * RC.PAPER[sp][0] * RC.PAPER[sp][1] / 1e6 };
+    return L;
+  }
+  /* manual layout window: every drawing → sheet number + scale; sheet cards with paper + use */
+  function dsetManualDlg() {
+    var c = dsetCfg(), list = []; c.mode = 'manual'; var keepPer = c.per; c.per = 1;
+    var keepDraw = st.ST.draw; st.ST.draw = Object.assign({}, RC.defaultSettings().draw, keepDraw || {}, { paper: RC.PAPER[c.paper] ? c.paper : c.ref, scale: c.scale });
+    try { list = dsetList(c); } finally { c.per = keepPer; st.ST.draw = keepDraw; }
+    if (!list.length) { msg('ยังไม่มีแบบในชุด — เลือกรายการแบบที่ออกแบบแล้ว', true); drawingSetDlg(); return; }
+    var papers = ['auto'].concat(RC.PACK.papers.concat(['A4']).filter(function (p, i, a) { return a.indexOf(p) === i; }));
+    function render() {
+      var pk = dsetPack(c, list), at = {}; pk.sheets.forEach(function (sh, si) { sh.items.forEach(function (q) { at[q.i] = { si: si, S: q.S, paper: sh.paper, auto: sh.auto }; }); });
+      var h = '<div class="dsg"><fieldset class="fs dsl"><legend>แบบทั้งหมด ' + list.length + ' รูป → กำหนดแผ่น / สเกล</legend><div class="dsw"><table class="g" id="dm_tab"><tr><th>#</th><th>แบบ</th><th>ขนาด (m)</th><th>สเกล</th><th>แผ่นที่</th><th>ผล</th></tr>' +
+        list.map(function (q, i) { var a = c.asg[q.key] || {}, bb = q.d.bbox(), r = at[i] || {}; return '<tr data-i="' + i + '"><td>' + (i + 1) + '</td><td class="l">' + esc(q.t) + '</td><td>' + f((bb.x1 - bb.x0) / 100, 1) + '×' + f((bb.y1 - bb.y0) / 100, 1) + '</td><td><select class="dm_sc"><option value="auto">Auto</option>' + RC.SCALES.map(function (k) { return '<option value="' + k + '"' + (String(a.sc) === String(k) ? ' selected' : '') + '>1:' + k + '</option>'; }).join('') + '</select></td><td><input class="dm_sh" style="width:44px" value="' + (a.sh || '') + '" placeholder="auto"></td><td>' + (r.S ? '1:' + r.S + ' · แผ่น ' + (r.si + 1) + (r.auto ? ' (auto)' : '') : '-') + '</td></tr>'; }).join('') + '</table></div>' +
+        '<p><button id="dm_auto">เริ่มจาก Auto (ประหยัดกระดาษ)</button> <button id="dm_clr">ล้างการกำหนด</button></p></fieldset>' +
+        '<fieldset class="fs dsr"><legend>แผ่นงาน ' + pk.sheets.length + ' แผ่น · ' + f(pk.area, 2) + ' m² (1 รูป/แผ่น ≈ ' + pk.single.n + '×' + pk.single.paper + ' = ' + f(pk.single.area, 2) + ' m²)</legend><div class="dsw">' +
+        pk.sheets.map(function (sh, si) { var n = sh.no; return '<div style="border:1px solid #bbb;border-radius:6px;padding:6px;margin:4px 0"><b>แผ่นที่ ' + (si + 1) + '</b>' + (n ? ' (กลุ่ม ' + n + ')' : ' (auto)') + ' · ' + sh.paper + ' · ใช้พื้นที่ ' + f(sh.use * 100, 0) + '%' + (sh.over ? ' · <span class="bad">ใหญ่เกินกระดาษ</span>' : '') + (n ? ' &nbsp; กระดาษ <select class="dm_pp" data-n="' + n + '">' + papers.map(function (p) { return '<option' + ((c.sheetPaper[n] || 'auto') === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select>' : '') +
+          '<div style="font-size:11px;color:#555">' + sh.items.map(function (q) { return (q.i + 1) + '. ' + esc(list[q.i].t) + ' 1:' + q.S; }).join(' · ') + '</div></div>'; }).join('') + '</div>' +
+        (pk.warn.length ? '<p class="bad">' + pk.warn.map(esc).join('<br>') + '</p>' : '') + '<p class="ref">ใส่ “แผ่นที่” ให้แบบที่ต้องการรวมแผ่นเดียวกัน (เลขเดียวกัน = แผ่นเดียวกัน) · ช่องว่าง = จัด Auto ต่อท้าย · สเกล Auto = สเกลละเอียดที่สุดที่ทุกรูปในแผ่นวางได้ · กระดาษ auto = แผ่นเล็กสุดที่พอดี</p></fieldset></div>';
+      $('mBody').innerHTML = h;
+      [].forEach.call($('mBody').querySelectorAll('#dm_tab tr[data-i]'), function (tr) { var q = list[+tr.dataset.i];
+        tr.querySelector('.dm_sc').onchange = function () { var a = c.asg[q.key] = c.asg[q.key] || {}; a.sc = this.value === 'auto' ? '' : +this.value; render(); };
+        tr.querySelector('.dm_sh').onchange = function () { var a = c.asg[q.key] = c.asg[q.key] || {}; a.sh = Math.max(0, parseInt(this.value, 10) || 0); render(); }; });
+      [].forEach.call($('mBody').querySelectorAll('.dm_pp'), function (e) { e.onchange = function () { c.sheetPaper[e.dataset.n] = this.value; render(); }; });
+      $('dm_auto').onclick = function () { var A = dsetPack(Object.assign({}, c, { mode: 'auto' }), list); c.asg = {}; c.sheetPaper = {}; A.sheets.forEach(function (sh, si) { c.sheetPaper[si + 1] = sh.paper; sh.items.forEach(function (q) { c.asg[list[q.i].key] = { sh: si + 1, sc: '' }; }); }); render(); };
+      $('dm_clr').onclick = function () { c.asg = {}; c.sheetPaper = {}; render(); };
+    }
+    modal('จัดแผ่นเอง (Manual sheet layout) — รวมหลายแบบในแผ่นเดียว', '', [['สร้างชุดแบบ (Build)', function () { autosave(); closeModal(); var r = buildDrawingSet(); msg('Drawing set: ' + r.sheets + ' sheets (' + r.items + ' drawings)'); }, true], ['กลับ', function () { autosave(); drawingSetDlg(); }], ['Cancel', closeModal]]);
+    $('modal').classList.add('wide'); render();
+  }
   function buildDrawingSet() {
     var c = dsetCfg(), sheets = [], list = [], no = c.start;
-    var keepDraw = st.ST.draw; st.ST.draw = Object.assign({}, RC.defaultSettings().draw, keepDraw || {}, { paper: c.paper, scale: c.scale });
-    c.items.forEach(function (it) { if (!it.on || it.k === 'idx') return; dsetDrawings(it.k, c).forEach(function (q) { list.push(q); }); });
-    var wantIdx = c.items.some(function (it) { return it.k === 'idx' && it.on; }), total = list.length + (wantIdx ? 1 : 0), company = (st.ST.draw && st.ST.draw.frame || 'company') === 'company';
-    list.forEach(function (q) { var sn = c.prefix + (no < 10 ? '0' : '') + no++; q.no = sn; q.sheet = sheetOf(function () { return q.d; }, q.t, (st.proj && st.proj.name) || st.file || '', sn, total); });
+    var keepDraw = st.ST.draw; st.ST.draw = Object.assign({}, RC.defaultSettings().draw, keepDraw || {}, { paper: RC.PAPER[c.paper] ? c.paper : c.ref || 'A3', scale: c.scale });
+    var multi = c.mode === 'auto' || c.mode === 'manual', keepPer = c.per; if (multi) c.per = 1; /* v2.7.0: one drawing per item, the packer combines them */
+    try { dsetList(c).forEach(function (q) { list.push(q); }); } finally { c.per = keepPer; }
+    var wantIdx = c.items.some(function (it) { return it.k === 'idx' && it.on; }), company = (st.ST.draw && st.ST.draw.frame || 'company') === 'company', total, pk = null, sheetList = [];
+    if (multi) {
+      pk = dsetPack(c, list); total = pk.sheets.length + (wantIdx ? 1 : 0);
+      pk.sheets.forEach(function (sh) { var sn = c.prefix + (no < 10 ? '0' : '') + no++;
+        var dd = RC.sheetMulti(sh.items.map(function (q) { var L = list[q.i]; L.no = sn; L.sc = q.S; L.paper = sh.paper; return { d: L.d, t: L.t, S: q.S, x: q.x, y: q.y }; }), { paper: sh.paper, frame: company ? 'company' : 'simple', info: Object.assign(tbInfo(), { total: total }), sheetNo: sn, total: total, project: (st.proj && st.proj.name) || st.file || '' });
+        sheetList.push(dd); });
+      list.forEach(function (q) { q.sheet = { scale: q.sc }; });
+    } else {
+      total = list.length + (wantIdx ? 1 : 0);
+      list.forEach(function (q) { var sn = c.prefix + (no < 10 ? '0' : '') + no++; q.no = sn; q.sheet = sheetOf(function () { return q.d; }, q.t, (st.proj && st.proj.name) || st.file || '', sn, total); q.paper = c.paper; sheetList.push(q.sheet); });
+    }
+    if (multi) list.sort(function (a, b) { return a.no < b.no ? -1 : a.no > b.no ? 1 : 0; });
     if (wantIdx && company) { /* v2.3 index sheet in the company frame (StructDetailing INDEX table) */
-      var P = RC.PAPER[c.paper] || RC.PAPER.A3, kk = P[1] / 594, uu = 10, W = (RC.TB.BW - 12) * kk * uu, Hh = (RC.TB.H - 12) * kk * uu;
-      var rows = [{ no: c.prefix + '00', title: 'DRAWING INDEX / สารบัญแบบ' }].concat(list.map(function (q) { return { no: q.no, title: q.t + ' (1:' + q.sheet.scale + ')' }; }));
-      var tbl = RC.drawIndexTable(rows, W, Hh, kk * uu, (st.proj && st.proj.name) || st.file || ''), ixs = new RC.Drawing(), A = RC.companyTitleBlock(ixs, c.paper, uu, Object.assign(tbInfo(), { titles: ['DRAWING INDEX', 'สารบัญแบบ'], no: c.prefix + '00', total: total }));
+      var ixP = RC.PAPER[c.paper] ? c.paper : c.ref || 'A3', P = RC.PAPER[ixP] || RC.PAPER.A3, kk = P[1] / 594, uu = 10, W = (RC.TB.BW - 12) * kk * uu, Hh = (RC.TB.H - 12) * kk * uu;
+      var rows = [{ no: c.prefix + '00', title: 'DRAWING INDEX / สารบัญแบบ' }].concat(list.map(function (q) { return { no: q.no, title: q.t + ' (1:' + q.sheet.scale + (multi ? ', ' + q.paper : '') + ')' }; }));
+      var tbl = RC.drawIndexTable(rows, W, Hh, kk * uu, (st.proj && st.proj.name) || st.file || ''), ixs = new RC.Drawing(), A = RC.companyTitleBlock(ixs, ixP, uu, Object.assign(tbInfo(), { titles: ['DRAWING INDEX', 'สารบัญแบบ'], no: c.prefix + '00', total: total }));
       ixs.add(tbl, A.x0, A.y0); ixs.scale = 100; sheets.push(ixs);
     } else if (wantIdx) { /* drawing index sheet */
       var ix = new RC.Drawing(), y = 0; ix.text(0, 40, 'DRAWING INDEX — สารบัญแบบ', 22, 'TEXT'); ix.rect(0, -24 * (list.length + 1), 760, 24 * (list.length + 1), 'CONC');
       [['SHEET', 10], ['TITLE', 130], ['SCALE', 560], ['PAPER', 660]].forEach(function (h) { ix.text(h[1], -17, h[0], 11, 'TEXT'); });
-      list.forEach(function (q, i) { var yy = -24 * (i + 2) + 7; ix.line(0, -24 * (i + 1), 760, -24 * (i + 1), 'CONC'); ix.text(10, yy, q.no, 11, 'TEXT'); ix.text(130, yy, q.t.length > 60 ? q.t.slice(0, 60) + '…' : q.t, 11, 'TEXT'); ix.text(560, yy, '1:' + q.sheet.scale, 11, 'TEXT'); ix.text(660, yy, c.paper, 11, 'TEXT'); });
+      list.forEach(function (q, i) { var yy = -24 * (i + 2) + 7; ix.line(0, -24 * (i + 1), 760, -24 * (i + 1), 'CONC'); ix.text(10, yy, q.no, 11, 'TEXT'); ix.text(130, yy, q.t.length > 60 ? q.t.slice(0, 60) + '…' : q.t, 11, 'TEXT'); ix.text(560, yy, '1:' + q.sheet.scale, 11, 'TEXT'); ix.text(660, yy, q.paper || c.paper, 11, 'TEXT'); });
       sheets.push(sheetOf(function () { return ix; }, 'DRAWING INDEX', (st.proj && st.proj.name) || '', c.prefix + '00', total));
     }
-    list.forEach(function (q) { sheets.push(q.sheet); });
+    sheetList.forEach(function (q) { sheets.push(q); });
     st.ST.draw = keepDraw;
     /* arrange sheets in a grid, c.cols per row */
     var d = new RC.Drawing(), x = 0, y = 0, rowH = 0, gap = 0;
     sheets.forEach(function (sh, i) { var bb = sh.bbox(), w = bb.x1 - bb.x0, h = bb.y1 - bb.y0; gap = w * 0.06; if (i && i % c.cols === 0) { x = 0; y -= rowH + gap; rowH = 0; } d.add(sh, x - bb.x0, y - bb.y1); x += w + gap; rowH = Math.max(rowH, h); });
-    addTab('dset', 'ชุดแบบรวม (Drawing Set)', 'dwg', { d: d, note: sheets.length + ' sheets · ' + c.paper + ' · scale ' + (c.scale === 'auto' ? 'auto (from 1:10)' : '1:' + c.scale) + ' · ' + list.map(function (q) { return q.no; }).join(', ') + ' · DXF exports the whole set' }, (st.file || 'project').replace(/\.\w+$/, '') + '_drawing_set');
-    return { sheets: sheets.length, items: list.length };
+    var cntP = {}; if (pk) pk.sheets.forEach(function (q) { cntP[q.paper] = (cntP[q.paper] || 0) + 1; });
+    var save = pk ? ' · ' + c.mode.toUpperCase() + ': ' + Object.keys(cntP).map(function (k) { return cntP[k] + '×' + k; }).join(' + ') + ' = ' + f(pk.area, 2) + ' m² (1 drawing / sheet ≈ ' + pk.single.n + '×' + pk.single.paper + ' = ' + f(pk.single.area, 2) + ' m²)' + (pk.warn.length ? ' · ⚠ ' + pk.warn.join('; ') : '') : '';
+    addTab('dset', 'ชุดแบบรวม (Drawing Set)', 'dwg', { d: d, note: sheets.length + ' sheets · ' + (pk ? 'paper ' + (c.paper === 'auto' ? 'auto' : c.paper) : c.paper) + ' · scale ' + (c.scale === 'auto' ? 'auto (from 1:10)' : '1:' + c.scale) + save + ' · ' + list.map(function (q) { return q.no; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + ' · DXF exports the whole set' }, (st.file || 'project').replace(/\.\w+$/, '') + '_drawing_set');
+    st._dsetPack = pk; return { sheets: sheets.length, items: list.length, pack: pk };
   }
   /* v2.3 project / designer data for the title block (shared with the calculation book cover) */
   function projInfoDlg(back) {
@@ -7083,7 +7723,11 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
         c.items.map(function (it, i) { var q = DSET_ITEMS.filter(function (x) { return x[0] === it.k; })[0]; if (!q) return ''; var ok = avail(it.k); return '<tr data-i="' + i + '"><td><input type="checkbox" class="ds_on"' + (it.on ? ' checked' : '') + '></td><td class="l">' + q[1] + '</td><td>' + (q[2] ? MODS[q[2]] || q[2] : '-') + '</td><td class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'พร้อม' : 'ยังไม่ออกแบบ') + '</td><td><button class="ds_up">▲</button><button class="ds_dn">▼</button></td></tr>'; }).join('') + '</table></div>' +
         '<p><button id="ds_all">เลือกทั้งหมด</button> <button id="ds_none">ไม่เลือก</button></p></fieldset>' +
         '<fieldset class="fs dsr"><legend>ตั้งค่าแผ่นงาน</legend>' +
-        '<div class="fr"><label>กระดาษ</label><select id="ds_paper">' + Object.keys(RC.PAPER).map(function (k) { return '<option' + (k === c.paper ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select><span></span></div>' +
+        '<div class="fr"><label>การจัดแบบ (Layout)</label><select id="ds_mode"><option value="single"' + (c.mode === 'single' ? ' selected' : '') + '>1 รูป / แผ่น (เดิม)</option><option value="auto"' + (c.mode === 'auto' ? ' selected' : '') + '>Auto ประหยัดกระดาษ (รวมหลายรูป / แผ่น)</option><option value="manual"' + (c.mode === 'manual' ? ' selected' : '') + '>กำหนดเอง (Manual รวมแผ่น)</option></select><span></span></div>' +
+        '<div class="fr"><label>กระดาษ</label><select id="ds_paper">' + ['auto'].concat(Object.keys(RC.PAPER)).map(function (k) { return '<option value="' + k + '"' + (k === c.paper ? ' selected' : '') + '>' + (k === 'auto' ? 'Auto (เล็กสุดที่พอดี A3–A0)' : k) + '</option>'; }).join('') + '</select><span></span></div>' +
+        '<div class="fr"><label>กระดาษอ้างอิงสเกล Auto</label><select id="ds_ref">' + ['A3', 'A2', 'A1'].map(function (k) { return '<option' + (k === c.ref ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select><span></span></div>' +
+        '<div class="fr"><label>ลำดับการวาง</label><select id="ds_order"><option value="tight"' + (c.order === 'tight' ? ' selected' : '') + '>เรียงยัดให้แน่นที่สุด (ใหญ่ก่อน)</option><option value="keep"' + (c.order === 'keep' ? ' selected' : '') + '>ตามลำดับรายการแบบ</option></select><span></span></div>' +
+        '<div class="fr"><label>หน้าต่างรวมแผ่น</label><button id="ds_man" type="button">จัดแผ่นเอง… (Manual)</button><span></span></div>' +
         '<div class="fr"><label>ภาษาในแบบ / Drawing language</label><select id="ds_lang"><option value="en"' + ((st.ST.draw.lang || 'en') === 'en' ? ' selected' : '') + '>English</option><option value="th"' + (st.ST.draw.lang === 'th' ? ' selected' : '') + '>ไทย + English</option></select><span></span></div>' +
         '<div class="fr"><label>กรอบแบบ</label><select id="ds_frame"><option value="company"' + ((st.ST.draw.frame || 'company') === 'company' ? ' selected' : '') + '>กรอบบริษัท (StructDetailing Title Block)</option><option value="simple"' + (st.ST.draw.frame === 'simple' ? ' selected' : '') + '>กรอบอย่างง่าย</option></select><span></span></div>' +
         '<div class="fr"><label>ข้อมูลกรอบ</label><button id="ds_tb" type="button">โครงการ / ผู้ออกแบบ…</button><span></span></div>' +
@@ -7093,13 +7737,14 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
         '<p class="ref">ดึงแบบจากทุกโหมดที่ออกแบบแล้ว (เสา คาน ฐานราก ฐานเสาเข็ม พื้น ถัง) → แผ่นงานพร้อม Title block (ชื่อแบบ / โครงการ / SCALE / PAPER / เลขแผ่น) + สารบัญแบบ · Export DXF ทั้งชุดได้จากแถบเครื่องมือ</p></fieldset></div>';
       $('mBody').innerHTML = h; bind();
     }
-    function read() { st.ST.draw.frame = $('ds_frame').value; st.ST.draw.lang = $('ds_lang').value; c.paper = $('ds_paper').value; c.scale = $('ds_scale').value; c.prefix = $('ds_prefix').value; c.start = +$('ds_start').value || 1; c.per = Math.max(1, +$('ds_per').value || 1); c.cols = Math.max(1, +$('ds_cols').value || 1); }
+    function read() { st.ST.draw.frame = $('ds_frame').value; st.ST.draw.lang = $('ds_lang').value; c.paper = $('ds_paper').value; c.mode = $('ds_mode').value; c.ref = $('ds_ref').value; c.order = $('ds_order').value; if (c.mode === 'single' && c.paper === 'auto') c.paper = c.ref; c.scale = $('ds_scale').value; c.prefix = $('ds_prefix').value; c.start = +$('ds_start').value || 1; c.per = Math.max(1, +$('ds_per').value || 1); c.cols = Math.max(1, +$('ds_cols').value || 1); }
     function bind() {
       [].forEach.call($('mBody').querySelectorAll('#ds_tab tr[data-i]'), function (tr) { var i = +tr.dataset.i;
         tr.querySelector('.ds_on').onchange = function () { c.items[i].on = this.checked; };
         tr.querySelector('.ds_up').onclick = function () { if (i > 0) { var t = c.items[i]; c.items[i] = c.items[i - 1]; c.items[i - 1] = t; read(); render(); } };
         tr.querySelector('.ds_dn').onclick = function () { if (i < c.items.length - 1) { var t = c.items[i]; c.items[i] = c.items[i + 1]; c.items[i + 1] = t; read(); render(); } }; });
       $('ds_tb').onclick = function () { read(); autosave(); closeModal(); projInfoDlg(drawingSetDlg); };
+      $('ds_man').onclick = function () { read(); c.mode = 'manual'; autosave(); dsetManualDlg(); };
       $('ds_all').onclick = function () { c.items.forEach(function (x) { x.on = true; }); read(); render(); }; $('ds_none').onclick = function () { c.items.forEach(function (x) { x.on = false; }); read(); render(); };
     }
     modal('ชุดแบบรวม (Drawing Set) — ดึงแบบจากทุกโหมด', '', [['สร้างชุดแบบ (Build)', function () { read(); autosave(); closeModal(); var r = buildDrawingSet(); msg('Drawing set: ' + r.sheets + ' sheets (' + r.items + ' drawings)'); }, true], ['Cancel', closeModal]]);
@@ -7129,11 +7774,11 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   }
   function steelMembersHTML() {
     var L = steelItems(), names = []; RC.STEEL.families.forEach(function (F) { F.list.forEach(function (p) { names.push(p.name); }); });
-    var h = '<datalist id="stSecs">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><table class="g"><tr><th>No</th><th>Member</th><th>Type (ชนิด)</th><th>Section (หน้าตัด)</th><th>L (cm)</th><th>K</th><th>Lb (cm)</th><th>Code</th></tr>';
+    var h = '<datalist id="stSecs">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><datalist id="stGrps">' + Object.keys(steelGroups()).sort(grpSort).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><table class="g"><tr><th>No</th><th>Member</th><th>Type (ชนิด)</th><th>Section (หน้าตัด)</th><th>L (cm)</th><th>K</th><th>Lb (cm)</th><th>Code</th><th>Group (กลุ่ม)</th></tr>';
     L.forEach(function (m, i) { var o = st.ov.steel[m.id] || {}, sel = st.sel && st.sel.id === m.id;
       h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + m.id + '"><td>' + (i + 1) + '</td><td>' + esc(m.label) + '</td><td><select data-sx="type">' + Object.keys(RC.STEEL_TYPES).map(function (k) { return '<option value="' + k + '"' + (k === (o.type || m.stype) ? ' selected' : '') + '>' + RC.STEEL_TYPES[k] + '</option>'; }).join('') + '</select></td>' +
         '<td><input data-sx="sec" list="stSecs" value="' + esc(o.sec || m.secName || '') + '" style="width:150px"></td><td>' + f(m.L, 0) + '</td><td><input data-sx="Kx" size="3" value="' + (o.Kx || '') + '" placeholder="' + (st.ST.steel && st.ST.steel.K || 1) + '"></td><td><input data-sx="Lb" size="4" value="' + (o.Lb || '') + '" placeholder="' + f(m.L, 0) + '"></td>' +
-        '<td><select data-sx="code"><option value="">(settings)</option>' + Object.keys(RC.STEEL_CODES).map(function (k) { return '<option value="' + k + '"' + (k === o.code ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td></tr>'; });
+        '<td><select data-sx="code"><option value="">(settings)</option>' + Object.keys(RC.STEEL_CODES).map(function (k) { return '<option value="' + k + '"' + (k === o.code ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td><td><input data-sx="grp" list="stGrps" size="6" value="' + esc(o.grp || '') + '"></td></tr>'; });
     return h + '</table>';
   }
   function bindSteelInputs() {
@@ -7144,12 +7789,131 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
   }
   function steelOutHTML() {
     var L = steelItems(), R = st.res.steel, of = st.onlyFail, rows = L.filter(function (m) { return !of || (R[m.id] && !R[m.id].ok); });
-    var h = '<table class="g"><tr><th></th><th>Member</th><th>Type</th><th>Section</th><th>L (m)</th><th>KL/r</th><th>P (t)</th><th>Mx (t·m)</th><th>My (t·m)</th><th>Eq.</th><th>Ratio</th><th>Weight (kg)</th></tr>';
-    rows.forEach(function (m, i) { var r = R[m.id], g = r && r.gov || {}, sel = st.sel && st.sel.id === m.id;
-      h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + m.id + '"><td class="' + sc(r) + '"></td><td>' + esc(m.label) + '</td><td>' + esc((RC.STEEL_TYPES[r ? r.type : m.stype] || '').split(' (')[0]) + '</td><td>' + esc(r && r.sec ? r.sec.name : m.secName || '-') + '</td><td>' + f(m.L / 100, 2) + '</td><td>' + (r && r.KLr ? f(r.KLr, 0) : '-') + '</td>' +
+    var h = '<table class="g"><tr><th></th><th>Member</th><th>Group</th><th>Type</th><th>Section</th><th>L (m)</th><th>KL/r</th><th>P (t)</th><th>Mx (t·m)</th><th>My (t·m)</th><th>Eq.</th><th>Ratio</th><th>Weight (kg)</th></tr>';
+    rows.forEach(function (m, i) { var r = R[m.id], g = r && r.gov || {}, sel = (st.sel && st.sel.id === m.id) || (st.selS || {})[m.id];
+      h += '<tr class="' + (i % 2 ? 'band' : '') + (sel ? ' sel' : '') + '" data-m="' + m.id + '"><td class="' + sc(r) + '"></td><td>' + esc(m.label) + '</td><td>' + esc(stGrp(m.id)) + '</td><td>' + esc((RC.STEEL_TYPES[r ? r.type : m.stype] || '').split(' (')[0]) + '</td><td>' + esc(r && r.sec ? r.sec.name : m.secName || '-') + '</td><td>' + f(m.L / 100, 2) + '</td><td>' + (r && r.KLr ? f(r.KLr, 0) : '-') + '</td>' +
         '<td>' + (r && g.P != null ? f(g.P / 1000, 2) : '-') + '</td><td>' + (r && g.Mx != null ? f(g.Mx / 1e5, 3) : '-') + '</td><td>' + (r && g.My != null ? f(g.My / 1e5, 3) : '-') + '</td><td>' + (g.eq || '-') + '</td><td' + (r && r.ratio > 1 ? ' class="bad"' : '') + '>' + (r ? f(r.ratio, 3) : '-') + '</td><td>' + (r && r.weight ? f(r.weight, 1) : '-') + '</td></tr>'; });
     var tw = 0; Object.keys(R).forEach(function (k) { tw += R[k].weight || 0; });
-    return h + '</table><p class="ref" style="padding:4px 8px">' + rows.length + ' members · total steel ' + f(tw / 1000, 3) + ' t · ' + RC.STEEL_CODES[(st.ST.steel || {}).code || 'ASD89'] + ' · combos: ' + comboIds('steel').length + '</p>';
+    return h + '</table><p class="ref" style="padding:4px 8px">' + rows.length + ' members · total steel ' + f(tw / 1000, 3) + ' t · ' + RC.STEEL_CODES[(st.ST.steel || {}).code || 'ASD89'] + ' · combos: ' + comboIds('steel').length + ' · double-click = change section / group · Ctrl+click = multi-select · Modify → Steel Section Groups</p>';
+  }
+
+  /* ===== v2.7.0 steel: section editor (double-click), groups, instant re-check, lightest passing section ===== */
+  function stSecName(m) { var o = st.ov.steel[m.id] || {}; return o.sec || m.secName || ''; }
+  function stType(m) { var o = st.ov.steel[m.id] || {}; return o.type || m.stype; }
+  function stGrp(id) { return (st.ov.steel[id] || {}).grp || ''; }
+  function stById() { var M = {}; steelItems().forEach(function (m) { M[m.id] = m; }); return M; }
+  /* design one member with a trial override; nothing is stored */
+  function steelTry(m, ov) {
+    var had = Object.prototype.hasOwnProperty.call(st.ov.steel, m.id), keep = st.ov.steel[m.id]; st.ov.steel[m.id] = Object.assign({}, keep || {}, ov || {});
+    try { return design1('steel', m); } catch (e) { return { ok: false, ratio: 99, warn: [String(e)], sec: null }; } finally { if (had) st.ov.steel[m.id] = keep; else delete st.ov.steel[m.id]; }
+  }
+  function steelGroups() { var G = {}; steelItems().forEach(function (m) { var g = stGrp(m.id); if (g) (G[g] = G[g] || []).push(m); }); return G; }
+  function grpSort(a, b) { return a.localeCompare(b, undefined, { numeric: true }); }
+  /* members with no group get one by type + section (SC1, SB1, TR1, PU1, BR1, XB1 …); all = regroup every member */
+  function steelAutoGroup(all) {
+    var L = steelItems(), keep = {}; if (!all) L.forEach(function (m) { var g = stGrp(m.id); if (g) keep[m.id] = g; });
+    var G = RC.steelAutoGroups(L.map(function (m) { return { id: m.id, type: stType(m), sec: stSecName(m) }; }), keep), n = 0;
+    L.forEach(function (m) { if (G[m.id] && G[m.id] !== stGrp(m.id)) { (st.ov.steel[m.id] = st.ov.steel[m.id] || {}).grp = G[m.id]; n++; } });
+    return n;
+  }
+  function steelSetSec(ids, sec, type, grp) {
+    ids.forEach(function (id) { var o = st.ov.steel[id] = st.ov.steel[id] || {}; if (sec != null) { if (sec) o.sec = sec; else delete o.sec; } if (type) o.type = type; if (grp != null) { if (grp) o.grp = grp; else delete o.grp; } if (!Object.keys(o).length) delete st.ov.steel[id]; });
+  }
+  function steelRedesign(ids) { var M = stById(); ids.forEach(function (id) { if (M[id] && st.A) st.res.steel[id] = design1('steel', M[id]); }); counts(); autosave(); renderAll(); }
+  /* lightest section of the same family for which every member of the list passes (members tried heaviest-ratio first) */
+  function steelLightest(list, ov, fam) {
+    if (!list.length) return null; var s0 = RC.steelSec((ov && ov.sec) || stSecName(list[0]), list[0].sp); fam = fam || (s0 && s0.fam); if (!fam) return null;
+    var order = list.slice().sort(function (a, b) { var ra = (st.res.steel[a.id] || {}).ratio || 0, rb = (st.res.steel[b.id] || {}).ratio || 0; return rb - ra; });
+    var C = RC.steelCandidates(fam);
+    for (var i = 0; i < C.length; i++) { var ok = true, worst = 0; for (var j = 0; j < order.length; j++) { var R = steelTry(order[j], Object.assign({}, ov, { sec: C[i].name })); worst = Math.max(worst, R.ratio || 0); if (!R.ok) { ok = false; if (j) { order.unshift(order.splice(j, 1)[0]); } break; } } if (ok) return { sec: C[i].name, ratio: worst, w: C[i].w }; }
+    return null;
+  }
+  function steelCheckRows(list, ov) {
+    var out = list.map(function (m) { var R = steelTry(m, ov); return { m: m, R: R }; }), mxR = 0, w = 0, nf = 0, gov = null;
+    out.forEach(function (q) { if ((q.R.ratio || 0) >= mxR) { mxR = q.R.ratio || 0; gov = q; } w += q.R.weight || 0; if (!q.R.ok) nf++; });
+    var h = '<table class="g"><tr><th>Member</th><th>Type</th><th>Section</th><th>L (m)</th><th>KL/r</th><th>Eq.</th><th>Ratio</th><th>Status</th></tr>' + out.slice(0, 200).map(function (q) { var R = q.R, g = R.gov || {}; return '<tr><td>' + esc(q.m.label) + (gov === q ? ' ★' : '') + '</td><td>' + esc((RC.STEEL_TYPES[R.type] || '').split(' (')[0]) + '</td><td>' + esc(R.sec ? R.sec.name : '-') + '</td><td>' + f(q.m.L / 100, 2) + '</td><td>' + (R.KLr ? f(R.KLr, 0) : '-') + '</td><td>' + (g.eq || '-') + '</td><td class="n ' + (R.ok ? 'ok' : 'bad') + '">' + f(R.ratio, 3) + '</td><td class="' + (R.ok ? 'ok' : 'bad') + '"><b>' + (R.ok ? 'PASS' : 'FAIL') + '</b></td></tr>'; }).join('') + '</table>' + (out.length > 200 ? '<p class="ref">… ' + (out.length - 200) + ' more members</p>' : '');
+    return { html: '<p><b>' + out.length + ' members</b> · max ratio <b class="' + (nf ? 'bad' : 'ok') + '">' + f(mxR, 3) + '</b>' + (gov ? ' (' + esc(gov.m.label) + ')' : '') + ' · ' + (nf ? nf + ' FAIL' : 'ALL PASS') + ' · weight ' + f(w, 1) + ' kg</p>' + h, max: mxR, nf: nf, w: w, gov: gov };
+  }
+  function steelEditor(id, ids) {
+    if (!st.A) { msg('Run analysis first', true); return; }
+    var M = stById(), m = M[id]; if (!m) return; var o = st.ov.steel[id] || {}, G = steelGroups(), gnames = Object.keys(G).sort(grpSort), sel = Object.keys(st.selS || {}).map(Number).filter(function (k) { return M[k]; });
+    if (ids && ids.length) sel = ids;
+    var s0 = RC.steelSec(stSecName(m), m.sp), fams = RC.STEEL.families;
+    var famOpt = fams.map(function (F) { return '<option value="' + esc(F.key) + '"' + (s0 && (s0.fam === F.key || (s0.fam === 'H' && F.key === 'I' && !fams.some(function (q) { return q.key === 'H'; }))) ? ' selected' : '') + '>' + esc(F.title || F.key) + '</option>'; }).join('');
+    var row = function (lab, inp) { return '<div class="fr" style="grid-template-columns:150px 1fr"><label>' + lab + '</label>' + inp + '</div>'; };
+    var h = '<p class="ref">' + esc(m.label) + ' · L = ' + f(m.L / 100, 2) + ' m · ปัจจุบัน: ' + esc(stSecName(m) || '-') + ' · กลุ่ม: ' + esc(stGrp(id) || '-') + (st.res.steel[id] ? ' · ratio ' + f(st.res.steel[id].ratio, 3) : '') + '</p>' +
+      '<div class="f2"><fieldset class="fs"><legend>หน้าตัด / ชนิด / กลุ่ม</legend>' +
+      row('Type (ชนิด)', '<select id="se_type">' + Object.keys(RC.STEEL_TYPES).map(function (k) { return '<option value="' + k + '"' + (k === stType(m) ? ' selected' : '') + '>' + RC.STEEL_TYPES[k] + '</option>'; }).join('') + '</select>') +
+      row('Family (ตระกูล)', '<select id="se_fam">' + famOpt + '</select>') +
+      row('Section (หน้าตัด)', '<input id="se_sec" list="se_secs" value="' + esc(stSecName(m)) + '" style="text-align:left"><datalist id="se_secs"></datalist>') +
+      row('Group (ชื่อกลุ่ม)', '<input id="se_grp" list="se_grps" value="' + esc(stGrp(id)) + '" style="text-align:left" placeholder="เช่น TR1, SC1"><datalist id="se_grps">' + gnames.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>') +
+      row('Apply to (ใช้กับ)', '<select id="se_scope"><option value="one">ชิ้นนี้ (this member)</option>' + (stGrp(id) ? '<option value="grp">ทั้งกลุ่ม ' + esc(stGrp(id)) + ' (' + (G[stGrp(id)] || []).length + ')</option>' : '') + '<option value="same">ชนิด + หน้าตัดเดียวกัน (same type + section)</option>' + (sel.length > 1 ? '<option value="sel" selected>ที่เลือกไว้ (' + sel.length + ' selected)</option>' : '') + '</select>') +
+      '<div style="margin-top:6px"><button id="se_light">หาหน้าตัดเบาสุดที่ผ่าน (Lightest passing)</button> <button id="se_chk">ตรวจสอบ (Check)</button></div></fieldset>' +
+      '<fieldset class="fs"><legend>ผลตรวจสอบทันที (Instant check — ยังไม่บันทึก)</legend><div id="se_res" style="max-height:340px;overflow:auto"></div></fieldset></div>';
+    modal('Steel Member — Change Section / Group · ' + m.label, h, [['Apply + Re-design', apply, 1], ['Calc report', function () { closeModal(); openReport('calc', [id]); }], ['Cancel', closeModal]]);
+    $('modal').classList.add('wide');
+    function fillSecs() { var F = fams.filter(function (q) { return q.key === $('se_fam').value; })[0]; $('se_secs').innerHTML = F ? F.list.map(function (p) { return '<option value="' + esc(p.name) + '">'; }).join('') : ''; }
+    function targets() { var sc = $('se_scope').value, t0 = stType(m), s1 = stSecName(m);
+      if (sc === 'grp') return G[stGrp(id)] || [m]; if (sc === 'sel') return sel.map(function (k) { return M[k]; }); if (sc === 'same') return steelItems().filter(function (q) { return stType(q) === t0 && stSecName(q) === s1; }); return [m]; }
+    function ov() { return { sec: $('se_sec').value.trim() || undefined, type: $('se_type').value }; }
+    function check() { var sec = $('se_sec').value.trim(); if (sec && !RC.steelSec(sec)) { $('se_res').innerHTML = '<p class="bad">ไม่พบหน้าตัด "' + esc(sec) + '" ในตาราง — เลือกจากรายการ</p>'; return; } $('se_res').innerHTML = steelCheckRows(targets(), ov()).html; }
+    $('se_fam').onchange = function () { fillSecs(); }; fillSecs();
+    $('se_sec').onchange = $('se_type').onchange = $('se_scope').onchange = check; $('se_chk').onclick = check;
+    $('se_light').onclick = function () { var L = steelLightest(targets(), { type: $('se_type').value }, $('se_fam').value); if (!L) { $('se_res').innerHTML = '<p class="bad">ไม่มีหน้าตัดในตระกูลนี้ที่ผ่านทุกชิ้น — เปลี่ยนตระกูลหรือชนิด</p>'; return; } $('se_sec').value = L.sec; check(); };
+    check();
+    function apply() { var sec = $('se_sec').value.trim(); if (sec && !RC.steelSec(sec)) { msg('Section not found: ' + sec, true); return; }
+      var T = targets().map(function (q) { return q.id; }), grp = $('se_grp').value.trim();
+      steelSetSec(T, sec, $('se_type').value, grp !== stGrp(id) || $('se_scope').value !== 'one' ? grp : null); closeModal(); steelRedesign(T);
+      var mx = 0, nf = 0; T.forEach(function (k) { var R = st.res.steel[k]; if (R) { mx = Math.max(mx, R.ratio); if (!R.ok) nf++; } });
+      msg('Section ' + (sec || '(ETABS)') + ' → ' + T.length + ' member(s) re-designed · max ratio ' + f(mx, 3) + (nf ? ' · ' + nf + ' FAIL' : ' · ALL PASS'), nf > 0); }
+  }
+  /* Steel Groups dialog: auto group, rename, change a group's section with instant re-design, lightest passing per group */
+  function steelGroupDlg() {
+    if (!st.M || !(st.M.steel || []).length) { msg('No steel members', true); return; }
+    if (!Object.keys(steelGroups()).length) steelAutoGroup(false);
+    var names = []; RC.STEEL.families.forEach(function (F) { F.list.forEach(function (p) { names.push(p.name); }); });
+    function body() { var G = steelGroups(), R = st.res.steel, keys = Object.keys(G).sort(grpSort), tw = 0, nf = 0;
+      var h = '<datalist id="sg_secs">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><div style="margin-bottom:6px"><button id="sg_auto">Auto Group ที่ยังไม่มีกลุ่ม (type + section)</button> <button id="sg_re">จัดกลุ่มใหม่ทั้งหมด</button> <button id="sg_all">หน้าตัดเบาสุดทุกกลุ่ม</button> <span class="ref">ชื่อกลุ่ม / หน้าตัด แก้ในตาราง → ออกแบบ + ตรวจทันที</span></div>' +
+        '<div style="max-height:430px;overflow:auto"><table class="g" id="sg_tab"><tr><th>Group</th><th>Type</th><th>Section</th><th>n</th><th>Governing</th><th>Max ratio</th><th>Status</th><th>Weight (kg)</th><th></th></tr>';
+      keys.forEach(function (g) { var L = G[g], secs = {}, types = {}, mx = -1, gv = null, w = 0, des = 0, fail = 0; L.forEach(function (m) { secs[stSecName(m) || '-'] = 1; types[stType(m)] = 1; var r = R[m.id]; if (r) { des++; w += r.weight || 0; if (r.ratio > mx) { mx = r.ratio; gv = m; } if (!r.ok) fail++; } }); tw += w; nf += fail;
+        var sk = Object.keys(secs); h += '<tr data-g="' + esc(g) + '"><td><input class="sg_nm" value="' + esc(g) + '" size="7"></td><td>' + esc(Object.keys(types).map(function (t) { return (RC.STEEL_TYPES[t] || t).split(' (')[0]; }).join(', ')) + '</td><td><input class="sg_sec" list="sg_secs" value="' + esc(sk.length === 1 ? sk[0] : '') + '" placeholder="' + (sk.length > 1 ? 'mixed: ' + esc(sk.join(', ')) : '') + '" style="width:150px"></td><td>' + L.length + '</td><td>' + (gv ? esc(gv.label) : '-') + '</td><td class="n ' + (fail ? 'bad' : 'ok') + '">' + (des ? f(mx, 3) : '-') + '</td><td class="' + (fail ? 'bad' : 'ok') + '">' + (des ? (fail ? fail + ' FAIL' : 'PASS') : 'not designed') + '</td><td class="n">' + f(w, 1) + '</td><td><button class="sg_lt">เบาสุด</button></td></tr>'; });
+      return h + '</table></div><p class="ref" style="margin-top:4px">' + keys.length + ' groups · ' + steelItems().length + ' members · ' + f(tw / 1000, 3) + ' t · ' + (nf ? nf + ' FAIL' : 'ALL PASS') + '</p>'; }
+    function draw() { $('mBody').innerHTML = body(); bind(); }
+    function bind() {
+      $('sg_auto').onclick = function () { var n = steelAutoGroup(false); autosave(); draw(); msg(n + ' members grouped'); };
+      $('sg_re').onclick = function () { var n = steelAutoGroup(true); autosave(); draw(); msg('Regrouped ' + n + ' members by type + section'); };
+      $('sg_all').onclick = function () { var G = steelGroups(), n = 0, ch = []; Object.keys(G).forEach(function (g) { var L = steelLightest(G[g]); if (L) { var ids = G[g].map(function (m) { return m.id; }); steelSetSec(ids, L.sec); ch = ch.concat(ids); n++; } }); steelRedesign(ch); draw(); msg('Lightest passing section set for ' + n + ' groups'); };
+      [].forEach.call(document.querySelectorAll('#sg_tab tr[data-g]'), function (tr) { var g = tr.dataset.g, ids = function () { return (steelGroups()[g] || []).map(function (m) { return m.id; }); };
+        tr.querySelector('.sg_nm').onchange = function (e) { var v = e.target.value.trim(); if (!v) return; steelSetSec(ids(), null, null, v); autosave(); renderAll(); draw(); };
+        tr.querySelector('.sg_sec').onchange = function (e) { var v = e.target.value.trim(); if (v && !RC.steelSec(v)) { msg('Section not found: ' + v, true); return; } var I = ids(); steelSetSec(I, v || ''); steelRedesign(I); draw(); };
+        tr.querySelector('.sg_lt').onclick = function () { var L = steelLightest(steelGroups()[g] || []); if (!L) { msg('No passing section in this family for group ' + g, true); return; } var I = ids(); steelSetSec(I, L.sec); steelRedesign(I); draw(); msg(g + ' → ' + L.sec + ' (max ratio ' + f(L.ratio, 3) + ')'); };
+        tr.ondblclick = function (e) { if (e.target.closest('input,button')) return; var I = ids(); if (I.length) { closeModal(); steelEditor(I[0], I); } }; });
+    }
+    modal('Steel Section Groups (จัดกลุ่มหน้าตัดเหล็ก)', body(), [['Re-design all', function () { steelRedesign(steelItems().map(function (m) { return m.id; })); draw(); }, 1], ['Group Calc Report', function () { closeModal(); steelGroupReport(); }], ['Close', closeModal]]);
+    $('modal').classList.add('wide'); bind();
+  }
+  /* v2.7.0 steel calculation by group: summary, each group's main (governing) member with its assembly figure, section sketch and full calc */
+  function steelGroupReport() {
+    var R = st.res.steel; if (!Object.keys(R).length) { msg('Run Design → Auto Design (Steel) first', true); return; }
+    if (steelItems().some(function (m) { return !stGrp(m.id); })) steelAutoGroup(false);
+    var G = steelGroups(), keys = Object.keys(G).sort(grpSort), SM = stById(), all = Object.keys(st.FE.mem).map(function (k) { var q = st.FE.mem[k]; return { id: q.id, n1: q.n1, n2: q.n2, rc: q.type !== 'steel', label: SM[q.id] ? SM[q.id].label : '' }; }), TR = RC.findTrusses(steelItems(), st.M.P);
+    var cad = function (d, W) { return '<div class="calcfig" style="background:#000;filter:invert(1) hue-rotate(180deg);-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:4px;margin:6px 6px 6px 0;display:inline-block;vertical-align:top;page-break-inside:avoid">' + d.svg(10, Math.min(2.4, W / Math.max(40, d.size(10).W))) + '</div>'; };
+    var sum = '<table class="g"><tr><th>Group</th><th>Type</th><th>Section</th><th>n</th><th>Main member (governing)</th><th>Ratio</th><th>Status</th><th>Weight (kg)</th></tr>', parts = [], tw = 0, nf = 0;
+    keys.forEach(function (g, gi) { var L = G[g].filter(function (m) { return R[m.id]; }); if (!L.length) return; var gv = L.reduce(function (a, b) { return R[b.id].ratio > R[a.id].ratio ? b : a; }), Rg = R[gv.id], w = 0, fail = 0, secs = {}, types = {};
+      L.forEach(function (m) { w += R[m.id].weight || 0; if (!R[m.id].ok) fail++; secs[R[m.id].sec ? R[m.id].sec.name : '-'] = 1; types[R[m.id].type] = 1; }); tw += w; nf += fail;
+      var tn = Object.keys(types).map(function (t) { return (RC.STEEL_TYPES[t] || t).split(' (')[0]; }).join(', '), sn = Object.keys(secs).join(', ');
+      sum += '<tr><td><a href="#sg' + gi + '">' + esc(g) + '</a></td><td>' + esc(tn) + '</td><td>' + esc(sn) + '</td><td>' + L.length + '</td><td>' + esc(gv.label) + '</td><td class="n ' + (Rg.ok ? 'ok' : 'bad') + '">' + f(Rg.ratio, 3) + '</td><td class="' + (fail ? 'bad' : 'ok') + '"><b>' + (fail ? fail + ' FAIL' : 'PASS') + '</b></td><td class="n">' + f(w, 1) + '</td></tr>';
+      var figA = '', figS = ''; try { figA = cad(RC.steelGroupFig(L, all, st.M.P, R, { gov: gv.id, title: 'GROUP ' + g, trusses: TR }), 680) + cad(RC.steelGroupKey(L, all, st.M.P, { gov: gv.id, title: 'GROUP ' + g }), 320); } catch (e) { figA = '<p class="bad">' + esc(String(e)) + '</p>'; }
+      try { figS = cad(RC.drawSteelSection(Rg.sec, 'SECTION ' + (Rg.sec ? Rg.sec.name : '')), 230); } catch (e) { }
+      var list = L.slice().sort(function (a, b) { return R[b.id].ratio - R[a.id].ratio; }).map(function (m) { var r = R[m.id]; return '<tr><td>' + esc(m.label) + (m === gv ? ' ★' : '') + '</td><td>' + f(m.L / 100, 2) + '</td><td>' + esc(r.sec ? r.sec.name : '-') + '</td><td>' + ((r.gov || {}).eq || '-') + '</td><td class="n ' + (r.ok ? 'ok' : 'bad') + '">' + f(r.ratio, 3) + '</td><td class="' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? 'PASS' : 'FAIL') + '</td></tr>'; });
+      parts.push('<div style="page-break-before:always"></div><h2 id="sg' + gi + '">กลุ่ม ' + esc(g) + ' — ' + esc(tn) + ' · ' + esc(sn) + '</h2>' +
+        '<p>จำนวน ' + L.length + ' ชิ้น · น้ำหนักรวม ' + f(w, 1) + ' kg · ชิ้นส่วนหลัก (ratio สูงสุด) = <b>' + esc(gv.label) + '</b> ratio ' + f(Rg.ratio, 3) + ' <b class="' + (Rg.ok ? 'ok' : 'bad') + '">' + (Rg.ok ? 'PASS' : 'FAIL') + '</b></p>' +
+        '<h4>รูปแบบประกอบ (Assembly — group members bold, main member red) / หน้าตัด (Section)</h4>' + figA + figS +
+        '<h4>ชิ้นส่วนในกลุ่ม (Members, by ratio)</h4><table class="g"><tr><th>Member</th><th>L (m)</th><th>Section</th><th>Eq.</th><th>Ratio</th><th>Status</th></tr>' + list.slice(0, 60).join('') + '</table>' + (list.length > 60 ? '<p class="ref">… ' + (list.length - 60) + ' more (all checked)</p>' : '') +
+        '<h4>รายการคำนวณชิ้นส่วนหลัก (Detailed calculation of the main member ' + esc(gv.label) + ')</h4>' + RC.steelReport(Rg, st.ST, {}) + (Rg.bp ? RC.basePlateReport(Rg.bp, gv.label) : '')); });
+    sum += '</table><p class="ref">' + keys.length + ' groups · total ' + f(tw / 1000, 3) + ' t · ' + (nf ? nf + ' members FAIL' : 'ALL PASS') + ' · ' + RC.STEEL_CODES[(st.ST.steel || {}).code || 'ASD89'] + '</p>';
+    st._sgReport = { groups: keys.length, parts: parts.length };
+    addTab('sgrp', 'Steel Group Calc', 'html', header('STEEL CALCULATION BY GROUP — รายการคำนวณเหล็กรูปพรรณตามกลุ่ม') + '<h3>สรุปตามกลุ่ม (Summary by group)</h3>' + sum + parts.join(''), (st.file || 'project').replace(/\.\w+$/, '') + '_steel_groups');
   }
   /* 3D view of the frame in the layout pane: RC grey, steel coloured by ratio */
   /* v2.0.1 base plates of steel columns standing on RC / supports */
@@ -7185,8 +7949,8 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     if (!st.cam.s0) { st.cam.s0 = st.cam.s; st.cam.ox0 = st.cam.ox; st.cam.oy0 = st.cam.oy; }
     var R = st.res.steel, sel = st.sel || {};
     ids.forEach(function (k) { var m = FE.mem[k]; if (m.type === 'steel') return; var a = tx(pr(P(m.n1))), b = tx(pr(P(m.n2))); ctx.strokeStyle = 'rgba(150,150,150,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); });
-    (st.M.steel || []).forEach(function (m) { var a = tx(pr(P(m.n1))), b = tx(pr(P(m.n2))), q = R[m.id]; ctx.strokeStyle = sel.id === m.id ? '#ff2020' : q ? RC.FD.ratioColor(q.ratio) : '#4aa3ff'; ctx.lineWidth = sel.id === m.id ? 4 : 2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); H.push({ id: m.id, seg: [a, b], pri: 1 }); });
-    ctx.fillStyle = C.txt || '#ddd'; ctx.font = '11px Segoe UI,Arial'; ctx.textAlign = 'left'; ctx.fillText('Steel members (3D) — colour = ratio · double-click = report · ' + (st.M.steel || []).length + ' members', 10, r.height - 12);
+    (st.M.steel || []).forEach(function (m) { var a = tx(pr(P(m.n1))), b = tx(pr(P(m.n2))), q = R[m.id], hs = sel.id === m.id || (st.selS || {})[m.id]; ctx.strokeStyle = hs ? '#ff2020' : q ? RC.FD.ratioColor(q.ratio) : '#4aa3ff'; ctx.lineWidth = hs ? 4 : 2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); H.push({ id: m.id, seg: [a, b], pri: 1 }); });
+    ctx.fillStyle = C.txt || '#ddd'; ctx.font = '11px Segoe UI,Arial'; ctx.textAlign = 'left'; ctx.fillText('Steel members (3D) — colour = ratio · double-click = change section / group · Ctrl+click = multi-select · ' + (st.M.steel || []).length + ' members', 10, r.height - 12);
   }
   /* ===== v2.1 เล่มรายการคำนวณ (Calculation Book): cover, contents, project / codes / materials / loads,
      every designed element type (summary + detailed), designer + signature block on every printed page ===== */
@@ -7856,8 +8620,33 @@ RC.SAMPLE_STD = "STAAD SPACE SAMPLE 2-STOREY RC FRAME\nSTART JOB INFORMATION\nEN
     if (C.info.fc && !keep) { st.ST.fc = Math.round(C.info.fc / 1e4); }
     var okk = loadSTD(C.text, name, keep); if (!okk) return false;
     st.std = C.text; setTitle();
-    msg('ETABS ' + (C.info.program || '') + ': ' + name + ' — ' + C.info.nStories + ' storeys, ' + C.info.members.length + ' frames, ' + Object.keys(st.S.joints).length + ' joints' + (st.etT ? '; ' + (st.A && st.A.source || '') : ' — File → Import ETABS Results (.xlsx / .txt)') + (E.warnings.length ? ' — ' + E.warnings.length + ' note(s): ' + E.warnings[0] : ''));
+    var gm = C.info.geom || {}, gb = gm.brace || { n: 0, alt: 0, loose: [] };
+    msg('ETABS ' + (C.info.program || '') + ': ' + name + ' — ' + C.info.nStories + ' storeys, ' + C.info.members.length + ' frames, ' + Object.keys(st.S.joints).length + ' joints' + (gb.n ? '; brace ' + gb.n + ' ตรวจทิศแล้ว' : '') + (gm.ok === false || gb.loose.length ? ' — ⚠ รูปทรงโมเดลมีรายการต้องตรวจ (View → Model Geometry Check)' : '') + (st.etT ? '; ' + (st.A && st.A.source || '') : ' — File → Import ETABS Results (.xlsx / .txt)') + (E.warnings.length ? ' — ' + E.warnings.length + ' note(s): ' + E.warnings[0] : ''));
     return true;
+  }
+  /* v2.7.0 Model Geometry Check: brace/2-point column orientation (ETABS), free ends, duplicate / zero-length / over-long members */
+  function modelGeom() {
+    if (!st.S) return null; var S = st.S, jn = {}, mem = [], nm = {};
+    Object.keys(S.joints).forEach(function (k) { var q = S.joints[k]; jn[k] = [q.x, q.y, q.z]; });
+    if (st.etInfo && st.etInfo.mmap) Object.keys(st.etInfo.mmap).forEach(function (k) { nm[st.etInfo.mmap[k]] = k; });
+    var ek = {}; ((st.etInfo && st.etInfo.members) || []).forEach(function (m) { ek[m.id] = m; });
+    Object.keys(S.members).forEach(function (k) { var m = S.members[k], e = ek[k] || {}; mem.push({ id: k, name: nm[k] || ('M' + k), j1: String(m.n1), j2: String(m.n2), kind: e.kind || '', sec: e.sec || (S.props && S.props[k] ? JSON.stringify(S.props[k]) : '') }); });
+    var g = RC.modelGeomCheck(jn, mem, Object.keys(S.supports || {}), 1);
+    if (st.etInfo && st.etInfo.geom) g.brace = st.etInfo.geom.brace; return g;
+  }
+  function geomCheckDlg() {
+    var g = modelGeom(); if (!g) { msg('เปิดโมเดลก่อน (File → Open)', true); return; }
+    var row = function (t, n, ok, det) { return '<tr><td>' + t + '</td><td style="text-align:center">' + n + '</td><td style="text-align:center;color:' + (ok ? '#1a7f37' : '#c0392b') + '"><b>' + (ok ? 'OK' : 'CHECK') + '</b></td><td style="font-size:11px">' + det + '</td></tr>'; };
+    var cut = function (a, f) { return a.slice(0, 12).map(f).join(', ') + (a.length > 12 ? ' … (+' + (a.length - 12) + ')' : ''); };
+    var b = g.brace, h = '<p>ตรวจรูปทรงโมเดลหลังนำเข้า: ' + g.n + ' members</p><table class="tbl" style="width:100%"><tr><th>รายการตรวจ</th><th>จำนวน</th><th>ผล</th><th>รายละเอียด</th></tr>';
+    if (b) h += row('ทิศปลาย Brace / Column 2 จุด (ETABS I = ชั้นล่าง, J = ชั้นบน)', b.n, !b.loose.length, 'ตรวจ ' + b.n + ' ตัว · กลับทิศอัตโนมัติ ' + b.alt + ' ตัว · ปลายไม่ต่อกับโครงสร้าง ' + b.loose.length + (b.loose.length ? ': ' + cut(b.loose, function (q) { return esc(q); }) : ''));
+    h += row('ปลายลอย (free end — ไม่ต่อ member อื่นและไม่ใช่ support)', g.free.length, !g.free.length, cut(g.free, function (q) { return esc(q.m) + ' (J' + q.j + ')'; }) || '—');
+    h += row('Member ซ้ำ (ต่อจุดเดียวกัน)', g.dup.length, !g.dup.length, cut(g.dup, esc) || '—');
+    h += row('Member ยาวศูนย์', g.zero.length, !g.zero.length, cut(g.zero, esc) || '—');
+    h += row('Member ยาวผิดปกติ (> 3 × ค่ากลางของชนิด/หน้าตัดเดียวกัน)', g.long.length, !g.long.length, cut(g.long, function (q) { return esc(q.m) + ' ' + f(q.L, 2) + ' m (ปกติ ' + f(q.med, 2) + ')'; }) || '—');
+    h += '</table><p style="margin-top:8px">' + (g.ok && !(b && b.loose.length) ? '✔ โมเดลถูกต้อง — ตำแหน่ง member ตรงกับ ETABS/STAAD' : '⚠ มีรายการต้องตรวจ — เปิด View → Model View เพื่อดูตำแหน่ง แล้วแก้ในโปรแกรมวิเคราะห์ (ETABS/STAAD) และ File → Update Analysis File') + '</p>' +
+      '<p style="font-size:11px;color:#666">หมายเหตุ v2.7.0: ETABS เขียน LINE "D1" BRACE "I" "J" n โดยปลาย I อยู่ต่ำลงไป n ชั้น และปลาย J อยู่ที่ชั้นนั้น — v2.0.1–2.6.0 วางกลับด้าน ทำให้ diagonal ของ truss กลายเป็นแท่งยาว 7.6 m พุ่งข้ามชั้น โปรแกรมตอนนี้ตรวจทุกตัวกับจุดต่อของเสา/คาน แล้วเลือกทิศที่ปลายทั้งสองต่อกับโครงสร้าง</p>';
+    modal('ตรวจรูปทรงโมเดล (Model Geometry Check)', h); $('modal').classList.add('wide');
   }
   function setETTables(T, name) {
     if (!T.nRows) { msg('ไม่พบตาราง ETABS (Element Forces - Columns / Beams, Joint Reactions) ในไฟล์', true); return; }
